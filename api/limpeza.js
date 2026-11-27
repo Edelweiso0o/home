@@ -280,6 +280,7 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
     const sheetObj = meta.data.sheets.find(s => s.properties.title === sheetName);
     if (!sheetObj) return;
     const sheetId = sheetObj.properties.sheetId;
+    const colunasDaGrade = (sheetObj.properties.gridProperties && sheetObj.properties.gridProperties.columnCount) || 26;
 
     // Remove o filtro ANTES de qualquer coisa: filtro ativo em cima do range
     // faz a API rejeitar autoResizeDimensions e pode esconder linhas.
@@ -324,6 +325,15 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
     const endColumnIndex = ultimaColDado >= primeiraCol ? ultimaColDado + 1 : Math.max(...validColIndexes) + 1;
 
     let requests = [
+      {
+        // Aba inteira em CLIP: nenhuma celula desta aba quebra linha, nem as
+        // que estao fora da tabela (cabecalho de topo, rodape, notas).
+        repeatCell: {
+          range: { sheetId },
+          cell: { userEnteredFormat: { wrapStrategy: "CLIP" } },
+          fields: "userEnteredFormat.wrapStrategy"
+        }
+      },
       {
         repeatCell: {
           range: { sheetId, startRowIndex: startRowIndex + 1, endRowIndex, startColumnIndex, endColumnIndex },
@@ -403,8 +413,10 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
 
     await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
 
-    // 4) Largura das colunas: autofit na coluna inteira + 10% de folga.
-    await autoajustarColunas(sheets, spreadsheetId, sheetId, startColumnIndex, endColumnIndex);
+    // 4) Largura das colunas: autofit na coluna INTEIRA + 10% de folga.
+    // Da coluna 1 ate a ultima coluna da grade (nao so as com dado): o Sheets
+    // mede cada uma pelo conteudo real; coluna vazia fica no minimo dele.
+    await autoajustarColunas(sheets, spreadsheetId, sheetId, 0, colunasDaGrade);
 
     // 5) Filtro em todas as colunas da tabela (seta de filtro no cabecalho)
     try {
@@ -1605,6 +1617,9 @@ export default async function handler(req, res) {
             });
           }
         }
+
+        await formatarTabelaCompleta(sheets, spreadsheetId, "Missões");
+        await formatarTabelaCompleta(sheets, spreadsheetId, "Progresso Diário");
 
         return res.status(200).json({ status: "success", atualizou: true, linha: mLinhaAlvo });
       }
