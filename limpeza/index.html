@@ -524,6 +524,10 @@
                 </div>
                 <div class="flex items-center space-x-2">
                     <span id="contadorSelecionadas" class="text-xs font-mono-code text-purple-300/60">0 selecionada(s)</span>
+                    <button onclick="formatarPlanilhaToda()" id="btnFormatarPlanilha" class="px-4 py-1.5 rounded-xl text-xs font-mono-code bg-indigo-600 hover:bg-indigo-500 text-white transition disabled:opacity-50 disabled:cursor-wait flex items-center space-x-1.5" title="Aplica autofit +10% e remove quebra de linha em todas as abas, sem alterar dados">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Formatar planilha</span>
+                    </button>
                     <button onclick="excluirLinhasSelecionadas()" id="btnExcluirLinhas" disabled class="px-4 py-1.5 rounded-xl text-xs font-mono-code bg-red-600 hover:bg-red-500 text-white transition disabled:opacity-30 disabled:cursor-not-allowed flex items-center space-x-1.5">
                         <i class="fa-solid fa-trash"></i>
                         <span>Excluir selecionadas</span>
