@@ -1703,6 +1703,25 @@ export default async function handler(req, res) {
         return res.status(200).json({ status: "success", reordenadas: linhas.length, missoes: missoesAtualizadas });
       }
 
+      // Formata TODAS as abas de uma vez (sem tocar em dado nenhum).
+      // Botao "Formatar planilha" no painel de linhas: serve para testar o
+      // autofit +10% / CLIP sem precisar lancar ou excluir nada.
+      if (acao === 'formatarPlanilha') {
+        const metaAbas = await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets(properties(title))' });
+        const nomes = (metaAbas.data.sheets || []).map(sh => sh.properties.title);
+        const formatadas = [];
+        const falhas = [];
+        for (const nome of nomes) {
+          try {
+            await formatarTabelaCompleta(sheets, spreadsheetId, nome);
+            formatadas.push(nome);
+          } catch (e) {
+            falhas.push({ aba: nome, erro: e && e.message });
+          }
+        }
+        return res.status(200).json({ status: "success", formatadas, falhas });
+      }
+
       if (acao === 'excluirLinhas') {
         // data.itens = [{ aba: "Missões", linha: 12 }, ...]
         const itens = Array.isArray(data.itens) ? data.itens : [];
