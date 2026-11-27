@@ -418,14 +418,15 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
     // mede cada uma pelo conteudo real; coluna vazia fica no minimo dele.
     await autoajustarColunas(sheets, spreadsheetId, sheetId, 0, colunasDaGrade);
 
-    // 5) Filtro em todas as colunas da tabela (seta de filtro no cabecalho)
+    // 5) Filtro em todas as colunas da tabela (seta de filtro no cabecalho).
+    // DEPOIS do autofit: filtro ativo faz a API rejeitar autoResizeDimensions.
     try {
       await sheets.spreadsheets.batchUpdate({
         spreadsheetId,
         requestBody: {
           requests: [{
             setBasicFilter: {
-              filter: { range: { sheetId, startRowIndex: startRowIndex, endRowIndex, startColumnIndex, endColumnIndex } }
+              filter: { range: { sheetId, startRowIndex, endRowIndex, startColumnIndex, endColumnIndex } }
             }
           }]
         }
@@ -434,7 +435,12 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
       console.error("[formatarTabelaCompleta] filtro:", eF && eF.message);
     }
 
-    // 6) Primeira coluna (a faixa em branco antes do ID) com a mesma largura em
+    // 6) Reaplica a folga DEPOIS do filtro. O filtro nao muda largura, mas se
+    //    alguem no meio do caminho reajustar, isto garante o "+10% sobre o
+    //    autofit" como ultima operacao de largura da aba.
+    await autoajustarColunas(sheets, spreadsheetId, sheetId, 0, colunasDaGrade);
+
+    // 7) Primeira coluna (a faixa em branco antes do ID) com a mesma largura em
     //    todas as abas: valor fixo, para ficar identica em qualquer tabela.
     try {
       if (startColumnIndex > 0) {
