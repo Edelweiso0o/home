@@ -378,6 +378,47 @@ function atualizarContadorSelecionadas() {
     }
 }
 
+// Aplica a formatacao (autofit +10%, CLIP, bordas, filtro) em TODAS as abas.
+// Nao envia nem apaga dado: so formato. Serve para testar a largura das colunas.
+async function formatarPlanilhaToda() {
+    const botao = document.getElementById('btnFormatarPlanilha');
+    const rotulo = botao ? botao.querySelector('span') : null;
+    const textoOriginal = rotulo ? rotulo.textContent : '';
+
+    if (botao) {
+        botao.disabled = true;
+        if (rotulo) rotulo.textContent = 'Formatando...';
+    }
+
+    try {
+        const resp = await chamarAPI(API_URL, {
+            method: 'POST',
+            body: JSON.stringify({ acao: 'formatarPlanilha' })
+        });
+        const json = await resp.json();
+
+        if (json && json.status === 'success') {
+            const qtd = (json.formatadas || []).length;
+            const falhas = json.falhas || [];
+            if (falhas.length === 0) {
+                mostrarNotificacao("Sucesso", `Formatação aplicada em ${qtd} aba(s).`, "sucesso", 3000);
+            } else {
+                mostrarNotificacao("Atenção", `${qtd} aba(s) formatada(s); falhou em: ${falhas.map(f => f.aba).join(', ')}`, "aviso", 5000);
+            }
+        } else {
+            mostrarNotificacao("Erro", (json && json.message) || "Não foi possível formatar.", "erro", 3500);
+        }
+    } catch (err) {
+        console.error('Erro ao formatar planilha:', err);
+        mostrarNotificacao("Erro", "Falha de conexão ao formatar.", "erro", 3500);
+    } finally {
+        if (botao) {
+            botao.disabled = false;
+            if (rotulo) rotulo.textContent = textoOriginal;
+        }
+    }
+}
+
 async function excluirLinhasSelecionadas() {
     const total = painelLinhas.selecionadas.size;
     if (total === 0) return;
