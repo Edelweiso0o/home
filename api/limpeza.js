@@ -205,12 +205,17 @@ const BORDA_EXTERNA = { style: "SOLID_MEDIUM", color: COR_PRETA };
 const BORDA_INTERNA = { style: "SOLID", color: COR_LARANJA };
 const BORDA_CABECALHO = { style: "SOLID", color: COR_PRETA };
 
-// Autoajuste NATIVO do Sheets, sem nenhuma conta por cima.
-// Medir texto na mao nunca bateu: o Sheets mede com a fonte e o padding que
-// ele realmente aplica. autoResizeDimensions e a mesma coisa que o duplo
-// clique no separador de coluna — deixe ele decidir.
+// Autoajuste de largura: autofit na coluna INTEIRA -> le a largura que o
+// Sheets calculou -> reaplica com 10% de folga.
+// Medir texto na mao nunca bateu (o Sheets mede com a fonte e o padding dele);
+// quem manda e o autoResizeDimensions. Ele e a mesma coisa que o duplo clique
+// no separador de coluna.
+const FOLGA_LARGURA_COLUNA = 0.10;
+
 async function autoajustarColunas(sheets, spreadsheetId, sheetId, startColumnIndex, endColumnIndex) {
   try {
+    // 1) autofit na coluna inteira (sem startRowIndex/endRowIndex: a API so
+    //    aceita linha para o autoResizeDimensions por LINHA)
     await sheets.spreadsheets.batchUpdate({
       spreadsheetId,
       requestBody: {
@@ -221,6 +226,32 @@ async function autoajustarColunas(sheets, spreadsheetId, sheetId, startColumnInd
         }]
       }
     });
+
+    // 2) le a largura que o autofit achou
+    const meta = await sheets.spreadsheets.get({
+      spreadsheetId,
+      includeGridData: true,
+      fields: 'sheets(properties(sheetId),data(columnMetadata(pixelSize)))'
+    });
+    const aba = (meta.data.sheets || []).find(sh => sh.properties && sh.properties.sheetId === sheetId);
+    const cols = (aba && aba.data && aba.data[0] && aba.data[0].columnMetadata) || [];
+
+    // 3) reaplica com 10% de folga
+    const requests = [];
+    for (let i = startColumnIndex; i < endColumnIndex; i++) {
+      const largura = parseInt(cols[i] && cols[i].pixelSize, 10);
+      if (!Number.isFinite(largura) || largura <= 0) continue;
+      requests.push({
+        updateDimensionProperties: {
+          range: { sheetId, dimension: "COLUMNS", startIndex: i, endIndex: i + 1 },
+          properties: { pixelSize: Math.round(largura * (1 + FOLGA_LARGURA_COLUNA)) },
+          fields: "pixelSize"
+        }
+      });
+    }
+    if (requests.length > 0) {
+      await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+    }
   } catch (e) {
     console.error("[autoajustarColunas] ERRO:", e && e.message);
   }
@@ -249,6 +280,18 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
     const sheetObj = meta.data.sheets.find(s => s.properties.title === sheetName);
     if (!sheetObj) return;
     const sheetId = sheetObj.properties.sheetId;
+
+    // Remove o filtro ANTES de qualquer coisa: filtro ativo em cima do range
+    // faz a API rejeitar autoResizeDimensions e pode esconder linhas.
+    // Ele e reinstalado no passo 5, ja com o range novo.
+    try {
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: { requests: [{ clearBasicFilter: { sheetId } }] }
+      });
+    } catch (eFiltro) {
+      console.error(`[${sheetName}] clearBasicFilter:`, eFiltro && eFiltro.message);
+    }
 
     const resVals = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${sheetName}!A:Z` });
     const rows = resVals.data.values || [];
@@ -288,9 +331,9 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
             userEnteredFormat: {
               horizontalAlignment: "CENTER",
               verticalAlignment: "MIDDLE",
-              // WRAP: texto comprido quebra em duas linhas dentro da celula em
-              // vez de vazar por cima da vizinha (era isso que cortava tudo).
-              wrapStrategy: "WRAP",
+              // CLIP: nada de quebra de linha. A largura vem do autofit +10%,
+              // entao o texto cabe numa linha so.
+              wrapStrategy: "CLIP",
               textFormat: { fontFamily: "Roboto", fontSize: 10 }
             }
           },
@@ -360,8 +403,7 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
 
     await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
 
-    // 4) Largura das colunas: autoajuste + 5% de folga (o autoajuste sozinho
-    //    deixa o texto colado na borda).
+    // 4) Largura das colunas: autofit na coluna inteira + 10% de folga.
     await autoajustarColunas(sheets, spreadsheetId, sheetId, startColumnIndex, endColumnIndex);
 
     // 5) Filtro em todas as colunas da tabela (seta de filtro no cabecalho)
