@@ -461,7 +461,7 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
 // A configuracao mora na aba "Configuracoes" (linha 2 = cabecalho, coluna B = chave, C = valor).
 // A contagem de dias trabalhados vem do "Registro de Ponto": 1 turno por dia conta 1 dia.
 const ABA_CONFIG = "Configurações";
-const CONFIG_PADRAO = { diasParaFolga: 9 };
+const CONFIG_PADRAO = { diasParaFolga: 9, percentualDia: 90 };
 
 async function lerConfiguracoes(sheets, spreadsheetId) {
   try {
@@ -476,6 +476,7 @@ async function lerConfiguracoes(sheets, spreadsheetId) {
     }
     cfg.diasParaFolga = parseInt(cfg.diasParaFolga, 10) || CONFIG_PADRAO.diasParaFolga;
     if (cfg.diasParaFolga < 1) cfg.diasParaFolga = CONFIG_PADRAO.diasParaFolga;
+    cfg.percentualDia = parseInt(cfg.percentualDia, 10) > 0 ? Math.min(100, parseInt(cfg.percentualDia, 10)) : PADRAO_PERCENTUAL_DIA;
     return cfg;
   } catch (e) {
     console.error("[lerConfiguracoes] ERRO:", e && e.message);
@@ -525,17 +526,20 @@ async function salvarConfiguracoes(sheets, spreadsheetId, patch) {
 
 // Tolerancia de missoes PULADAS por dia: ate esse numero de "Cancelado"
 // o dia continua valido (desde que todas as outras estejam concluidas).
-const TOLERANCIA_PULADAS_DIA = 3;
+// Percentual minimo de conclusao para o dia valer no ciclo de folga.
+// Ex.: 90 = com 10 missoes, 9 concluidas ja contam o dia (1 pulada).
+const PADRAO_PERCENTUAL_DIA = 90;
 
 // Um dia entra no ciclo de folga quando:
 //   1) teve turno no Registro de Ponto
-//   2) TODAS as missoes foram concluidas, ou no maximo TOLERANCIA_PULADAS_DIA
-//      foram puladas (Cancelado) e todas as outras concluidas
-//      ("Pendente"/"Em Andamento" reprovam o dia)
+//   2) o percentual de conclusao do dia atinge o minimo (padrao 90%):
+//      concluidas / total lancado. "Cancelado" conta como nao concluida,
+//      "Pendente"/"Em Andamento" tambem
 //   3) esta dentro do MES corrente: o ciclo reinicia todo dia 1
 // A contagem e em SEQUENCIA: no primeiro dia invalido a contagem para e vale
 // o que foi acumulado antes dele.
-function contarDiasTrabalhados(turnos, referenciaStr, progresso, hojeStr) {
+function contarDiasTrabalhados(turnos, referenciaStr, progresso, hojeStr, percentualMin) {
+  const alvoPct = Number.isFinite(percentualMin) ? percentualMin : PADRAO_PERCENTUAL_DIA;
   const hojeMs = hojeStr ? parseDataPtBrParaMs(hojeStr) : Date.now();
   const hojeDate = new Date(hojeMs);
   const mesRef = hojeDate.getMonth();
@@ -585,7 +589,8 @@ function contarDiasTrabalhados(turnos, referenciaStr, progresso, hojeStr) {
   for (const [dataStr] of ordenados) {
     const reg = missoesPorDia.get(dataStr);
     const total = reg ? (reg.concluidas + reg.puladas + reg.abertas) : 0;
-    const diaValido = !!reg && total > 0 && reg.abertas === 0 && reg.puladas <= TOLERANCIA_PULADAS_DIA;
+    const pctDia = total > 0 ? (reg.concluidas / total) * 100 : 0;
+    const diaValido = !!reg && total > 0 && pctDia >= alvoPct;
     if (!diaValido) break;
     validos += 1;
   }
@@ -599,7 +604,8 @@ function calcularCicloFolga(cfg, turnos, hojeStr, progresso) {
   const ultimaFolga = cfg.ultimaFolga ? normalizarData(cfg.ultimaFolga) : "";
 
   const trabalhouHoje = (turnos || []).some(t => normalizarData(t.data) === hojeStr);
-  const diasTrabalhados = contarDiasTrabalhados(turnos, ultimaFolga, progresso, hojeStr);
+  const percentualDia = parseInt(cfg.percentualDia, 10) > 0 ? Math.min(100, parseInt(cfg.percentualDia, 10)) : PADRAO_PERCENTUAL_DIA;
+  const diasTrabalhados = contarDiasTrabalhados(turnos, ultimaFolga, progresso, hojeStr, percentualDia);
 
   // "pularFolgaAte": se voce decidiu trabalhar no dia de folga, a folga
   // e empurrada para depois dessa data.
@@ -624,9 +630,11 @@ function calcularCicloFolga(cfg, turnos, hojeStr, progresso) {
 
   return {
     diasParaFolga: diasParaFolga,
-    toleranciaCancelamentos: TOLERANCIA_PULADAS_DIA,
+    percentualDia: percentualDia,
     canceladasHoje: canceladasHoje,
     concluidasHoje: concluidasHoje,
+    totalHoje: progHoje.length,
+    percentualHoje: progHoje.length > 0 ? Math.round((concluidasHoje / progHoje.length) * 100) : 0,
     mesCiclo: hojeStr ? hojeStr.slice(3) : "",
     diasTrabalhados: diasTrabalhados,
     faltam: faltam,
