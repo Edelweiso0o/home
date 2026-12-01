@@ -523,43 +523,56 @@ async function salvarConfiguracoes(sheets, spreadsheetId, patch) {
   return await lerConfiguracoes(sheets, spreadsheetId);
 }
 
-// Conta quantos dias distintos tiveram turno desde a data de referencia.
-// referenciaVazia = conta todos os dias com turno na planilha.
-// Um dia so conta para o ciclo de folga se for RIGOROSO:
+// Tolerancia de missoes PULADAS por dia: ate esse numero de "Cancelado"
+// o dia continua valido (desde que todas as outras estejam concluidas).
+const TOLERANCIA_PULADAS_DIA = 3;
+
+// Um dia entra no ciclo de folga quando:
 //   1) teve turno no Registro de Ponto
-//   2) TODAS as missoes lancadas naquele dia foram CONCLUIDAS
-//      ("Cancelado" nao conta como concluido; "Pendente"/"Em Andamento" reprovam o dia)
-//   3) a contagem e em SEQUENCIA: no primeiro dia invalido a contagem para e
-//      vale o que foi acumulado antes dele. Um buraco depois nao apaga o passado,
-//      mas os dias apos o buraco nao somam.
-function contarDiasTrabalhados(turnos, referenciaStr, progresso) {
+//   2) TODAS as missoes foram concluidas, ou no maximo TOLERANCIA_PULADAS_DIA
+//      foram puladas (Cancelado) e todas as outras concluidas
+//      ("Pendente"/"Em Andamento" reprovam o dia)
+//   3) esta dentro do MES corrente: o ciclo reinicia todo dia 1
+// A contagem e em SEQUENCIA: no primeiro dia invalido a contagem para e vale
+// o que foi acumulado antes dele.
+function contarDiasTrabalhados(turnos, referenciaStr, progresso, hojeStr) {
+  const hojeMs = hojeStr ? parseDataPtBrParaMs(hojeStr) : Date.now();
+  const hojeDate = new Date(hojeMs);
+  const mesRef = hojeDate.getMonth();
+  const anoRef = hojeDate.getFullYear();
   const refMs = referenciaStr ? parseDataPtBrParaMs(referenciaStr) : 0;
 
-  // dias com turno (apos a ultima folga)
+  // Inicio do mes corrente (o ciclo zera todo dia 1)
+  const inicioMesMs = new Date(anoRef, mesRef, 1).getTime();
+
+  // dias com turno (dentro do mes, apos a ultima folga)
   const diasComTurno = new Map(); // "13/11/2026" -> ms
   (turnos || []).forEach(t => {
     const dataNorm = normalizarData(t.data);
     if (!dataNorm) return;
     const ms = parseDataPtBrParaMs(dataNorm);
     if (!ms) return;
+    if (ms < inicioMesMs) return;
     if (refMs && ms <= refMs) return;
     diasComTurno.set(dataNorm, ms);
   });
   if (diasComTurno.size === 0) return 0;
 
   // status das missoes por dia
-  const missoesPorDia = new Map(); // data -> { total, concluidas }
+  const missoesPorDia = new Map(); // data -> { concluidas, puladas, abertas }
   (progresso || []).forEach(pRow => {
     const dataNorm = normalizarData(pRow.data);
     if (!dataNorm) return;
     const ms = parseDataPtBrParaMs(dataNorm);
     if (!ms) return;
+    if (ms < inicioMesMs) return;
     if (refMs && ms <= refMs) return;
     if (!diasComTurno.has(dataNorm)) return;
     const st = normalizarStatusMissao(pRow.status);
-    const reg = missoesPorDia.get(dataNorm) || { total: 0, concluidas: 0 };
-    reg.total += 1;
+    const reg = missoesPorDia.get(dataNorm) || { concluidas: 0, puladas: 0, abertas: 0 };
     if (st === 'Concluído') reg.concluidas += 1;
+    else if (st === 'Cancelado') reg.puladas += 1;
+    else reg.abertas += 1;
     missoesPorDia.set(dataNorm, reg);
   });
 
@@ -567,11 +580,12 @@ function contarDiasTrabalhados(turnos, referenciaStr, progresso) {
   const ordenados = Array.from(diasComTurno.entries())
     .sort((a, b) => a[1] - b[1]);
 
-  // conta em sequencia até o primeiro dia que reprova
+  // conta em sequencia ate o primeiro dia que reprova
   let validos = 0;
   for (const [dataStr] of ordenados) {
     const reg = missoesPorDia.get(dataStr);
-    const diaValido = !!reg && reg.total > 0 && reg.concluidas === reg.total;
+    const total = reg ? (reg.concluidas + reg.puladas + reg.abertas) : 0;
+    const diaValido = !!reg && total > 0 && reg.abertas === 0 && reg.puladas <= TOLERANCIA_PULADAS_DIA;
     if (!diaValido) break;
     validos += 1;
   }
@@ -585,7 +599,7 @@ function calcularCicloFolga(cfg, turnos, hojeStr, progresso) {
   const ultimaFolga = cfg.ultimaFolga ? normalizarData(cfg.ultimaFolga) : "";
 
   const trabalhouHoje = (turnos || []).some(t => normalizarData(t.data) === hojeStr);
-  const diasTrabalhados = contarDiasTrabalhados(turnos, ultimaFolga, progresso);
+  const diasTrabalhados = contarDiasTrabalhados(turnos, ultimaFolga, progresso, hojeStr);
 
   // "pularFolgaAte": se voce decidiu trabalhar no dia de folga, a folga
   // e empurrada para depois dessa data.
@@ -603,8 +617,17 @@ function calcularCicloFolga(cfg, turnos, hojeStr, progresso) {
   const ehFolgaHoje = modoTeste || (!puladaHoje && cicloCheio && !trabalhouHoje);
   const faltam = Math.max(0, diasParaFolga - diasTrabalhados);
 
+  // Contadores do dia, para o card mostrar a tolerancia real de puladas.
+  const progHoje = (progresso || []).filter(pRow => normalizarData(pRow.data) === hojeStr);
+  const canceladasHoje = progHoje.filter(pRow => normalizarStatusMissao(pRow.status) === 'Cancelado').length;
+  const concluidasHoje = progHoje.filter(pRow => normalizarStatusMissao(pRow.status) === 'Concluído').length;
+
   return {
     diasParaFolga: diasParaFolga,
+    toleranciaCancelamentos: TOLERANCIA_PULADAS_DIA,
+    canceladasHoje: canceladasHoje,
+    concluidasHoje: concluidasHoje,
+    mesCiclo: hojeStr ? hojeStr.slice(3) : "",
     diasTrabalhados: diasTrabalhados,
     faltam: faltam,
     cicloCheio: cicloCheio,
@@ -1850,6 +1873,48 @@ export default async function handler(req, res) {
           status: "success",
           removidoDoProgresso: true,
           removidoDoCadastro: mLinhaAlvo !== -1
+        });
+      }
+
+      // Ajuste manual de tempo: o usuario esqueceu de clicar em Iniciar e
+      // informa a hora de inicio e de termino reais. Grava as duas horas e
+      // conclui a missao. O tempo ocioso do painel se recalcula sozinho,
+      // porque e turno - soma das duracoes concluidas.
+      if (acao === 'ajustarTempoMissao') {
+        const dados = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
+        const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
+        const pParsed = parseSheetRows(progRes.data.values || []);
+        const colMap = pParsed.colMap;
+
+        const missaoAlvo = selecionarMissao(dados, data, hojeStr);
+        if (!missaoAlvo) {
+          return res.status(409).json({ status: 'error', message: 'Missão não encontrada ou ID/data ambíguos.' });
+        }
+
+        const horaInicioStr = String(data.horaInicio || '').trim();
+        const horaFimStr = String(data.horaFim || '').trim();
+        const segIni = horaParaSeg(horaInicioStr);
+        const segFim = horaParaSeg(horaFimStr);
+        if (segIni === null || segFim === null || segFim <= segIni) {
+          return res.status(400).json({ status: 'error', message: 'Horários inválidos: o término precisa ser depois do início.' });
+        }
+
+        const linha = missaoAlvo._linha;
+        const updates = [];
+        if (colMap["Status"] !== undefined) updates.push({ range: `Progresso Diário!${columnToLetter(colMap["Status"] + 1)}${linha}`, values: [["Concluído"]] });
+        if (colMap["Hora de Início"] !== undefined) updates.push({ range: `Progresso Diário!${columnToLetter(colMap["Hora de Início"] + 1)}${linha}`, values: [[horaInicioStr]] });
+        if (colMap["Hora de Término"] !== undefined) updates.push({ range: `Progresso Diário!${columnToLetter(colMap["Hora de Término"] + 1)}${linha}`, values: [[horaFimStr]] });
+
+        if (updates.length > 0) {
+          await sheets.spreadsheets.values.batchUpdate({
+            spreadsheetId,
+            requestBody: { valueInputOption: 'RAW', data: updates }
+          });
+        }
+
+        return res.status(200).json({
+          status: "success",
+          duracaoMin: Math.round((segFim - segIni) / 60)
         });
       }
 
