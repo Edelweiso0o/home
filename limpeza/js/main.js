@@ -1438,6 +1438,16 @@ function iniciarMissao(id) {
     }
 
     const missao = encontrarMissaoHoje(id);
+
+    // Ja existe uma missao rodando: nao inicia outra sem finalizar a primeira.
+    if (missao && !(missao.estadoMissao === 'EmAndamento' || missao.status === 'Em Andamento')) {
+        const rodando = missoes.find(m => m.estadoMissao === 'EmAndamento' && m.tempoInicioMs && String(m.id) !== String(id));
+        if (rodando) {
+            mostrarNotificacao("Missão em andamento", `Finalize "${rodando.titulo}" antes de iniciar outra.`, "aviso", 4000);
+            return;
+        }
+    }
+
     if (missao) {
         const dataAtual = new Date();
         const horaInicioExata = String(dataAtual.getHours()).padStart(2, '0') + ":" + String(dataAtual.getMinutes()).padStart(2, '0') + ":" + String(dataAtual.getSeconds()).padStart(2, '0');
@@ -1457,6 +1467,14 @@ function iniciarMissao(id) {
 }
 
 function concluirMissao(id) {
+    // Encerra pelo card. Se a missao esta PENDENTE (esqueceu de clicar em
+    // Iniciar), abre o ajuste de tempo para informar o inicio real.
+    const alvo = encontrarMissaoHoje(id);
+    if (alvo && !(alvo.estadoMissao === 'EmAndamento' || alvo.status === 'Em Andamento')) {
+        abrirAjusteTempo(id);
+        return;
+    }
+
     if (!estadoPonto.trabalhando) {
         mostrarNotificacao("Atenção", "Você está de folga!", "aviso");
         return;
@@ -1514,6 +1532,232 @@ function concluirMissao(id) {
         horaExata: horaTerminoExata,
         tempoEst: missao.tempoEstimado
     }).then(() => verificarConquistasEmSegundoPlano());
+}
+
+// =====================================================================
+// AJUSTE DE TEMPO DA MISSAO
+// Corrige Hora de Inicio / Hora de Termino de uma missao de hoje (o caso
+// de esquecer de clicar em Iniciar). Sugere minimo / medio / maximo a
+// partir do historico e da janela livre do turno, e grava na planilha.
+// =====================================================================
+let ajusteTempoAtual = null;
+
+function hhmmParaMin(txt) {
+    const m = String(txt || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (!m) return null;
+    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + (parseInt(m[3] || '0', 10) / 60);
+}
+
+function minParaHHMM(min) {
+    const total = Math.round(min);
+    return String(Math.floor(total / 60) % 24).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+}
+
+function minParaHHMMSS(min) {
+    const total = Math.round((min || 0) * 60);
+    return String(Math.floor(total / 3600)).padStart(2, '0') + ':' +
+           String(Math.floor((total % 3600) / 60)).padStart(2, '0') + ':' +
+           String(total % 60).padStart(2, '0');
+}
+
+// Estatisticas do historico daquele titulo: min / medio / max do tempo real.
+function estatisticasDaMissao(missao) {
+    const titulo = String(missao.titulo || '').trim().toLowerCase();
+    const reais = [];
+    missoes.forEach(m => {
+        if (String(m.titulo || '').trim().toLowerCase() !== titulo) return;
+        if (String(m.id) === String(missao.id) && m.data === missao.data) return;
+        if ((m.status || '').trim() !== 'Concluído') return;
+        const seg = duracaoSegDaMissao(m);
+        if (seg > 0) reais.push(seg / 60);
+    });
+    const estimado = parseFloat(missao.tempoEstimado) || 0;
+    const medioPlanilha = parseFloat(missao.tempoMedio);
+    let media = reais.length ? reais.reduce((a, b) => a + b, 0) / reais.length : null;
+    if (media === null && Number.isFinite(medioPlanilha) && medioPlanilha > 0) media = medioPlanilha;
+    if (media === null) media = estimado || 5;
+    const minimo = reais.length ? Math.min.apply(null, reais) : Math.max(1, Math.round(media * 0.5));
+    const maximo = reais.length ? Math.max.apply(null, reais) : Math.round(media * 2);
+    return { minimo: Math.max(1, Math.round(minimo)), media: Math.round(media), maximo: Math.max(1, Math.round(maximo)), execucoes: reais.length, estimado };
+}
+
+// Janela em que a missao pode ter acontecido hoje:
+// nao antes do inicio do turno, nao antes da ultima missao finalizada,
+// e nao depois de agora.
+function janelaDaMissao(missao) {
+    const agora = new Date();
+    const agoraMin = agora.getHours() * 60 + agora.getMinutes() + agora.getSeconds() / 60;
+    let piso = 0;
+    if (estadoPonto.inicioTurnoMs) {
+        const d = new Date(estadoPonto.inicioTurnoMs);
+        piso = Math.max(piso, d.getHours() * 60 + d.getMinutes());
+    }
+    const hojeStr = obterDataHojeStr();
+    missoes.forEach(m => {
+        if (m.data && m.data !== hojeStr) return;
+        if (String(m.id) === String(missao.id)) return;
+        if ((m.status || '').trim() !== 'Concluído') return;
+        const fim = hhmmParaMin(m['Hora de Término'] || m.horaFim);
+        if (fim !== null && fim > piso) piso = fim;
+    });
+    return { piso: Math.ceil(piso), teto: Math.floor(agoraMin) };
+}
+
+function abrirAjusteTempo(id) {
+    const missao = encontrarMissaoHoje(id);
+    if (!missao) return;
+    if ((missao.status || '').trim() === 'Concluído') {
+        mostrarNotificacao("Atenção", "Missão já concluída. O tempo dela já está na planilha.", "aviso", 3000);
+        return;
+    }
+    const stats = estatisticasDaMissao(missao);
+    const janela = janelaDaMissao(missao);
+    const maxDuracao = Math.max(1, janela.teto - janela.piso);
+
+    // Sugestao: inicio o mais tarde possivel respeitando a janela e a media.
+    const inicioSugerido = Math.max(janela.piso, Math.min(janela.teto - stats.media, janela.teto - 1));
+    const duracaoSugerida = Math.min(stats.media, maxDuracao);
+
+    ajusteTempoAtual = { missao, stats, janela };
+
+    const elTitulo = document.getElementById('ajusteTempoTitulo');
+    const elSub = document.getElementById('ajusteTempoSub');
+    const elIni = document.getElementById('ajusteTempoInicio');
+    const elFim = document.getElementById('ajusteTempoFim');
+    const elDur = document.getElementById('ajusteTempoDuracao');
+    const elInfo = document.getElementById('ajusteTempoInfo');
+    const elDica = document.getElementById('ajusteTempoDica');
+
+    if (elTitulo) elTitulo.innerText = missao.titulo;
+    if (elSub) elSub.innerText = `${missao.comodo} • ID ${missao.id} • tempo estimado ${missao.tempoEstimado} min`;
+    if (elIni) elIni.value = minParaHHMM(inicioSugerido);
+    if (elFim) elFim.value = minParaHHMM(inicioSugerido + duracaoSugerida);
+    if (elDur) elDur.value = Math.round(duracaoSugerida);
+
+    if (elInfo) {
+        elInfo.innerHTML = `
+            <div class="grid grid-cols-3 gap-2 font-mono-code text-center">
+                <div class="bg-[#090614] border border-emerald-500/30 rounded-lg py-1.5"><div class="text-[9px] text-purple-300/60 uppercase">Mínimo</div><div class="text-sm font-black text-emerald-300">${stats.minimo} min</div></div>
+                <div class="bg-[#090614] border border-indigo-500/30 rounded-lg py-1.5"><div class="text-[9px] text-purple-300/60 uppercase">Médio</div><div class="text-sm font-black text-indigo-300">${stats.media} min</div></div>
+                <div class="bg-[#090614] border border-amber-500/30 rounded-lg py-1.5"><div class="text-[9px] text-purple-300/60 uppercase">Máximo</div><div class="text-sm font-black text-amber-300">${stats.maximo} min</div></div>
+            </div>
+            <p class="text-[10px] text-purple-300/60 font-mono-code mt-2">Base: ${stats.execucoes} execução(ões) registrada(s). Janela livre de hoje: ${minParaHHMM(janela.piso)} até ${minParaHHMM(janela.teto)}.</p>
+        `;
+    }
+    if (elDica) { elDica.innerText = ''; elDica.className = 'hidden'; }
+
+    const modal = document.getElementById('modalAjusteTempo');
+    if (modal) modal.classList.remove('hidden');
+    atualizarAjusteTempo();
+}
+
+function fecharAjusteTempo() {
+    const modal = document.getElementById('modalAjusteTempo');
+    if (modal) modal.classList.add('hidden');
+    ajusteTempoAtual = null;
+}
+
+// Recalcula duracao, validade e avisos a cada mudanca nos campos.
+function atualizarAjusteTempo() {
+    if (!ajusteTempoAtual) return;
+    const { stats, janela } = ajusteTempoAtual;
+    const elIni = document.getElementById('ajusteTempoInicio');
+    const elFim = document.getElementById('ajusteTempoFim');
+    const elDur = document.getElementById('ajusteTempoDuracao');
+    const elDica = document.getElementById('ajusteTempoDica');
+    const btn = document.getElementById('btnSalvarAjusteTempo');
+    if (!elIni || !elFim || !elDur || !elDica) return;
+
+    const ini = hhmmParaMin(elIni.value);
+    const fim = hhmmParaMin(elFim.value);
+    const dur = (ini !== null && fim !== null && fim > ini) ? (fim - ini) : null;
+    if (dur !== null && document.activeElement !== elDur) elDur.value = Math.round(dur);
+
+    let erro = '';
+    if (ini === null) erro = 'Informe a hora de início (HH:MM).';
+    else if (fim === null) erro = 'Informe a hora de término (HH:MM).';
+    else if (fim <= ini) erro = 'O término tem que ser depois do início.';
+    else if (ini < janela.piso) erro = `O início não pode ser antes de ${minParaHHMM(janela.piso)} (última missão finalizada / início do turno).`;
+    else if (fim > janela.teto + 1) erro = `O término não pode passar de agora (${minParaHHMM(janela.teto)}).`;
+
+    if (erro) {
+        elDica.innerText = erro;
+        elDica.className = 'text-[11px] font-mono-code text-rose-400 bg-rose-950/30 border border-rose-900/50 rounded-lg px-3 py-2';
+        if (btn) btn.disabled = true;
+        return;
+    }
+
+    if (btn) btn.disabled = false;
+    let aviso = `Duração: ${Math.round(dur)} min (média ${stats.media} min).`;
+    if (dur < stats.media) aviso += ` Abaixo da média — ganho de ${Math.round(stats.media - dur)} min.`;
+    else if (dur > stats.media) aviso += ` Acima da média — ${Math.round(dur - stats.media)} min a mais.`;
+    if (dur > stats.maximo) aviso += ` Passa do máximo já registrado (${stats.maximo} min).`;
+    elDica.innerText = aviso;
+    elDica.className = 'text-[11px] font-mono-code text-emerald-300 bg-emerald-950/25 border border-emerald-900/50 rounded-lg px-3 py-2';
+}
+
+// Alterar a duracao move a hora de inicio (mantendo o termino).
+function ajustarDuracaoManual() {
+    if (!ajusteTempoAtual) return;
+    const elDur = document.getElementById('ajusteTempoDuracao');
+    const elIni = document.getElementById('ajusteTempoInicio');
+    const elFim = document.getElementById('ajusteTempoFim');
+    if (!elDur || !elIni || !elFim) return;
+    const dur = parseFloat(elDur.value);
+    const fim = hhmmParaMin(elFim.value);
+    if (!Number.isFinite(dur) || dur <= 0 || fim === null) return;
+    const ini = Math.max(0, fim - dur);
+    elIni.value = minParaHHMM(ini);
+    atualizarAjusteTempo();
+}
+
+async function salvarAjusteTempo() {
+    if (!ajusteTempoAtual) return;
+    const missao = ajusteTempoAtual.missao;
+    const ini = hhmmParaMin(document.getElementById('ajusteTempoInicio').value);
+    const fim = hhmmParaMin(document.getElementById('ajusteTempoFim').value);
+    if (ini === null || fim === null || fim <= ini) return;
+
+    const durMin = Math.round(fim - ini);
+    const horaInicio = minParaHHMM(ini) + ':00';
+    const horaFim = minParaHHMM(fim) + ':00';
+    const hojeStr = obterDataHojeStr();
+
+    const alvo = missoes.find(m => String(m.id) === String(missao.id) && (!m.data || m.data === hojeStr));
+    if (alvo) {
+        alvo.status = 'Concluído';
+        alvo.estadoMissao = 'Concluído';
+        alvo['Hora de Início'] = horaInicio;
+        alvo['Hora de Término'] = horaFim;
+        alvo.tempoRealMin = durMin;
+        alvo.duracaoSeg = durMin * 60;
+        alvo.tempoInicioMs = null;
+        alvo.horaInicioStr = null;
+    }
+    contadorConcluidas++;
+
+    salvarDadosLocalStorage();
+    fecharAjusteTempo();
+    renderizarVisaoAtual();
+    mostrarNotificacao("Tempo ajustado", `"${missao.titulo}" concluída em ${durMin} min. O tempo ocioso já foi recalculado.`, "sucesso", 3500);
+
+    try {
+        await chamarAPI(API_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+                acao: 'ajustarTempoMissao',
+                id: missao.id,
+                data: hojeStr,
+                titulo: missao.titulo,
+                horaInicio: horaInicio,
+                horaFim: horaFim
+            })
+        });
+    } catch (err) {
+        console.warn('Falha ao gravar ajuste de tempo:', err);
+        mostrarNotificacao("Atenção", "Salvo na tela, mas a planilha não confirmou. Recarregue depois.", "aviso", 4000);
+    }
+    atualizarOcioso();
 }
 
 function alternarNaoFazerHoje(id) {
@@ -1764,6 +2008,9 @@ function renderizarMissoes() {
                 <button onclick="abrirModalEdicao('${m.id}')" class="text-purple-300/50 hover:text-purple-300 px-2 py-2 text-xs transition" title="Editar">
                     <i class="fa-solid fa-pen"></i>
                 </button>
+                <button onclick="abrirAjusteTempo('${m.id}')" class="text-indigo-300/50 hover:text-indigo-300 px-2 py-2 text-xs transition" title="Ajustar tempo / marcar como feita">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </button>
                 <button onclick="alternarNaoFazerHoje('${m.id}')" class="text-slate-400 hover:text-amber-400 px-2 py-2 text-xs transition" title="Não fazer hoje">
                     <i class="fa-solid fa-ban"></i>
                 </button>
@@ -1780,6 +2027,9 @@ function renderizarMissoes() {
                     <i class="fa-solid fa-stopwatch animate-spin"></i>
                     <span id="timer-missao-${m.id}">00:00:00</span>
                 </div>
+                <button onclick="abrirAjusteTempo('${m.id}')" class="text-indigo-300/60 hover:text-indigo-300 px-2 py-2 text-xs transition" title="Ajustar o tempo (esqueceu de iniciar?)">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </button>
                 <button onclick="concluirMissao('${m.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-2 rounded-xl text-xs font-mono-code transition flex items-center space-x-1.5 shadow-md">
                     <i class="fa-solid fa-check"></i>
                     <span>Finalizar</span>
@@ -2261,6 +2511,22 @@ function atualizarEstatisticasGerais() {
         }
     });
 
+    // Progresso do dia: concluidas / total lancado hoje (canceladas nao contam).
+    const totalDia = concluidasTotal + pendentesTotal;
+    const pctDia = totalDia > 0 ? Math.round((concluidasTotal / totalDia) * 100) : 0;
+    const barraPend = document.getElementById('barraPendentes');
+    const pctPend = document.getElementById('pctPendentes');
+    if (barraPend) barraPend.style.width = pctDia + '%';
+    if (pctPend) pctPend.innerText = pctDia + '%';
+    const barraConc = document.getElementById('barraConcluidas');
+    const pctConc = document.getElementById('pctConcluidas');
+    if (barraConc) barraConc.style.width = pctDia + '%';
+    if (pctConc) pctConc.innerText = pctDia + '%';
+    const resumoPend = document.getElementById('resumoPendentes');
+    if (resumoPend) resumoPend.innerText = `${pendentesTotal} de ${totalDia} missões · ${pctDia}% feito`;
+    const resumoConc = document.getElementById('resumoConcluidas');
+    if (resumoConc) resumoConc.innerText = `${concluidasTotal} de ${totalDia} missões · ${pctDia}% do dia`;
+
     const boxPend = document.getElementById('boxPendentesPorComodo');
     const tagTotalPend = document.getElementById('totalPendentesTag');
     const diaZerado = pendentesTotal === 0 && concluidasTotal > 0;
@@ -2572,7 +2838,7 @@ function atualizarPainelFolga() {
         const hoje = c.canceladasHoje || 0;
         const comCanc = c.diasComCancelamento || 0;
         elTol.innerHTML = 'Puladas hoje: <span class="' + (hoje > tol ? 'text-rose-400' : 'text-indigo-300') + ' font-bold">' + hoje + ' de ' + tol + '</span> permitidas' +
-            '<br>Dias perfeitos com missões puladas: <span class="text-indigo-300 font-bold">' + comCanc + '</span>';
+            '<br>Ciclo reinicia todo dia 1 · até ' + tol + ' puladas o dia conta';
     }
 
     const cfgDias = document.getElementById('cfgDiasTrabalhados');
