@@ -1597,6 +1597,20 @@ function hhmmParaMin(txt) {
     return parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + (parseInt(m[3] || '0', 10) / 60);
 }
 
+// Segundos desde a meia-noite de uma hora "HH:MM" ou "HH:MM:SS".
+function horaParaSegundos(txt) {
+    const m = String(txt || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (!m) return null;
+    return parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3] || '0', 10);
+}
+
+function segundosParaHora(seg) {
+    const t = Math.round(seg || 0);
+    return String(Math.floor(t / 3600) % 24).padStart(2, '0') + ':' +
+           String(Math.floor((t % 3600) / 60)).padStart(2, '0') + ':' +
+           String(t % 60).padStart(2, '0');
+}
+
 function minParaHHMM(min) {
     const total = Math.round(min);
     return String(Math.floor(total / 60) % 24).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
@@ -1635,21 +1649,34 @@ function estatisticasDaMissao(missao) {
 // e nao depois de agora.
 function janelaDaMissao(missao) {
     const agora = new Date();
-    const agoraMin = agora.getHours() * 60 + agora.getMinutes() + agora.getSeconds() / 60;
-    let piso = 0;
+    const agoraSeg = agora.getHours() * 3600 + agora.getMinutes() * 60 + agora.getSeconds();
+    let pisoSeg = 0;
+    let ultimaFimSeg = null;
+    let ultimaTitulo = '';
     if (estadoPonto.inicioTurnoMs) {
         const d = new Date(estadoPonto.inicioTurnoMs);
-        piso = Math.max(piso, d.getHours() * 60 + d.getMinutes());
+        pisoSeg = Math.max(pisoSeg, d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds());
     }
     const hojeStr = obterDataHojeStr();
     missoes.forEach(m => {
         if (m.data && m.data !== hojeStr) return;
         if (String(m.id) === String(missao.id)) return;
         if ((m.status || '').trim() !== 'Concluído') return;
-        const fim = hhmmParaMin(m['Hora de Término'] || m.horaFim);
-        if (fim !== null && fim > piso) piso = fim;
+        const fim = horaParaSegundos(m['Hora de Término'] || m.horaFim);
+        if (fim !== null && fim >= pisoSeg) {
+            if (ultimaFimSeg === null || fim > ultimaFimSeg) {
+                ultimaFimSeg = fim;
+                ultimaTitulo = m.titulo || '';
+            }
+            pisoSeg = Math.max(pisoSeg, fim);
+        }
     });
-    return { piso: Math.ceil(piso), teto: Math.floor(agoraMin) };
+    return {
+        pisoSeg: Math.ceil(pisoSeg),
+        tetoSeg: agoraSeg,
+        ultimaFimSeg: ultimaFimSeg,
+        ultimaTitulo: ultimaTitulo
+    };
 }
 
 function abrirAjusteTempo(id) {
@@ -1661,11 +1688,11 @@ function abrirAjusteTempo(id) {
     }
     const stats = estatisticasDaMissao(missao);
     const janela = janelaDaMissao(missao);
-    const maxDuracao = Math.max(1, janela.teto - janela.piso);
+    const maxDuracaoSeg = Math.max(60, janela.tetoSeg - janela.pisoSeg);
 
-    // Sugestao: inicio o mais tarde possivel respeitando a janela e a media.
-    const inicioSugerido = Math.max(janela.piso, Math.min(janela.teto - stats.media, janela.teto - 1));
-    const duracaoSugerida = Math.min(stats.media, maxDuracao);
+    // Sugestao: termina agora e comeca a media antes, respeitando a janela.
+    const duracaoSugeridaSeg = Math.min(stats.media * 60, maxDuracaoSeg);
+    const inicioSugeridoSeg = Math.max(janela.pisoSeg, janela.tetoSeg - duracaoSugeridaSeg);
 
     ajusteTempoAtual = { missao, stats, janela };
 
@@ -1679,9 +1706,9 @@ function abrirAjusteTempo(id) {
 
     if (elTitulo) elTitulo.innerText = missao.titulo;
     if (elSub) elSub.innerText = `${missao.comodo} • ID ${missao.id} • tempo estimado ${missao.tempoEstimado} min`;
-    if (elIni) elIni.value = minParaHHMM(inicioSugerido);
-    if (elFim) elFim.value = minParaHHMM(inicioSugerido + duracaoSugerida);
-    if (elDur) elDur.value = Math.round(duracaoSugerida);
+    if (elIni) elIni.value = segundosParaHora(inicioSugeridoSeg);
+    if (elFim) elFim.value = segundosParaHora(inicioSugeridoSeg + duracaoSugeridaSeg);
+    if (elDur) elDur.value = (duracaoSugeridaSeg / 60).toFixed(1);
 
     if (elInfo) {
         elInfo.innerHTML = `
@@ -1690,7 +1717,11 @@ function abrirAjusteTempo(id) {
                 <div class="bg-[#090614] border border-indigo-500/30 rounded-lg py-1.5"><div class="text-[9px] text-purple-300/60 uppercase">Médio</div><div class="text-sm font-black text-indigo-300">${stats.media} min</div></div>
                 <div class="bg-[#090614] border border-amber-500/30 rounded-lg py-1.5"><div class="text-[9px] text-purple-300/60 uppercase">Máximo</div><div class="text-sm font-black text-amber-300">${stats.maximo} min</div></div>
             </div>
-            <p class="text-[10px] text-purple-300/60 font-mono-code mt-2">Base: ${stats.execucoes} execução(ões) registrada(s). Janela livre de hoje: ${minParaHHMM(janela.piso)} até ${minParaHHMM(janela.teto)}.</p>
+            <p class="text-[10px] text-purple-300/60 font-mono-code mt-2">Base: ${stats.execucoes} execução(ões) registrada(s).</p>
+            <p class="text-[10px] font-mono-code mt-1">${janela.ultimaFimSeg !== null
+                ? `Última missão ("${escHtml(janela.ultimaTitulo)}") terminou às <span class="text-amber-300 font-bold">${segundosParaHora(janela.ultimaFimSeg)}</span> — o início não pode ser antes disso.`
+                : `Sem missão concluída antes desta hoje; início permitido desde <span class="text-amber-300 font-bold">${segundosParaHora(janela.pisoSeg)}</span>.`}
+            </p>
         `;
     }
     if (elDica) { elDica.innerText = ''; elDica.className = 'hidden'; }
@@ -1717,17 +1748,17 @@ function atualizarAjusteTempo() {
     const btn = document.getElementById('btnSalvarAjusteTempo');
     if (!elIni || !elFim || !elDur || !elDica) return;
 
-    const ini = hhmmParaMin(elIni.value);
-    const fim = hhmmParaMin(elFim.value);
-    const dur = (ini !== null && fim !== null && fim > ini) ? (fim - ini) : null;
-    if (dur !== null && document.activeElement !== elDur) elDur.value = Math.round(dur);
+    const ini = horaParaSegundos(elIni.value);
+    const fim = horaParaSegundos(elFim.value);
+    const durSeg = (ini !== null && fim !== null && fim > ini) ? (fim - ini) : null;
+    if (durSeg !== null && document.activeElement !== elDur) elDur.value = (durSeg / 60).toFixed(1);
 
     let erro = '';
-    if (ini === null) erro = 'Informe a hora de início (HH:MM).';
-    else if (fim === null) erro = 'Informe a hora de término (HH:MM).';
+    if (ini === null) erro = 'Informe a hora de início (HH:MM:SS).';
+    else if (fim === null) erro = 'Informe a hora de término (HH:MM:SS).';
     else if (fim <= ini) erro = 'O término tem que ser depois do início.';
-    else if (ini < janela.piso) erro = `O início não pode ser antes de ${minParaHHMM(janela.piso)} (última missão finalizada / início do turno).`;
-    else if (fim > janela.teto + 1) erro = `O término não pode passar de agora (${minParaHHMM(janela.teto)}).`;
+    else if (ini < janela.pisoSeg) erro = `O início não pode ser antes de ${segundosParaHora(janela.pisoSeg)} (última missão finalizada / início do turno).`;
+    else if (fim > janela.tetoSeg + 1) erro = `O término não pode passar de agora (${segundosParaHora(janela.tetoSeg)}).`;
 
     if (erro) {
         elDica.innerText = erro;
@@ -1737,10 +1768,11 @@ function atualizarAjusteTempo() {
     }
 
     if (btn) btn.disabled = false;
-    let aviso = `Duração: ${Math.round(dur)} min (média ${stats.media} min).`;
-    if (dur < stats.media) aviso += ` Abaixo da média — ganho de ${Math.round(stats.media - dur)} min.`;
-    else if (dur > stats.media) aviso += ` Acima da média — ${Math.round(dur - stats.media)} min a mais.`;
-    if (dur > stats.maximo) aviso += ` Passa do máximo já registrado (${stats.maximo} min).`;
+    const durMin = durSeg / 60;
+    let aviso = `Duração: ${fmtHMS(durSeg)} (${durMin.toFixed(1)} min) · média ${stats.media} min.`;
+    if (durMin < stats.media) aviso += ` Abaixo da média — ganho de ${Math.round(stats.media - durMin)} min.`;
+    else if (durMin > stats.media) aviso += ` Acima da média — ${Math.round(durMin - stats.media)} min a mais.`;
+    if (durMin > stats.maximo) aviso += ` Passa do máximo já registrado (${stats.maximo} min).`;
     elDica.innerText = aviso;
     elDica.className = 'text-[11px] font-mono-code text-emerald-300 bg-emerald-950/25 border border-emerald-900/50 rounded-lg px-3 py-2';
 }
@@ -1753,23 +1785,24 @@ function ajustarDuracaoManual() {
     const elFim = document.getElementById('ajusteTempoFim');
     if (!elDur || !elIni || !elFim) return;
     const dur = parseFloat(elDur.value);
-    const fim = hhmmParaMin(elFim.value);
+    const fim = horaParaSegundos(elFim.value);
     if (!Number.isFinite(dur) || dur <= 0 || fim === null) return;
-    const ini = Math.max(0, fim - dur);
-    elIni.value = minParaHHMM(ini);
+    const ini = Math.max(0, fim - dur * 60);
+    elIni.value = segundosParaHora(ini);
     atualizarAjusteTempo();
 }
 
 async function salvarAjusteTempo() {
     if (!ajusteTempoAtual) return;
     const missao = ajusteTempoAtual.missao;
-    const ini = hhmmParaMin(document.getElementById('ajusteTempoInicio').value);
-    const fim = hhmmParaMin(document.getElementById('ajusteTempoFim').value);
+    const ini = horaParaSegundos(document.getElementById('ajusteTempoInicio').value);
+    const fim = horaParaSegundos(document.getElementById('ajusteTempoFim').value);
     if (ini === null || fim === null || fim <= ini) return;
 
-    const durMin = Math.round(fim - ini);
-    const horaInicio = minParaHHMM(ini) + ':00';
-    const horaFim = minParaHHMM(fim) + ':00';
+    const durSeg = Math.round(fim - ini);
+    const durMin = Math.max(1, Math.round(durSeg / 60));
+    const horaInicio = segundosParaHora(ini);
+    const horaFim = segundosParaHora(fim);
     const hojeStr = obterDataHojeStr();
 
     const alvo = missoes.find(m => String(m.id) === String(missao.id) && (!m.data || m.data === hojeStr));
@@ -1779,8 +1812,8 @@ async function salvarAjusteTempo() {
         alvo.statusEm = Date.now();
         alvo['Hora de Início'] = horaInicio;
         alvo['Hora de Término'] = horaFim;
-        alvo.tempoRealMin = durMin;
-        alvo.duracaoSeg = durMin * 60;
+        alvo.tempoRealMin = durSeg / 60;
+        alvo.duracaoSeg = durSeg;
         alvo.tempoInicioMs = null;
         alvo.horaInicioStr = null;
     }
@@ -1790,7 +1823,7 @@ async function salvarAjusteTempo() {
     persistirMissoesAgora();
     fecharAjusteTempo();
     renderizarVisaoAtual();
-    mostrarNotificacao("Tempo ajustado", `"${missao.titulo}" concluída em ${durMin} min. O tempo ocioso já foi recalculado.`, "sucesso", 3500);
+    mostrarNotificacao("Tempo ajustado", `"${missao.titulo}" concluída em ${fmtHMS(durSeg)} (${horaInicio} → ${horaFim}). Tempo ocioso recalculado.`, "sucesso", 4000);
 
     try {
         await chamarAPI(API_URL, {
@@ -2567,16 +2600,18 @@ function atualizarEstatisticasGerais() {
     // Progresso do dia: concluidas / total lancado hoje (canceladas nao contam).
     const totalDia = concluidasTotal + pendentesTotal;
     const pctDia = totalDia > 0 ? Math.round((concluidasTotal / totalDia) * 100) : 0;
+    // No card de PENDENTES a barra mostra o que ainda falta fazer no dia.
+    const pctFalta = totalDia > 0 ? Math.round((pendentesTotal / totalDia) * 100) : 0;
     const barraPend = document.getElementById('barraPendentes');
     const pctPend = document.getElementById('pctPendentes');
-    if (barraPend) barraPend.style.width = pctDia + '%';
-    if (pctPend) pctPend.innerText = pctDia + '%';
+    if (barraPend) barraPend.style.width = pctFalta + '%';
+    if (pctPend) pctPend.innerText = pctFalta + '%';
     const barraConc = document.getElementById('barraConcluidas');
     const pctConc = document.getElementById('pctConcluidas');
     if (barraConc) barraConc.style.width = pctDia + '%';
     if (pctConc) pctConc.innerText = pctDia + '%';
     const resumoPend = document.getElementById('resumoPendentes');
-    if (resumoPend) resumoPend.innerText = `${pendentesTotal} de ${totalDia} missões · ${pctDia}% feito`;
+    if (resumoPend) resumoPend.innerText = `${pendentesTotal} de ${totalDia} missões pendentes · faltam ${pctFalta}%`;
     const resumoConc = document.getElementById('resumoConcluidas');
     if (resumoConc) resumoConc.innerText = `${concluidasTotal} de ${totalDia} missões · ${pctDia}% do dia`;
 
