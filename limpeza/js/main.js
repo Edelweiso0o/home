@@ -673,6 +673,25 @@ async function confirmarChaveAcesso() {
     carregarDadosDoServidor(true);
 }
 
+// Reconciliacao tela x planilha.
+// A planilha continua sendo a fonte principal, mas quando a leitura chega
+// ATRASADA em relacao a uma acao feita na tela, o status que ela traz e
+// antigo. Enquanto a escrita correspondente nao voltar (ou por ate 25s),
+// o status local mais recente tem prioridade; depois disso a planilha manda.
+const PRAZO_STATUS_LOCAL_MS = 25000;
+
+function statusLocalMaisRecente(mServidor, mLocal) {
+    if (!mLocal) return null;
+    const localEm = mLocal.statusEm || 0;
+    if (!localEm || (Date.now() - localEm) > PRAZO_STATUS_LOCAL_MS) return null;
+    const stServ = String(mServidor['Status'] || '').trim();
+    const stLocal = String(mLocal.status || '').trim();
+    if (!stLocal || stLocal === stServ) return null;
+    // A planilha so pode "ganhar" quando avancou para o estado final.
+    if (stServ === 'Concluído' || stServ === 'Cancelado') return null;
+    return mLocal;
+}
+
 async function carregarDadosDoServidor(forcarVerificacao = true) {
     // Sem a senha em memoria, nao faz sentido chamar a API: mostra a tela local
     // e deixa o modal de login cuidar do resto.
@@ -728,6 +747,17 @@ async function carregarDadosDoServidor(forcarVerificacao = true) {
             // PLANILHA É A FONTE ABSOLUTA DA VERDADE
             if (data.missoes && data.missoes.length > 0) {
                 missoes = data.missoes.map(mServidor => {
+                    // Leitura antiga: mantem o status que a tela ja tem.
+                    const localNovo = statusLocalMaisRecente(mServidor, missoes.find(x => String(x.id) === String(mServidor.id) && (!x.data || x.data === mServidor.data)));
+                    if (localNovo) {
+                        mServidor = Object.assign({}, mServidor, {
+                            "Status": localNovo.status,
+                            tempoInicioMs: localNovo.tempoInicioMs,
+                            horaInicioStr: localNovo.horaInicioStr,
+                            statusEm: localNovo.statusEm
+                        });
+                    }
+
                     let statusServidor = (mServidor["Status"] || mServidor.status || "Pendente").trim();
                     
                     let estadoObj = {
@@ -796,8 +826,14 @@ function msDoHoraString(valor) {
 }
 
 let filaRecarregar = Promise.resolve();
+// Escritas em voo: enquanto houver POST sem resposta, a planilha ainda nao
+// reflete o que esta na tela e recarregar agora faria a missao "voltar" de
+// status (o bug visual de finalizar uma e iniciar outra). Recarregar so
+// depois que a ultima escrita voltar.
+let escritasEmVoo = 0;
 
 async function sincronizarComServidorEmSegundoPlano(acao, payload) {
+    escritasEmVoo++;
     try {
         const response = await chamarAPI(API_URL, {
             method: "POST",
@@ -807,12 +843,22 @@ async function sincronizarComServidorEmSegundoPlano(acao, payload) {
         if (resJson && resJson.status === 'success') {
             // serializa: uma resposta antiga nunca pode sobrescrever um estado mais novo
             // (era isso que fazia a missao "voltar para iniciar" ao concluir outra).
-            filaRecarregar = filaRecarregar.then(() => carregarDadosDoServidor(false));
+            // E espera as outras escritas em voo, senao a leitura volta desatualizada.
+            filaRecarregar = filaRecarregar.then(async () => {
+                let tentativas = 0;
+                while (escritasEmVoo > 0 && tentativas < 40) {
+                    await new Promise(r => setTimeout(r, 250));
+                    tentativas++;
+                }
+                await carregarDadosDoServidor(false);
+            });
         }
         return resJson;
     } catch (error) {
         console.error("Erro background sync:", error);
         return { status: "error" };
+    } finally {
+        escritasEmVoo--;
     }
 }
 
@@ -1454,6 +1500,7 @@ function iniciarMissao(id) {
 
         missao.estadoMissao = 'EmAndamento';
         missao.status = 'Em Andamento';
+        missao.statusEm = Date.now();
         missao.tempoInicioMs = dataAtual.getTime();
         missao.horaInicioStr = String(dataAtual.getHours()).padStart(2, '0') + ":" + String(dataAtual.getMinutes()).padStart(2, '0');
         
@@ -1502,11 +1549,13 @@ function concluirMissao(id) {
 
     missao.status = 'Concluído';
     missao.estadoMissao = 'Concluído';
+    missao.statusEm = Date.now();
     missao.tempoInicioMs = null;
     missao.horaInicioStr = null;
     contadorConcluidas++;
 
     salvarDadosLocalStorage();
+    persistirMissoesAgora();
     renderizarVisaoAtual();
 
     const hojeStr = obterDataHojeStr();
@@ -1727,6 +1776,7 @@ async function salvarAjusteTempo() {
     if (alvo) {
         alvo.status = 'Concluído';
         alvo.estadoMissao = 'Concluído';
+        alvo.statusEm = Date.now();
         alvo['Hora de Início'] = horaInicio;
         alvo['Hora de Término'] = horaFim;
         alvo.tempoRealMin = durMin;
@@ -1737,6 +1787,7 @@ async function salvarAjusteTempo() {
     contadorConcluidas++;
 
     salvarDadosLocalStorage();
+    persistirMissoesAgora();
     fecharAjusteTempo();
     renderizarVisaoAtual();
     mostrarNotificacao("Tempo ajustado", `"${missao.titulo}" concluída em ${durMin} min. O tempo ocioso já foi recalculado.`, "sucesso", 3500);
@@ -1765,10 +1816,12 @@ function alternarNaoFazerHoje(id) {
     if (missao) {
         missao.status = 'Cancelado';
         missao.estadoMissao = 'Cancelado';
+        missao.statusEm = Date.now();
         missao.tempoInicioMs = null;
         missao.horaInicioStr = null;
         
         salvarDadosLocalStorage();
+        persistirMissoesAgora();
         renderizarVisaoAtual();
         mostrarNotificacao("Cancelado", "Missão cancelada para hoje.", "atencao", 2000);
 
@@ -2613,6 +2666,22 @@ function salvarDadosLocalStorage() {
     }
 }
 
+// Grava agora o que acabou de mudar na tela (sem esperar a planilha), para
+// um F5 ou uma leitura atrasada nao "desfacam" a acao.
+function persistirMissoesAgora() {
+    try {
+        localStorage.setItem('cq_missoes', JSON.stringify(missoes.map(m => ({
+            id: m.id, data: m.data, titulo: m.titulo, comodo: m.comodo,
+            tempoEstimado: m.tempoEstimado, tempoMedio: m.tempoMedio, prioridade: m.prioridade,
+            status: m.status, estadoMissao: m.estadoMissao, statusEm: m.statusEm,
+            tempoInicioMs: m.tempoInicioMs, horaInicioStr: m.horaInicioStr,
+            tempoRealMin: m.tempoRealMin, duracaoSeg: m.duracaoSeg,
+            'Hora de Início': m['Hora de Início'], 'Hora de Término': m['Hora de Término'],
+            missaoUnica: m.missaoUnica, ordem: m.ordem
+        }))));
+    } catch (e) { /* quota cheia: ignora */ }
+}
+
 function carregarDadosLocalStorage() {
     const m = localStorage.getItem('cq_missoes');
     if (m) missoes = JSON.parse(m);
@@ -2834,11 +2903,13 @@ function atualizarPainelFolga() {
     if (elBarra) elBarra.style.width = pct + '%';
     const elTol = document.getElementById('folgaTolerancia');
     if (elTol) {
-        const tol = c.toleranciaCancelamentos !== undefined ? c.toleranciaCancelamentos : 3;
-        const hoje = c.canceladasHoje || 0;
-        const comCanc = c.diasComCancelamento || 0;
-        elTol.innerHTML = 'Puladas hoje: <span class="' + (hoje > tol ? 'text-rose-400' : 'text-indigo-300') + ' font-bold">' + hoje + ' de ' + tol + '</span> permitidas' +
-            '<br>Ciclo reinicia todo dia 1 · até ' + tol + ' puladas o dia conta';
+        const meta = c.percentualDia !== undefined ? c.percentualDia : 90;
+        const pctHoje = c.percentualHoje !== undefined ? c.percentualHoje : 0;
+        const totalHoje = c.totalHoje || 0;
+        const ok = pctHoje >= meta;
+        elTol.innerHTML = 'Hoje: <span class="' + (ok ? 'text-emerald-300' : 'text-indigo-300') + ' font-bold">' + pctHoje + '%</span> concluído' +
+            (totalHoje > 0 ? ' (' + (c.concluidasHoje || 0) + '/' + totalHoje + ')' : '') +
+            '<br>Meta do dia: <span class="text-indigo-300 font-bold">' + meta + '%</span> · ciclo reinicia todo dia 1';
     }
 
     const cfgDias = document.getElementById('cfgDiasTrabalhados');
