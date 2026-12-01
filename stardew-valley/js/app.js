@@ -6,7 +6,6 @@
    ========================================================= */
 
 const API_URL = '/api/stardew';
-const CHAVE_SESSAO = 'sdv_chave';
 const ORDEM_CATEGORIAS = ['Ama', 'Gosta', 'Neutro', 'Desgosta', 'Odeia'];
 
 const D = window.SDV || { npcs: [], itens: {}, universais: {}, categorias: ORDEM_CATEGORIAS };
@@ -572,9 +571,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // a chave fica só na memória desta aba
-  const chaveSalva = sessionStorage.getItem(CHAVE_SESSAO);
-  if (chaveSalva) chaveEmMemoria = chaveSalva;
-  sessionStorage.setItem(CHAVE_SESSAO, chaveEmMemoria);
+  // A chave fica só na memória desta aba (como no módulo Limpeza):
+  // recarregar a página pede de novo, e nada fica gravado no navegador.
 
   if (!chaveEmMemoria) {
     abrirModalChave();
@@ -586,7 +584,3 @@ document.addEventListener('DOMContentLoaded', () => {
   carregar();
 });
 
-// mantém a chave entre recarregamentos da mesma aba
-window.addEventListener('beforeunload', () => {
-  sessionStorage.setItem(CHAVE_SESSAO, chaveEmMemoria);
-});
