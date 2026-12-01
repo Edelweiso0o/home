@@ -1922,6 +1922,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json({
           status: "success",
+          duracaoSeg: segFim - segIni,
           duracaoMin: Math.round((segFim - segIni) / 60)
         });
       }
