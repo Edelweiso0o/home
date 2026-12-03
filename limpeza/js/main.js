@@ -1986,6 +1986,8 @@ function renderizarMissoes() {
                 if (est - real > 0) tempoGanhoMin += (est - real);
             });
 
+            // Puladas contam como feitas: 30 feitas + 5 puladas de 35 = 100%.
+            // Pulada fica de fora: só o que foi realmente feito conta no rank.
             const taxaConclusao = missoesHoje.length > 0 ? concluidasHoje.length / missoesHoje.length : 1;
             let rank = 'A';
             let rankCor = 'text-emerald-300 border-emerald-400/50 bg-emerald-500/15';
@@ -2568,6 +2570,7 @@ function atualizarEstatisticasGerais() {
     let concluidasPorComodo = {};
     let pendentesTotal = 0;
     let concluidasTotal = 0;
+    let puladasTotal = 0;
     let tempoTotalPrevistoMin = 0;
     let creditosEconomizadosMin = 0;
     let concluidasPrevMin = 0;
@@ -2589,7 +2592,10 @@ function atualizarEstatisticasGerais() {
                 let ganho = tempoEst - tempoReal;
                 if (ganho > 0) creditosEconomizadosMin += ganho;
 
-            } else if (st !== 'Cancelado') {
+            } else if (st === 'Cancelado') {
+                // Pulada fica fora dos pendentes, mas continua no total do dia.
+                puladasTotal++;
+            } else {
                 pendentesTotal++;
                 pendentesPorComodo[comodoKey] = (pendentesPorComodo[comodoKey] || 0) + 1;
                 tempoTotalPrevistoMin += (parseFloat(m.tempoEstimado) || 0);
@@ -2597,11 +2603,13 @@ function atualizarEstatisticasGerais() {
         }
     });
 
-    // Progresso do dia: concluidas / total lancado hoje (canceladas nao contam).
-    const totalDia = concluidasTotal + pendentesTotal;
+    // Progresso do dia: base = TOTAL lançado hoje (concluídas + pendentes + puladas).
+    // Missão pulada continua no denominador, então pular nunca fecha 100%.
+    const totalDia = concluidasTotal + pendentesTotal + puladasTotal;
     const pctDia = totalDia > 0 ? Math.round((concluidasTotal / totalDia) * 100) : 0;
     // No card de PENDENTES a barra mostra o que ainda falta fazer no dia.
     const pctFalta = totalDia > 0 ? Math.round((pendentesTotal / totalDia) * 100) : 0;
+    const puladasTxt = puladasTotal > 0 ? ` · ${puladasTotal} ${puladasTotal === 1 ? 'pulada' : 'puladas'}` : '';
     const barraPend = document.getElementById('barraPendentes');
     const pctPend = document.getElementById('pctPendentes');
     if (barraPend) barraPend.style.width = pctFalta + '%';
@@ -2611,9 +2619,9 @@ function atualizarEstatisticasGerais() {
     if (barraConc) barraConc.style.width = pctDia + '%';
     if (pctConc) pctConc.innerText = pctDia + '%';
     const resumoPend = document.getElementById('resumoPendentes');
-    if (resumoPend) resumoPend.innerText = `${pendentesTotal} de ${totalDia} missões pendentes · faltam ${pctFalta}%`;
+    if (resumoPend) resumoPend.innerText = `${pendentesTotal} de ${totalDia} missões pendentes · faltam ${pctFalta}%${puladasTxt}`;
     const resumoConc = document.getElementById('resumoConcluidas');
-    if (resumoConc) resumoConc.innerText = `${concluidasTotal} de ${totalDia} missões · ${pctDia}% do dia`;
+    if (resumoConc) resumoConc.innerText = `${concluidasTotal} de ${totalDia} missões · ${pctDia}% do dia${puladasTxt}`;
 
     const boxPend = document.getElementById('boxPendentesPorComodo');
     const tagTotalPend = document.getElementById('totalPendentesTag');
