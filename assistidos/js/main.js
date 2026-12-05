@@ -292,6 +292,12 @@
         return eps.length ? eps[eps.length - 1] : null;
     }
 
+    // Data do episódio mais recente da série (é o que ordena "vi por último").
+    function dataUltimoEp(item) {
+        var ult = ultimoEpisodio(item);
+        return ult && ult.data ? String(ult.data) : '';
+    }
+
     function proximoEpisodio(item) {
         var eps = item.episodios || [];
         var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
@@ -358,10 +364,11 @@
             if (filtrosAgora.ordem === 'titulo') return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
             if (filtrosAgora.ordem === 'progresso') return pctObra(b) - pctObra(a);
             if (filtrosAgora.ordem === 'episodios') return (b.episodios || []).length - (a.episodios || []).length;
-            var ea = ultimoEpisodio(a), eb = ultimoEpisodio(b);
-            var da = ea ? ea.data : '';
-            var db = eb ? eb.data : '';
-            if (da !== db) return String(db).localeCompare(String(da));
+            // "Vi por último" = data do último EPISÓDIO assistido (não a data de cadastro da série)
+            var da = dataUltimoEp(a);
+            var db = dataUltimoEp(b);
+            if (da !== db) return db.localeCompare(da);
+            // sem episódio nenhum: as que ainda não começaram vão para o fim
             return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
         });
     }
@@ -503,8 +510,9 @@
         lista.sort(function (a, b) {
             if (filtros.ordem === 'titulo') return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
             if (filtros.ordem === 'progresso') return pctObra(b) - pctObra(a);
-            var da = a.atualizadoEm || a.criadoEm || '';
-            var db = b.atualizadoEm || b.criadoEm || '';
+            // "Vi por último" = data do último EPISÓDIO assistido
+            var da = dataUltimoEp(a);
+            var db = dataUltimoEp(b);
             if (da === db) return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
             return db.localeCompare(da);
         });
