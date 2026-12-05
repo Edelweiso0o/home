@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=2.1.0">
+    <link rel="stylesheet" href="css/styles.css?v=2.2.0">
 </head>
 <body>
 
@@ -61,6 +61,34 @@
                 <span class="mono fraco" id="agoraSub"></span>
             </div>
 
+            <div class="filtros filtros-topo" id="filtrosAgora">
+                <div class="filtro-busca">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="search" id="buscaAgora" placeholder="Buscar série..." autocomplete="off">
+                </div>
+                <select id="filtroAgoraTipo">
+                    <option value="">Todos os tipos</option>
+                    <option value="serie">Série</option>
+                    <option value="anime">Anime</option>
+                    <option value="novela">Novela</option>
+                    <option value="desenho">Desenho</option>
+                    <option value="documentario">Documentário</option>
+                    <option value="filme">Filme</option>
+                </select>
+                <select id="filtroAgoraPlataforma">
+                    <option value="">Todas as plataformas</option>
+                </select>
+                <select id="filtroAgoraOrdem">
+                    <option value="recentes">Vi por último</option>
+                    <option value="titulo">Título (A-Z)</option>
+                    <option value="progresso">Progresso</option>
+                    <option value="episodios">Mais episódios vistos</option>
+                </select>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnLimparAgora">
+                    <i class="fa-solid fa-xmark"></i> limpar
+                </button>
+            </div>
+
             <div id="cardsAgora" class="cards-grid"></div>
 
             <p id="vazioAgora" class="vazio" hidden>
@@ -76,7 +104,7 @@
 
         <!-- ===================== TELA 2: PESQUISA / HISTÓRICO ===================== -->
         <section id="telaHistorico" class="tela" role="tabpanel" hidden>
-            <div class="filtros filtros-topo">
+            <div class="filtros filtros-topo" id="filtrosHistorico">
                 <div class="filtro-busca">
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <input type="search" id="busca" placeholder="Buscar por título ou episódio..." autocomplete="off">
@@ -297,6 +325,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=2.1.0"></script>
+    <script src="js/main.js?v=2.2.0"></script>
 </body>
 </html>

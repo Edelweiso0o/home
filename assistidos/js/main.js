@@ -288,6 +288,7 @@
 
     var itens = [];
     var filtros = { busca: '', tipo: '', status: '', mes: '', ordem: 'recentes' };
+    var filtrosAgora = { busca: '', tipo: '', plataforma: '', ordem: 'recentes' };
     var episodiosAbertos = null;
 
     var elAgora = document.getElementById('telaAgora');
@@ -301,6 +302,10 @@
     var elFiltroStatus = document.getElementById('filtroStatus');
     var elFiltroMes = document.getElementById('filtroMes');
     var elFiltroOrdem = document.getElementById('filtroOrdem');
+    var elBuscaAgora = document.getElementById('buscaAgora');
+    var elFiltroAgoraTipo = document.getElementById('filtroAgoraTipo');
+    var elFiltroAgoraPlataforma = document.getElementById('filtroAgoraPlataforma');
+    var elFiltroAgoraOrdem = document.getElementById('filtroAgoraOrdem');
 
     function acharItem(id) {
         for (var i = 0; i < itens.length; i++) if (itens[i].id === id) return itens[i];
@@ -312,8 +317,19 @@
         var mes = mesAtual();
         return itens.filter(function (item) {
             var temNoMes = (item.episodios || []).some(function (e) { return String(e.data || '').slice(0, 7) === mes; });
-            return temNoMes || item.status === 'assistindo';
+            if (!(temNoMes || item.status === 'assistindo')) return false;
+            if (filtrosAgora.tipo && item.tipo !== filtrosAgora.tipo) return false;
+            if (filtrosAgora.plataforma && normalizar(item.onde) !== normalizar(filtrosAgora.plataforma)) return false;
+            if (filtrosAgora.busca) {
+                var alvo = normalizar(item.titulo + ' ' + (item.onde || '') + ' ' + (item.comentario || '') + ' ' +
+                    (item.episodios || []).map(function (e) { return e.nome; }).join(' '));
+                if (alvo.indexOf(normalizar(filtrosAgora.busca)) === -1) return false;
+            }
+            return true;
         }).sort(function (a, b) {
+            if (filtrosAgora.ordem === 'titulo') return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
+            if (filtrosAgora.ordem === 'progresso') return pctObra(b) - pctObra(a);
+            if (filtrosAgora.ordem === 'episodios') return (b.episodios || []).length - (a.episodios || []).length;
             var ea = ultimoEpisodio(a), eb = ultimoEpisodio(b);
             var da = ea ? ea.data : '';
             var db = eb ? eb.data : '';
@@ -402,7 +418,21 @@
     function desenharAgora() {
         var lista = obrasDoMes();
         elCardsAgora.innerHTML = lista.map(cardAgoraHTML).join('');
-        document.getElementById('vazioAgora').hidden = lista.length > 0;
+        var vazio = document.getElementById('vazioAgora');
+        vazio.hidden = lista.length > 0;
+        vazio.innerHTML = 'Nada encontrado com esses filtros. Clique em <b>limpar</b> para ver tudo.';
+
+        // plataformas disponíveis no seletor (mantendo a escolhida)
+        if (elFiltroAgoraPlataforma) {
+            var plataformas = {};
+            itens.forEach(function (i) { if (i.onde) plataformas[i.onde] = true; });
+            var escolhida = filtrosAgora.plataforma;
+            elFiltroAgoraPlataforma.innerHTML = '<option value="">Todas as plataformas</option>' +
+                Object.keys(plataformas).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); })
+                    .map(function (p) {
+                        return '<option value="' + escaparHTML(p) + '"' + (p === escolhida ? ' selected' : '') + '>' + escaparHTML(p) + '</option>';
+                    }).join('');
+        }
 
         var mes = mesAtual();
         var epsMes = 0, minMes = 0;
@@ -885,6 +915,20 @@
     elUltimos.addEventListener('click', tratarCliqueAcao);
     elTabela.addEventListener('click', tratarCliqueAcao);
     elModalEps.addEventListener('click', tratarCliqueAcao);
+
+    if (elBuscaAgora) elBuscaAgora.addEventListener('input', function () { filtrosAgora.busca = elBuscaAgora.value; desenharAgora(); });
+    if (elFiltroAgoraTipo) elFiltroAgoraTipo.addEventListener('change', function () { filtrosAgora.tipo = elFiltroAgoraTipo.value; desenharAgora(); });
+    if (elFiltroAgoraPlataforma) elFiltroAgoraPlataforma.addEventListener('change', function () { filtrosAgora.plataforma = elFiltroAgoraPlataforma.value; desenharAgora(); });
+    if (elFiltroAgoraOrdem) elFiltroAgoraOrdem.addEventListener('change', function () { filtrosAgora.ordem = elFiltroAgoraOrdem.value; desenharAgora(); });
+    var btnLimparAgora = document.getElementById('btnLimparAgora');
+    if (btnLimparAgora) btnLimparAgora.addEventListener('click', function () {
+        filtrosAgora = { busca: '', tipo: '', plataforma: '', ordem: 'recentes' };
+        if (elBuscaAgora) elBuscaAgora.value = '';
+        if (elFiltroAgoraTipo) elFiltroAgoraTipo.value = '';
+        if (elFiltroAgoraPlataforma) elFiltroAgoraPlataforma.value = '';
+        if (elFiltroAgoraOrdem) elFiltroAgoraOrdem.value = 'recentes';
+        desenharAgora();
+    });
 
     elBusca.addEventListener('input', function () { filtros.busca = elBusca.value; desenharHistorico(); });
     elFiltroTipo.addEventListener('change', function () { filtros.tipo = elFiltroTipo.value; desenharHistorico(); });
