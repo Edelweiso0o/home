@@ -1142,3 +1142,50 @@ html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: no
 
 /* duração em hh:mm:ss fica alinhada à direita na tabela */
 .linha-ep .ep-min { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ==================================================================
+   v2.5 — cronômetro da duração (hh : mm : ss) + modal fixo
+   ================================================================== */
+.cronometro {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-alt);
+}
+.crono-parte { display: flex; align-items: baseline; gap: 3px; }
+.crono-parte input {
+    width: 54px;
+    height: 40px;
+    text-align: center;
+    border: 1px solid var(--border-forte);
+    border-radius: 8px;
+    background: #ffffff;
+    color: #6b7280;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 1.05rem;
+    font-weight: 600;
+    padding: 0;
+    -moz-appearance: textfield;
+}
+.crono-parte input::-webkit-outer-spin-button,
+.crono-parte input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.crono-parte input:focus { outline: none; border-color: var(--acento); }
+.crono-parte input::placeholder { color: #c3c7ce; }
+.crono-parte span { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-mudo); }
+.crono-sep { font-size: 1.2rem; font-weight: 700; color: var(--texto-mudo); margin-top: -2px; }
+.crono-atalhos { display: flex; gap: 4px; margin-left: 6px; }
+.crono-atalhos .btn-mini { padding: 4px 8px; font-size: .72rem; }
+.crono-eco {
+    margin-left: auto;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: .82rem;
+    color: var(--texto-fraco);
+    opacity: .75;
+}
+
+/* clicar fora não fecha: nada de overlay reagindo ao clique */
+.modal-overlay { overscroll-behavior: contain; }

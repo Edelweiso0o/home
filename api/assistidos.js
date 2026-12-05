@@ -418,12 +418,18 @@ export default async function handler(req, res) {
       const episodio = inteiro(dados.episodio);
       if (episodio <= 0) return res.status(400).json({ status: 'error', message: 'Informe o número do episódio.' });
 
+      // Reassistir é permitido: cada exibição vira um registro novo.
+      // Só bloqueia quando o episódio já foi registrado NESTA mesma data
+      // (evita clique duplo acidental no mesmo dia).
       const meus = eps.filter(e => e.obraId === obra.id);
-      if (meus.some(e => e.temporada === temporada && e.episodio === episodio)) {
-        return res.status(400).json({ status: 'error', message: `T${temporada}E${episodio} já está marcado como assistido.` });
-      }
-      if (obra.totalEpisodios != null && obra.totalEpisodios > 0 && meus.length >= obra.totalEpisodios) {
-        return res.status(400).json({ status: 'error', message: 'A obra já está completa.' });
+      const dataDoEp = dataISO(dados.data) || hojeISO();
+      if (!dados.permitirRepetir &&
+          meus.some(e => e.temporada === temporada && e.episodio === episodio && e.data === dataDoEp)) {
+        return res.status(409).json({
+          status: 'error',
+          jaMarcado: true,
+          message: `T${temporada}E${episodio} já foi anotado em ${dataDoEp}.`,
+        });
       }
 
       const ep = {

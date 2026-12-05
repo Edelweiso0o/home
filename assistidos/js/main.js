@@ -35,7 +35,14 @@
                 throw new Error('NAO_AUTORIZADO');
             }
             return r.json().then(function (j) {
-                if (!r.ok) throw new Error(j && j.message ? j.message : ('HTTP ' + r.status));
+                if (!r.ok) {
+                    var erro = new Error(j && j.message ? j.message : ('HTTP ' + r.status));
+                    if (j) {
+                        if (j.jaMarcado) erro.jaMarcado = true;
+                        erro.status = r.status;
+                    }
+                    throw erro;
+                }
                 return j;
             });
         });
@@ -204,6 +211,27 @@
         var h = Math.floor(min / 60);
         var m = min % 60;
         return h + 'h' + (m ? String(m).padStart(2, '0') : '');
+    }
+
+    function cronoValores() {
+        var h = parseInt(crono.h && crono.h.value, 10) || 0;
+        var m = parseInt(crono.m && crono.m.value, 10) || 0;
+        var seg = parseInt(crono.s && crono.s.value, 10) || 0;
+        return h * 3600 + m * 60 + seg;
+    }
+
+    function cronoDefinir(seg) {
+        seg = Math.max(0, parseInt(seg, 10) || 0);
+        if (crono.h) crono.h.value = Math.floor(seg / 3600) || '';
+        if (crono.m) crono.m.value = Math.floor((seg % 3600) / 60) || '';
+        if (crono.s) crono.s.value = seg % 60 || '';
+        cronoAtualizarEco();
+    }
+
+    function cronoAtualizarEco() {
+        var seg = cronoValores();
+        if (crono.eco) crono.eco.textContent = segParaHMS(seg);
+        if (anotar.duracao) anotar.duracao.value = String(seg);
     }
 
     // Duração exata: a planilha guarda em segundos (coluna duracao_seg).
@@ -688,6 +716,15 @@
         plataforma: document.getElementById('anotarPlataforma')
     };
 
+    // cronômetro da duração: horas / minutos / segundos em campos separados
+    var crono = {
+        h: document.getElementById('durH'),
+        m: document.getElementById('durM'),
+        s: document.getElementById('durS'),
+        eco: document.getElementById('durEco'),
+        caixa: document.getElementById('cronometro')
+    };
+
     function abrirAnotar(obraId) {
         var candidatas = itens.filter(function (i) { return ehSerie(i) && i.status !== 'completo'; });
         if (!candidatas.length) candidatas = itens.filter(ehSerie);
@@ -718,7 +755,7 @@
         var p = proximoEpisodio(item);
         anotar.temp.value = p ? p.temporada : (item.temporada || 1);
         anotar.ep.value = p ? p.episodio : 1;
-        anotar.duracao.value = item.epDuracaoMin ? segParaHMS(item.epDuracaoMin * 60) : '';
+        cronoDefinir(item.epDuracaoMin ? item.epDuracaoMin * 60 : 0);
         anotar.plataforma.value = item.onde || '';
     }
 
@@ -738,7 +775,7 @@
 
         var temporada = parseInt(anotar.temp.value, 10);
         var episodio = parseInt(anotar.ep.value, 10);
-        var duracaoSeg = lerDuracao(anotar.duracao.value);
+        var duracaoSeg = cronoValores();
         var data = anotar.data.value;
 
         if (!temporada || temporada < 1) { mostrarErroAnotar('Informe a temporada.'); return; }
@@ -761,14 +798,27 @@
         var botao = elFormAnotar.querySelector('button[type="submit"]');
         if (botao) botao.disabled = true;
 
-        reqAPI('POST', corpo).then(function () {
+        function enviar(permitirRepetir) {
+            var payload = Object.assign({}, corpo, permitirRepetir ? { permitirRepetir: true } : {});
+            return reqAPI('POST', payload);
+        }
+
+        enviar(false).then(function () {
             return recarregar();
         }).then(function () {
             fecharAnotar();
             avisar('T' + temporada + 'E' + episodio + ' anotado em "' + item.titulo + '".');
         }).catch(function (e) {
+            if (e && e.jaMarcado) {
+                var resp = window.confirm('T' + temporada + 'E' + episodio + ' já foi anotado hoje.\n\nAnotar de novo como um novo episódio assistido?');
+                if (!resp) { if (botao) botao.disabled = false; return; }
+                return enviar(true).then(function () { return recarregar(); }).then(function () {
+                    fecharAnotar();
+                    avisar('T' + temporada + 'E' + episodio + ' anotado de novo (2ª exibição).');
+                }).catch(function (err) { mostrarErroAnotar(err.message); })
+                  .then(function () { if (botao) botao.disabled = false; });
+            }
             mostrarErroAnotar(e.message);
-        }).then(function () {
             if (botao) botao.disabled = false;
         });
     }
@@ -882,13 +932,49 @@
     elFormObra.addEventListener('submit', salvarObra);
     elFormAnotar.addEventListener('submit', salvarAnotar);
     anotar.obra.addEventListener('change', preencherAnotarPelaObra);
-    anotar.duracao.addEventListener('blur', function () {
-        if (anotar.duracao.value.trim()) anotar.duracao.value = segParaHMS(lerDuracao(anotar.duracao.value));
+    // digitação no cronômetro: aceita "4" e "04", avança sozinho ao completar 2 dígitos
+    ['h', 'm', 's'].forEach(function (k) {
+        var campo = crono[k];
+        if (!campo) return;
+        campo.addEventListener('input', function () {
+            campo.value = campo.value.replace(/\D/g, '').slice(0, 2);
+            cronoAtualizarEco();
+            if (campo.value.length === 2 && campo.value !== '00') {
+                var prox = k === 'h' ? crono.m : (k === 'm' ? crono.s : null);
+                if (prox) { prox.focus(); prox.select(); }
+            }
+        });
+        campo.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                var max = k === 'h' ? 23 : 59;
+                var v = (parseInt(campo.value, 10) || 0) + (e.key === 'ArrowUp' ? 1 : -1);
+                if (v < 0) v = 0;
+                if (v > max) v = max;
+                campo.value = v ? String(v) : '';
+                cronoAtualizarEco();
+            } else if (e.key === 'Backspace' && !campo.value) {
+                var ant = k === 's' ? crono.m : (k === 'm' ? crono.h : null);
+                if (ant) { ant.focus(); ant.select(); }
+            }
+        });
     });
 
-    elModalObra.addEventListener('click', function (e) { if (e.target === elModalObra) fecharModalObra(); });
-    elModalAnotar.addEventListener('click', function (e) { if (e.target === elModalAnotar) fecharAnotar(); });
-    elModalEps.addEventListener('click', function (e) { if (e.target === elModalEps) fecharModalEps(); });
+    if (crono.caixa) {
+        crono.caixa.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-add]');
+            if (!b) return;
+            var add = parseInt(b.getAttribute('data-add'), 10) || 0;
+            var total = Math.max(0, cronoValores() + add * 60);
+            cronoDefinir(total);
+        });
+    }
+
+    // clicar fora NÃO fecha o modal: só o X, Cancelar ou Esc.
+    // (o mousedown no overlay também é ignorado, para não perder o que foi digitado)
+    [elModalObra, elModalAnotar, elModalEps].forEach(function (m) {
+        m.addEventListener('mousedown', function (e) { if (e.target === m) e.preventDefault(); });
+    });
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
