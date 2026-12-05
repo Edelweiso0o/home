@@ -3,8 +3,8 @@ import { google } from 'googleapis';
 // =====================================================================
 // API do painel "Assistidos" — diário de séries, filmes e animes
 //
-// Planilha REAL: "Assistidos — Diário"
-//   ASSISTIDOS_SPREADSHEET_ID (cai para SPREADSHEET_ID)
+// Planilha REAL e EXCLUSIVA: "Assistidos — Diário"
+//   variável: SPREADSHEET_ID_ASSISTIDOS  (sem fallback para nenhuma outra)
 // Abas REAIS (minúsculas, já existentes — esta API NÃO cria aba nenhuma):
 //
 //   obras:      id | tipo | titulo | titulo_original | ano | plataforma |
@@ -38,7 +38,7 @@ const STATUS = ['assistindo', 'completo', 'pausado', 'largado', 'quero_ver'];
 // ------------------------------------------------------------ utilidades
 
 function getAuth() {
-  const json = process.env.ASSISTIDOS_GOOGLE_CREDENTIALS || process.env.GOOGLE_CREDENTIALS;
+  const json = process.env.GOOGLE_CREDENTIALS;
   if (!json) throw new Error('GOOGLE_CREDENTIALS ausente');
   return new google.auth.GoogleAuth({
     credentials: JSON.parse(json),
@@ -46,9 +46,13 @@ function getAuth() {
   });
 }
 
+// REGRA DO PROJETO: cada módulo tem a SUA planilha. O Assistidos NUNCA usa
+// a planilha do limpeza nem a do Stardew (SPREADSHEET_ID / SDV_*).
+// Só esta variável, e ponto. Se ela não existir, a API falha com erro claro
+// em vez de cair na planilha de outro projeto.
 function idPlanilha() {
-  const id = process.env.ASSISTIDOS_SPREADSHEET_ID || process.env.SPREADSHEET_ID;
-  if (!id) throw new Error('ASSISTIDOS_SPREADSHEET_ID/SPREADSHEET_ID ausente');
+  const id = process.env.SPREADSHEET_ID_ASSISTIDOS;
+  if (!id) throw new Error('SPREADSHEET_ID_ASSISTIDOS ausente: defina no Vercel o id da planilha "Assistidos — Diário" (1obngycoDQGFkFfBbBsNi_9d3xMBgB1I1yYEFvGbZlxI).');
   return id;
 }
 
