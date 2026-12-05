@@ -213,6 +213,119 @@
         return h + 'h' + (m ? String(m).padStart(2, '0') : '');
     }
 
+    // ---- colar tudo: série / temporada / episódio / título / duração ----
+    function interpretarColarTudo(txt) {
+        var linhas = String(txt || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l !== ''; });
+        var out = { titulo: '', temporada: null, episodio: null, nome: '', duracao: '' };
+        if (!linhas.length) return out;
+
+        // 1ª linha que não for número nem duração = nome da série
+        var resto = [];
+        linhas.forEach(function (l, i) {
+            if (i === 0) { out.titulo = l; return; }
+            resto.push(l);
+        });
+
+        // procura padrões conhecidos em qualquer ordem depois do título
+        resto.forEach(function (l) {
+            var mDur = /^(\d{1,2}:\d{2}(:\d{2})?|\d{1,2}h\s*\d{1,2}m?(\s*\d{1,2}s)?|\d{1,2}\s*(min|m|h|s|hora|minuto|segundo)[a-z]*)$/i;
+            if (mDur.test(l)) {
+                if (!out.duracao) { out.duracao = l; return; }
+            }
+            // "T2E5" ou "2x05"
+            var mTE = /^t?(\d{1,2})\s*[ex]\s*(\d{1,3})$/i.exec(l);
+            if (mTE) { out.temporada = parseInt(mTE[1], 10); out.episodio = parseInt(mTE[2], 10); return; }
+            var mX = /^(\d{1,2})\s*x\s*(\d{1,3})$/i.exec(l);
+            if (mX) { out.temporada = parseInt(mX[1], 10); out.episodio = parseInt(mX[2], 10); return; }
+            // temporada / episódio em "Temporada 2", "Episódio 5", "S2", "E5"
+            var mTemp = /^(temporada|season|temp\.?|t)\s*(\d{1,2})$/i.exec(l);
+            if (mTemp) { out.temporada = parseInt(mTemp[2], 10); return; }
+            var mEp = /^(epis[oó]dio|episode|ep\.?|e)\s*(\d{1,3})$/i.exec(l);
+            if (mEp) { out.episodio = parseInt(mEp[2], 10); return; }
+            // número puro: o primeiro é temporada, o segundo é episódio
+            if (/^\d{1,3}$/.test(l)) {
+                var n = parseInt(l, 10);
+                if (out.temporada === null) { out.temporada = n; return; }
+                if (out.episodio === null) { out.episodio = n; return; }
+            }
+            // o que sobrar é o título do episódio
+            if (!out.nome) { out.nome = l; return; }
+            out.nome += ' ' + l;
+        });
+        return out;
+    }
+
+    function aplicarColarTudo(txt) {
+        var d = interpretarColarTudo(txt);
+        if (!d.titulo) { avisar('Não consegui ler. Cole série, temporada, episódio, título e duração, uma por linha.'); return; }
+
+        // série: procura uma obra com esse título; se não houver, sugere cadastrar
+        var achada = null;
+        var alvo = normalizar(d.titulo);
+        itens.forEach(function (i) {
+            if (!achada && normalizar(i.titulo) === alvo) achada = i;
+        });
+        if (!achada) {
+            itens.forEach(function (i) {
+                if (!achada && normalizar(i.titulo).indexOf(alvo) !== -1) achada = i;
+            });
+        }
+
+        if (achada) {
+            if (!candidatasNoSelect(achada.id)) {
+                anotar.obra.insertAdjacentHTML('beforeend',
+                    '<option value="' + escaparHTML(achada.id) + '">' + escaparHTML(achada.titulo) + '</option>');
+            }
+            anotar.obra.value = achada.id;
+        } else {
+            var opcao = null;
+            for (var i = 0; i < anotar.obra.options.length; i++) {
+                if (normalizar(anotar.obra.options[i].text) === alvo) { opcao = anotar.obra.options[i]; break; }
+            }
+            if (opcao) anotar.obra.value = opcao.value;
+            avisar('"' + d.titulo + '" não está cadastrada. Cadastre em Nova série e cole de novo.');
+        }
+
+        if (d.temporada) anotar.temp.value = d.temporada;
+        if (d.episodio) anotar.ep.value = d.episodio;
+        if (d.nome) anotar.nome.value = d.nome;
+        if (d.duracao) anotar.duracao.value = segParaHMS(lerDuracao(d.duracao));
+        else if (achada) preencherDuracaoPelaObra(achada);
+
+        fecharColarTudo();
+        if (d.titulo) avisar('Campos preenchidos com "' + d.titulo + '".');
+        if (anotar.duracao && !anotar.duracao.value) anotar.duracao.focus();
+        else if (elFormAnotar) elFormAnotar.querySelector('button[type="submit"]').focus();
+    }
+
+    function candidatasNoSelect(id) {
+        for (var i = 0; i < anotar.obra.options.length; i++) if (anotar.obra.options[i].value === id) return true;
+        return false;
+    }
+
+    function preencherDuracaoPelaObra(item) {
+        if (item && item.epDuracaoMin) anotar.duracao.value = segParaHMS(item.epDuracaoMin * 60);
+    }
+
+    function abrirColarTudo() {
+        if (!caixaColarTudo) return;
+        caixaColarTudo.hidden = false;
+        colarTudoTexto.value = '';
+        colarTudoTexto.focus();
+        if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(function (t) {
+                if (t && !colarTudoTexto.value) {
+                    colarTudoTexto.value = t.trim();
+                    aplicarColarTudo(t);
+                }
+            }).catch(function () {});
+        }
+    }
+
+    function fecharColarTudo() {
+        if (caixaColarTudo) caixaColarTudo.hidden = true;
+    }
+
     // Duração exata: a planilha guarda em segundos (coluna duracao_seg).
     function lerDuracao(txt) {
         var t = String(txt || '').trim().toLowerCase();
@@ -772,6 +885,11 @@
 
     // duração: um campo único (aceita 00:47:05, 47:05, 47m05s, 47 min, 47)
     var btnColarDuracao = document.getElementById('btnColarDuracao');
+    var btnColarTudo = document.getElementById('btnColarTudo');
+    var caixaColarTudo = document.getElementById('caixaColarTudo');
+    var colarTudoTexto = document.getElementById('colarTudoTexto');
+    var btnAplicarColarTudo = document.getElementById('btnAplicarColarTudo');
+    var btnCancelarColarTudo = document.getElementById('btnCancelarColarTudo');
 
     function abrirAnotar(obraId) {
         var candidatas = itens.filter(function (i) { return ehSerie(i) && i.status !== 'completo'; });
@@ -793,6 +911,7 @@
         if (elErroAnotar) elErroAnotar.hidden = true;
 
         preencherAnotarPelaObra();
+        fecharColarTudo();
         elModalAnotar.hidden = false;
         setTimeout(function () { anotar.ep.focus(); anotar.ep.select(); }, 30);
     }
@@ -999,6 +1118,22 @@
         });
         anotar.duracao.addEventListener('blur', function () {
             if (anotar.duracao.value.trim()) anotar.duracao.value = segParaHMS(lerDuracao(anotar.duracao.value));
+        });
+    }
+
+    // botão COLAR TUDO (série, temporada, episódio, título, duração)
+    if (btnColarTudo) {
+        btnColarTudo.addEventListener('click', abrirColarTudo);
+    }
+    if (btnAplicarColarTudo) {
+        btnAplicarColarTudo.addEventListener('click', function () { aplicarColarTudo(colarTudoTexto.value); });
+    }
+    if (btnCancelarColarTudo) {
+        btnCancelarColarTudo.addEventListener('click', fecharColarTudo);
+    }
+    if (colarTudoTexto) {
+        colarTudoTexto.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); aplicarColarTudo(colarTudoTexto.value); }
         });
     }
 

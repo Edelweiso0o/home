@@ -1166,3 +1166,39 @@ html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: no
 
 /* clicar fora não fecha: nada de overlay reagindo ao clique */
 .modal-overlay { overscroll-behavior: contain; }
+
+/* ==================================================================
+   v3.0 — botão "colar tudo" no modal de anotar
+   ================================================================== */
+.modal-header-acoes { display: flex; align-items: center; gap: 8px; }
+
+.colar-tudo-caixa {
+    padding: 12px;
+    border: 1px dashed var(--border-forte);
+    border-radius: 10px;
+    background: rgba(127, 127, 127, .05);
+    margin-bottom: 4px;
+}
+.colar-tudo-caixa label { margin-bottom: 6px; }
+.colar-tudo-caixa textarea {
+    width: 100%;
+    min-height: 118px;
+    resize: vertical;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #ffffff;
+    color: #4b5563;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: .84rem;
+    line-height: 1.5;
+}
+.colar-tudo-caixa textarea:focus { outline: none; border-color: var(--acento); }
+.colar-tudo-acoes {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+.colar-tudo-dica { font-size: .72rem; margin-left: auto; }
