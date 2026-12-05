@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=1.0.2">
+    <link rel="stylesheet" href="css/styles.css?v=1.0.3">
 </head>
 <body>
 
@@ -33,6 +33,9 @@
             </div>
             <div class="header-right">
                 <span class="pill" id="contadorTotal">0 obras</span>
+                <button type="button" class="btn btn-check" id="btnAnotar">
+                    <i class="fa-solid fa-circle-plus"></i> Anotar episódio
+                </button>
                 <button type="button" class="btn btn-primary" id="btnNovo">
                     <i class="fa-solid fa-plus"></i> Nova obra
                 </button>
@@ -219,6 +222,70 @@
         </div>
     </div>
 
+    <!-- Modal: anotar o episódio que acabei de assistir -->
+    <div class="modal-overlay" id="modalAnotar" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="anotarTitulo">
+            <div class="modal-header">
+                <div>
+                    <h2 id="anotarTitulo"><i class="fa-solid fa-circle-plus"></i> Anotar episódio</h2>
+                    <p class="modal-sub">Registre o que você acabou de assistir, com os dados do episódio.</p>
+                </div>
+                <button type="button" class="btn-icon" id="btnFecharAnotar" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="formAnotar" class="modal-body" novalidate>
+                <div class="campo campo-full">
+                    <label for="anotarObra">Série / anime *</label>
+                    <select id="anotarObra" required></select>
+                </div>
+                <div class="campo">
+                    <label for="anotarTemp">Temporada *</label>
+                    <input type="number" id="anotarTemp" min="1" max="99" step="1" value="1" required>
+                </div>
+                <div class="campo">
+                    <label for="anotarEp">Episódio *</label>
+                    <input type="number" id="anotarEp" min="1" max="999" step="1" value="1" required>
+                </div>
+                <div class="campo campo-full">
+                    <label for="anotarNome">Título do episódio</label>
+                    <input type="text" id="anotarNome" maxlength="120" placeholder="Ex: O piloto">
+                </div>
+                <div class="campo">
+                    <label for="anotarDuracao">Duração exata (min) *</label>
+                    <input type="number" id="anotarDuracao" min="1" max="600" step="1" placeholder="Ex: 47" required>
+                </div>
+                <div class="campo">
+                    <label for="anotarData">Data em que assisti *</label>
+                    <input type="date" id="anotarData" required>
+                </div>
+                <div class="campo">
+                    <label for="anotarPlataforma">Plataforma</label>
+                    <input type="text" id="anotarPlataforma" maxlength="40" placeholder="Ex: Disney+">
+                </div>
+                <div class="campo">
+                    <label for="anotarNota">Nota do episódio</label>
+                    <select id="anotarNota">
+                        <option value="">sem nota</option>
+                        <option value="1">★ 1</option>
+                        <option value="2">★★ 2</option>
+                        <option value="3">★★★ 3</option>
+                        <option value="4">★★★★ 4</option>
+                        <option value="5">★★★★★ 5</option>
+                    </select>
+                </div>
+                <div class="campo campo-full">
+                    <label for="anotarComentario">Comentário</label>
+                    <input type="text" id="anotarComentario" maxlength="200" placeholder="o que achou (opcional)">
+                </div>
+                <p class="erro" id="erroAnotar" hidden></p>
+                <div class="campo-full acoes-modal">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Salvar episódio</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Aviso flutuante -->
     <div class="toast" id="toast" hidden role="status" aria-live="polite">
         <span id="toastTexto"></span>
@@ -237,6 +304,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=1.0.2"></script>
+    <script src="js/main.js?v=1.0.3"></script>
 </body>
 </html>

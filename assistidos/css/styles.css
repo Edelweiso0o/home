@@ -955,3 +955,8 @@ h1, h2, h3, h4 { margin: 0; }
     .lista-eps li { grid-template-columns: 52px minmax(0, 1fr) auto; row-gap: 2px; }
     .lista-eps li .ep-data, .lista-eps li .ep-min, .lista-eps li .ep-plat { grid-column: 2; font-size: .78rem; }
 }
+
+/* ---- modal "Anotar episódio" ---- */
+#formAnotar .acoes-modal { display: flex; justify-content: flex-end; margin-top: 4px; }
+#formAnotar .acoes-modal .btn { min-width: 190px; justify-content: center; }
+#anotarObra { width: 100%; }

@@ -263,6 +263,9 @@
     var elFiltroOrdem = document.getElementById('filtroOrdem');
     var elModal = document.getElementById('modal');
     var elModalEps = document.getElementById('modalEps');
+    var elModalAnotar = document.getElementById('modalAnotar');
+    var elFormAnotar = document.getElementById('formAnotar');
+    var elErroAnotar = document.getElementById('erroAnotar');
     var elModalTitulo = document.getElementById('modalTitulo');
     var elForm = document.getElementById('formItem');
     var elErroForm = document.getElementById('erroForm');
@@ -365,6 +368,9 @@
                 acoesRapidas = '<span class="concluida"><i class="fa-solid fa-flag-checkered"></i> concluída</span>';
             }
             acoesRapidas +=
+                '<button type="button" class="btn btn-ghost btn-mini" data-acao="anotar" data-id="' + escaparHTML(item.id) + '" title="Anotar episódio assistido">' +
+                    '<i class="fa-solid fa-circle-plus"></i> anotar' +
+                '</button>' +
                 '<button type="button" class="btn btn-ghost btn-mini" data-acao="abrirEps" data-id="' + escaparHTML(item.id) + '">' +
                     '<i class="fa-solid fa-list-ol"></i> episódios' + (vistos ? ' (' + vistos + ')' : '') +
                 '</button>';
@@ -757,11 +763,123 @@
         if (fn) fn();
     });
 
+
+    // ============================================================
+    // Anotar o episódio que acabei de assistir
+    // ============================================================
+
+    var anotar = {
+        obra: document.getElementById('anotarObra'),
+        temp: document.getElementById('anotarTemp'),
+        ep: document.getElementById('anotarEp'),
+        nome: document.getElementById('anotarNome'),
+        duracao: document.getElementById('anotarDuracao'),
+        data: document.getElementById('anotarData'),
+        plataforma: document.getElementById('anotarPlataforma'),
+        nota: document.getElementById('anotarNota'),
+        comentario: document.getElementById('anotarComentario')
+    };
+
+    function abrirAnotar(obraId) {
+        var series = itens.filter(function (i) { return ehSerie(i) && i.status !== 'completo'; });
+        if (!series.length) series = itens.filter(ehSerie);
+        if (!series.length) {
+            avisar('Cadastre uma série primeiro (botão "Nova obra").');
+            return;
+        }
+
+        anotar.obra.innerHTML = series.map(function (i) {
+            return '<option value="' + escaparHTML(i.id) + '">' + escaparHTML(i.titulo) + '</option>';
+        }).join('');
+
+        var alvo = obraId ? series.filter(function (i) { return i.id === obraId; })[0] : null;
+        if (alvo) anotar.obra.value = alvo.id;
+
+        anotar.data.value = hojeISO();
+        anotar.nome.value = '';
+        anotar.nota.value = '';
+        anotar.comentario.value = '';
+        if (elErroAnotar) elErroAnotar.hidden = true;
+
+        preencherAnotarPelaObra();
+        elModalAnotar.hidden = false;
+        setTimeout(function () { anotar.ep.focus(); }, 30);
+    }
+
+    // Ao escolher a série, já sugere o próximo episódio, a duração e a plataforma.
+    function preencherAnotarPelaObra() {
+        var item = acharItem(anotar.obra.value);
+        if (!item) return;
+        var p = proximoEpisodio(item);
+        anotar.temp.value = p ? p.temporada : (item.temporada || 1);
+        anotar.ep.value = p ? p.episodio : 1;
+        anotar.duracao.value = item.epDuracaoMin || '';
+        anotar.plataforma.value = item.onde || '';
+    }
+
+    function fecharAnotar() { elModalAnotar.hidden = true; }
+
+    function salvarAnotar(evento) {
+        evento.preventDefault();
+        var obraId = anotar.obra.value;
+        var item = acharItem(obraId);
+        if (!item) { mostrarErroAnotar('Escolha a série.'); return; }
+
+        var temporada = parseInt(anotar.temp.value, 10);
+        var episodio = parseInt(anotar.ep.value, 10);
+        var duracao = parseInt(anotar.duracao.value, 10);
+        var data = anotar.data.value;
+
+        if (!temporada || temporada < 1) { mostrarErroAnotar('Informe a temporada.'); return; }
+        if (!episodio || episodio < 1) { mostrarErroAnotar('Informe o número do episódio.'); return; }
+        if (!duracao || duracao < 1) { mostrarErroAnotar('Informe a duração exata em minutos.'); return; }
+        if (!data) { mostrarErroAnotar('Informe a data em que assistiu.'); return; }
+
+        var corpo = {
+            acao: 'marcarEp',
+            obraId: obraId,
+            temporada: temporada,
+            episodio: episodio,
+            nome: anotar.nome.value.trim(),
+            minutos: duracao,
+            data: data,
+            plataforma: anotar.plataforma.value.trim(),
+            nota: anotar.nota.value === '' ? null : parseInt(anotar.nota.value, 10),
+            comentario: anotar.comentario.value.trim()
+        };
+
+        var botao = elFormAnotar.querySelector('button[type="submit"]');
+        if (botao) botao.disabled = true;
+
+        reqAPI('POST', corpo).then(function () {
+            return reqAPI('GET');
+        }).then(function (r) {
+            aplicarDados(r);
+            fecharAnotar();
+            avisar('T' + temporada + 'E' + episodio + ' anotado em "' + item.titulo + '".');
+        }).catch(function (e) {
+            mostrarErroAnotar(e.message);
+        }).then(function () {
+            if (botao) botao.disabled = false;
+        });
+    }
+
+    function mostrarErroAnotar(mensagem) {
+        if (!elErroAnotar) return;
+        elErroAnotar.textContent = mensagem;
+        elErroAnotar.hidden = false;
+    }
+
     // ============================================================
     // Eventos
     // ============================================================
 
     document.getElementById('btnNovo').addEventListener('click', function () { abrirModal(null); });
+    document.getElementById('btnAnotar').addEventListener('click', function () { abrirAnotar(null); });
+    document.getElementById('btnFecharAnotar').addEventListener('click', fecharAnotar);
+    elFormAnotar.addEventListener('submit', salvarAnotar);
+    anotar.obra.addEventListener('change', preencherAnotarPelaObra);
+    elModalAnotar.addEventListener('click', function (e) { if (e.target === elModalAnotar) fecharAnotar(); });
     document.getElementById('btnCancelar').addEventListener('click', fecharModal);
     document.getElementById('btnFecharModal').addEventListener('click', fecharModal);
     document.getElementById('btnFecharEps').addEventListener('click', fecharModalEps);
@@ -772,7 +890,8 @@
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (!elModalEps.hidden) fecharModalEps();
+        if (!elModalAnotar.hidden) fecharAnotar();
+        else if (!elModalEps.hidden) fecharModalEps();
         else if (!elModal.hidden) fecharModal();
     });
 
@@ -785,6 +904,7 @@
         else if (acao === 'remover') removerItem(id);
         else if (acao === 'abrirEps') abrirEps(id);
         else if (acao === 'marcarProximo') marcarProximo(id);
+        else if (acao === 'anotar') abrirAnotar(id);
         else if (acao === 'marcarFilme') marcarFilme(id);
     });
 

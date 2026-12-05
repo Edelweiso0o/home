@@ -31,6 +31,7 @@ const OBRAS_COLS = [
 const EPS_COLS = [
   'id', 'obra_id', 'obra_titulo', 'data_assistido', 'data_original',
   'temporada', 'episodio', 'nome_episodio', 'duracao_min', 'plataforma',
+  'nota', 'comentario',
 ];
 
 const TIPOS = ['filme', 'serie', 'anime', 'desenho', 'novela', 'documentario'];
@@ -145,7 +146,7 @@ async function lerObras(sheets, spreadsheetId) {
 }
 
 async function lerEpisodios(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!A2:J` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!A2:L` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 2,
     id: texto(row[0]),
@@ -158,6 +159,8 @@ async function lerEpisodios(sheets, spreadsheetId) {
     nome: texto(row[7]),
     duracaoMin: inteiro(row[8]),
     plataforma: texto(row[9]),
+    nota: numeroOuNull(row[10]),
+    comentario: texto(row[11]),
   })).filter(e => e.id && e.obraId);
 }
 
@@ -194,6 +197,8 @@ function linhaEpisodio(e) {
       case 'nome_episodio': return e.nome;
       case 'duracao_min': return e.duracaoMin ? String(e.duracaoMin) : '';
       case 'plataforma': return e.plataforma;
+      case 'nota': return e.nota == null ? '' : String(e.nota);
+      case 'comentario': return e.comentario || '';
       default: return '';
     }
   });
@@ -301,6 +306,8 @@ function obraParaTela(o, eps) {
       data: e.data,
       minutos: e.duracaoMin,
       ano: limpa.ano,
+      nota: e.nota,
+      comentario: e.comentario,
     })),
   };
 }
@@ -429,6 +436,8 @@ export default async function handler(req, res) {
         temporada,
         episodio,
         nome: texto(dados.nome) || texto(dados.nomeEpisodio),
+        nota: dados.nota === undefined || dados.nota === null || dados.nota === '' ? null : numeroOuNull(dados.nota),
+        comentario: texto(dados.comentario),
         duracaoMin: dados.minutos === undefined || dados.minutos === null || dados.minutos === ''
           ? (inteiro(dados.duracaoMin) || 0) : inteiro(dados.minutos),
         plataforma: texto(dados.plataforma) || obra.plataforma,
