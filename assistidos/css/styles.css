@@ -960,3 +960,78 @@ h1, h2, h3, h4 { margin: 0; }
 #formAnotar .acoes-modal { display: flex; justify-content: flex-end; margin-top: 4px; }
 #formAnotar .acoes-modal .btn { min-width: 190px; justify-content: center; }
 #anotarObra { width: 100%; }
+
+/* ==================================================================
+   v2 — tela "Assistindo agora" enxuta + histórico/pesquisa
+   ================================================================== */
+.linha-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 4px 0 14px;
+    flex-wrap: wrap;
+}
+.linha-topo.linha-historico { margin-top: 34px; }
+.titulo-secao { font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 8px; margin: 0; }
+.titulo-secao i { opacity: .6; }
+.titulo-menor { font-size: .95rem; }
+.fraco { opacity: .55; font-weight: 400; }
+
+.cards-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.cards-grid-mini { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+
+.card .ultimo-ep {
+    font-size: .86rem;
+    margin: 8px 0 0;
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    flex-wrap: wrap;
+}
+.card .ultimo-ep i { color: #46b17b; }
+
+.btn-grande { flex: 1; justify-content: center; padding: 10px 14px; font-weight: 600; }
+
+.linha-ep {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1.4fr) minmax(0, 1fr) 96px 76px 110px 64px 34px;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--borda, #e6e6e6);
+    font-size: .9rem;
+}
+.linha-ep:hover { background: rgba(127, 127, 127, .06); }
+.linha-ep-cab {
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    opacity: .6;
+    border-bottom: 1px solid var(--borda, #e6e6e6);
+    padding-bottom: 6px;
+}
+.linha-ep .ep-nome,
+.linha-ep .ep-obra { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ultimos-eps, .tabela-eps { display: flex; flex-direction: column; }
+
+/* no modal de episódios não há coluna "Obra" nem "Ano" */
+#epsConteudo .linha-ep { grid-template-columns: 62px minmax(0, 1.4fr) 96px 76px 110px 34px; }
+#epsConteudo .linha-ep-cab span:nth-child(3),
+#epsConteudo .linha-ep-cab span:nth-child(7) { display: none; }
+
+.acoes-modal-linha { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.acoes-modal { display: flex; gap: 10px; justify-content: flex-end; }
+
+@media (max-width: 720px) {
+    .cards-grid, .cards-grid-mini { grid-template-columns: 1fr; }
+    .linha-ep, #epsConteudo .linha-ep {
+        grid-template-columns: 54px minmax(0, 1fr) auto;
+        row-gap: 2px;
+    }
+    .linha-ep .ep-obra, .linha-ep .ep-plat, .linha-ep .ep-ano, .linha-ep .ep-min, .linha-ep .ep-data {
+        grid-column: 2;
+        font-size: .78rem;
+    }
+    .linha-ep-cab { display: none; }
+}
