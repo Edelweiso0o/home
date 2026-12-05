@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=2.2.0">
+    <link rel="stylesheet" href="css/styles.css?v=2.3.0">
 </head>
 <body>
 
@@ -109,7 +109,7 @@
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <input type="search" id="busca" placeholder="Buscar por título ou episódio..." autocomplete="off">
                 </div>
-                <select id="filtroStatus">
+                <select id="filtroStatus" aria-label="Status">
                     <option value="">Todos os status</option>
                     <option value="assistindo">Assistindo</option>
                     <option value="completo">Completo</option>
@@ -117,7 +117,7 @@
                     <option value="largado">Largado</option>
                     <option value="quero_ver">Quero ver</option>
                 </select>
-                <select id="filtroTipo">
+                <select id="filtroTipo" aria-label="Tipo">
                     <option value="">Todos os tipos</option>
                     <option value="serie">Série</option>
                     <option value="anime">Anime</option>
@@ -126,10 +126,10 @@
                     <option value="filme">Filme</option>
                     <option value="documentario">Documentário</option>
                 </select>
-                <select id="filtroMes">
+                <select id="filtroMes" aria-label="Mês">
                     <option value="">Qualquer mês</option>
                 </select>
-                <select id="filtroOrdem">
+                <select id="filtroOrdem" aria-label="Ordem">
                     <option value="recentes">Atualizados por último</option>
                     <option value="titulo">Título (A-Z)</option>
                     <option value="progresso">Progresso</option>
@@ -325,6 +325,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=2.2.0"></script>
+    <script src="js/main.js?v=2.3.0"></script>
 </body>
 </html>
