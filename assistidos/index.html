@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=2.6.0">
+    <link rel="stylesheet" href="css/styles.css?v=2.9.0">
 </head>
 <body>
 
@@ -271,30 +271,13 @@
                     <input type="text" id="anotarNome" maxlength="120" placeholder="Ex: O piloto">
                 </div>
                 <div class="campo campo-full">
-                    <label for="anotarDuracao">Duração exata *</label>
-                    <div class="cronometro" id="cronometro">
-                        <div class="crono-parte">
-                            <input type="number" id="durH" min="0" max="23" inputmode="numeric" placeholder="00" aria-label="Horas">
-                            <span>h</span>
-                        </div>
-                        <div class="crono-sep">:</div>
-                        <div class="crono-parte">
-                            <input type="number" id="durM" min="0" max="59" inputmode="numeric" placeholder="00" aria-label="Minutos">
-                            <span>min</span>
-                        </div>
-                        <div class="crono-sep">:</div>
-                        <div class="crono-parte">
-                            <input type="number" id="durS" min="0" max="59" inputmode="numeric" placeholder="00" aria-label="Segundos">
-                            <span>s</span>
-                        </div>
-                        <div class="crono-atalhos">
-                            <button type="button" class="btn btn-ghost btn-mini" data-add="-5" title="tirar 5 min"><i class="fa-solid fa-minus"></i>5</button>
-                            <button type="button" class="btn btn-ghost btn-mini" data-add="5" title="somar 5 min"><i class="fa-solid fa-plus"></i>5</button>
-                            <button type="button" class="btn btn-ghost btn-mini" data-add="1" title="somar 1 min"><i class="fa-solid fa-plus"></i>1</button>
-                        </div>
-                        <span class="crono-eco" id="durEco">00:47:00</span>
+                    <div class="campo-duracao-topo">
+                        <label for="anotarDuracao">Duração exata *</label>
+                        <button type="button" class="btn btn-ghost btn-mini" id="btnColarDuracao" title="Colar a duração da área de transferência">
+                            <i class="fa-solid fa-paste"></i> colar
+                        </button>
                     </div>
-                    <input type="hidden" id="anotarDuracao">
+                    <input type="text" id="anotarDuracao" inputmode="numeric" maxlength="8" placeholder="00:47:00" autocomplete="off" required>
                 </div>
                 <div class="campo">
                     <label for="anotarData">Data em que assisti *</label>
@@ -347,6 +330,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=2.8.0"></script>
+    <script src="js/main.js?v=2.9.0"></script>
 </body>
 </html>

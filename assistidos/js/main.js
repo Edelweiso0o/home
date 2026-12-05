@@ -213,35 +213,59 @@
         return h + 'h' + (m ? String(m).padStart(2, '0') : '');
     }
 
-    function cronoValores() {
-        var h = parseInt(crono.h && crono.h.value, 10) || 0;
-        var m = parseInt(crono.m && crono.m.value, 10) || 0;
-        var seg = parseInt(crono.s && crono.s.value, 10) || 0;
-        return h * 3600 + m * 60 + seg;
-    }
-
-    function cronoDefinir(seg) {
-        seg = Math.max(0, parseInt(seg, 10) || 0);
-        if (crono.h) crono.h.value = Math.floor(seg / 3600) || '';
-        if (crono.m) crono.m.value = Math.floor((seg % 3600) / 60) || '';
-        if (crono.s) crono.s.value = seg % 60 || '';
-        cronoAtualizarEco();
-    }
-
-    function cronoAtualizarEco() {
-        var seg = cronoValores();
-        if (crono.eco) crono.eco.textContent = segParaHMS(seg);
-        if (anotar.duracao) anotar.duracao.value = String(seg);
-    }
-
     // Duração exata: a planilha guarda em segundos (coluna duracao_seg).
     function lerDuracao(txt) {
-        var t = String(txt || '').trim();
+        var t = String(txt || '').trim().toLowerCase();
         if (!t) return 0;
-        var p = t.split(':').map(function (x) { return parseInt(x, 10) || 0; });
-        if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
-        if (p.length === 2) return p[0] * 60 + p[1];
-        return p[0] * 60; // número solto = minutos
+
+        // formatos com letras: 1h 2m 3s, 47m05s, 47 min, 1 hora
+        if (/[a-z]/.test(t)) {
+            var h = /([\d.,]+)\s*h/.exec(t);
+            var m = /([\d.,]+)\s*m/.exec(t);
+            var sg = /([\d.,]+)\s*s/.exec(t);
+            if (h || m || sg) {
+                var num = function (x) { return x ? parseFloat(String(x[1]).replace(',', '.')) || 0 : 0; };
+                return Math.round(num(h) * 3600 + num(m) * 60 + num(sg));
+            }
+            // "47 minutos" / "1 hora"
+            var so = /([\d.,]+)/.exec(t);
+            if (so) {
+                var v = parseFloat(String(so[1]).replace(',', '.')) || 0;
+                return Math.round(/hora/.test(t) ? v * 3600 : v * 60);
+            }
+            return 0;
+        }
+
+        // formatos com dois-pontos: 1:02:03 / 47:05 / 47:5
+        if (t.indexOf(':') !== -1) {
+            var p = t.split(':').map(function (x) { return parseInt(x, 10) || 0; });
+            if (p.length >= 3) return p[0] * 3600 + p[1] * 60 + p[2];
+            if (p.length === 2) return p[0] * 60 + p[1];
+            return p[0] * 60;
+        }
+
+        // só números: 00:47:05 colado sem pontuação, ou minutos soltos
+        // "47.05" (ponto/vírgula como separador de segundos) vira 47:05
+        var pt = t.replace(',', '.');
+        if (/^\d{1,2}[.]\d{2}$/.test(pt)) {
+            var partes = pt.split('.');
+            return (parseInt(partes[0], 10) || 0) * 60 + (parseInt(partes[1], 10) || 0);
+        }
+
+        var so2 = t.replace(/\D/g, '');
+        if (!so2) return 0;
+        // 3 ou 4 dígitos colados = mm:ss (4705 = 47:05)
+        if (so2.length === 3 || so2.length === 4) return lerDuracao(mascararDuracao(so2));
+        if (so2.length >= 5) return lerDuracao(mascararDuracao(so2));
+        return (parseInt(so2, 10) || 0) * 60;
+    }
+
+    // 4705 -> 47:05 ; 4705 0 -> 47:05 ... (2 dígitos: min ; 4: hh:mm ; 6: hh:mm:ss)
+    function mascararDuracao(digitos) {
+        var d = String(digitos).replace(/\D/g, '').slice(0, 6);
+        if (d.length <= 2) return d;
+        if (d.length <= 4) return d.slice(0, 2) + ':' + d.slice(2);
+        return d.slice(0, 2) + ':' + d.slice(2, 4) + ':' + d.slice(4);
     }
 
     function segParaHMS(seg) {
@@ -746,14 +770,8 @@
         plataforma: document.getElementById('anotarPlataforma')
     };
 
-    // cronômetro da duração: horas / minutos / segundos em campos separados
-    var crono = {
-        h: document.getElementById('durH'),
-        m: document.getElementById('durM'),
-        s: document.getElementById('durS'),
-        eco: document.getElementById('durEco'),
-        caixa: document.getElementById('cronometro')
-    };
+    // duração: um campo único (aceita 00:47:05, 47:05, 47m05s, 47 min, 47)
+    var btnColarDuracao = document.getElementById('btnColarDuracao');
 
     function abrirAnotar(obraId) {
         var candidatas = itens.filter(function (i) { return ehSerie(i) && i.status !== 'completo'; });
@@ -785,7 +803,7 @@
         var p = proximoEpisodio(item);
         anotar.temp.value = p ? p.temporada : (item.temporada || 1);
         anotar.ep.value = p ? p.episodio : 1;
-        cronoDefinir(item.epDuracaoMin ? item.epDuracaoMin * 60 : 0);
+        anotar.duracao.value = item.epDuracaoMin ? segParaHMS(item.epDuracaoMin * 60) : '';
         anotar.plataforma.value = item.onde || '';
     }
 
@@ -805,7 +823,7 @@
 
         var temporada = parseInt(anotar.temp.value, 10);
         var episodio = parseInt(anotar.ep.value, 10);
-        var duracaoSeg = cronoValores();
+        var duracaoSeg = lerDuracao(anotar.duracao.value);
         var data = anotar.data.value;
 
         if (!temporada || temporada < 1) { mostrarErroAnotar('Informe a temporada.'); return; }
@@ -962,44 +980,51 @@
     elFormObra.addEventListener('submit', salvarObra);
     elFormAnotar.addEventListener('submit', salvarAnotar);
     anotar.obra.addEventListener('change', preencherAnotarPelaObra);
-    // digitação no cronômetro: aceita "4" e "04", avança sozinho ao completar 2 dígitos
-    ['h', 'm', 's'].forEach(function (k) {
-        var campo = crono[k];
-        if (!campo) return;
-        campo.addEventListener('input', function () {
-            campo.value = campo.value.replace(/\D/g, '').slice(0, 2);
-            cronoAtualizarEco();
-            if (campo.value.length === 2 && campo.value !== '00') {
-                var prox = k === 'h' ? crono.m : (k === 'm' ? crono.s : null);
-                if (prox) { prox.focus(); prox.select(); }
+    // digitação: formata sozinho enquanto digita (apenas números viram hh:mm:ss)
+    if (anotar.duracao) {
+        anotar.duracao.addEventListener('input', function () {
+            var pos = anotar.duracao.selectionStart;
+            var antes = anotar.duracao.value;
+            var digitos = antes.replace(/\D/g, '');
+            if (!digitos) { anotar.duracao.value = ''; return; }
+            // se já tem dois-pontos digitado, respeita
+            if (/:/.test(antes)) {
+                anotar.duracao.value = antes.replace(/[^\d:]/g, '').slice(0, 8);
+                return;
+            }
+            anotar.duracao.value = mascararDuracao(digitos);
+            if (pos > antes.length) {
+                try { anotar.duracao.setSelectionRange(anotar.duracao.value.length, anotar.duracao.value.length); } catch (e) {}
             }
         });
-        campo.addEventListener('keydown', function (e) {
-            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                e.preventDefault();
-                var max = k === 'h' ? 23 : 59;
-                var v = (parseInt(campo.value, 10) || 0) + (e.key === 'ArrowUp' ? 1 : -1);
-                if (v < 0) v = 0;
-                if (v > max) v = max;
-                campo.value = v ? String(v) : '';
-                cronoAtualizarEco();
-            } else if (e.key === 'Backspace' && !campo.value) {
-                var ant = k === 's' ? crono.m : (k === 'm' ? crono.h : null);
-                if (ant) { ant.focus(); ant.select(); }
-            }
-        });
-    });
-
-    if (crono.caixa) {
-        crono.caixa.addEventListener('click', function (e) {
-            var b = e.target.closest('[data-add]');
-            if (!b) return;
-            var add = parseInt(b.getAttribute('data-add'), 10) || 0;
-            var total = Math.max(0, cronoValores() + add * 60);
-            cronoDefinir(total);
+        anotar.duracao.addEventListener('blur', function () {
+            if (anotar.duracao.value.trim()) anotar.duracao.value = segParaHMS(lerDuracao(anotar.duracao.value));
         });
     }
 
+    // botão COLAR acima do campo
+    if (btnColarDuracao) {
+        btnColarDuracao.addEventListener('click', function () {
+            var aplicar = function (txt) {
+                if (txt === null || txt === undefined) return;
+                var seg = lerDuracao(txt);
+                if (!seg) { avisar('Não achei uma duração em "' + String(txt).slice(0, 40) + '".'); return; }
+                anotar.duracao.value = segParaHMS(seg);
+                anotar.duracao.focus();
+            };
+            if (navigator.clipboard && navigator.clipboard.readText) {
+                navigator.clipboard.readText().then(aplicar).catch(function () {
+                    var txt = window.prompt('Cole a duração aqui:', '');
+                    aplicar(txt);
+                });
+            } else {
+                var txt = window.prompt('Cole a duração aqui:', '');
+                aplicar(txt);
+            }
+        });
+    }
+
+    anotar.obra.addEventListener('change', preencherAnotarPelaObra);
     // clicar fora NÃO fecha o modal: só o X, Cancelar ou Esc.
     // (o mousedown no overlay também é ignorado, para não perder o que foi digitado)
     [elModalObra, elModalAnotar, elModalEps].forEach(function (m) {

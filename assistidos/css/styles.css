@@ -1144,47 +1144,24 @@ html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: no
 .linha-ep .ep-min { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ==================================================================
-   v2.5 — cronômetro da duração (hh : mm : ss) + modal fixo
+   v2.9 — duração: campo único + botão colar acima
    ================================================================== */
-.cronometro {
+.campo-duracao-topo {
     display: flex;
     align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--bg-alt);
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
 }
-.crono-parte { display: flex; align-items: baseline; gap: 3px; }
-.crono-parte input {
-    width: 54px;
-    height: 40px;
-    text-align: center;
-    border: 1px solid var(--border-forte);
-    border-radius: 8px;
-    background: #ffffff;
-    color: #6b7280;
+.campo-duracao-topo label { margin: 0; }
+.campo-duracao-topo .btn-mini { padding: 4px 10px; font-size: .74rem; }
+
+#anotarDuracao {
     font-family: 'Fira Code', ui-monospace, monospace;
     font-size: 1.05rem;
-    font-weight: 600;
-    padding: 0;
-    -moz-appearance: textfield;
-}
-.crono-parte input::-webkit-outer-spin-button,
-.crono-parte input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.crono-parte input:focus { outline: none; border-color: var(--acento); }
-.crono-parte input::placeholder { color: #c3c7ce; }
-.crono-parte span { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-mudo); }
-.crono-sep { font-size: 1.2rem; font-weight: 700; color: var(--texto-mudo); margin-top: -2px; }
-.crono-atalhos { display: flex; gap: 4px; margin-left: 6px; }
-.crono-atalhos .btn-mini { padding: 4px 8px; font-size: .72rem; }
-.crono-eco {
-    margin-left: auto;
-    font-family: 'Fira Code', ui-monospace, monospace;
-    font-size: .82rem;
-    color: var(--texto-fraco);
-    opacity: .75;
+    letter-spacing: .06em;
+    text-align: center;
+    height: 44px;
 }
 
 /* clicar fora não fecha: nada de overlay reagindo ao clique */
