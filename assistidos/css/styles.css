@@ -708,3 +708,223 @@ h1, h2, h3, h4 { margin: 0; }
 }
 
 .modal-chave button:hover { background: #9333ea; }
+
+/* ============================================================
+   v1.0.0 — progresso episódio a episódio
+   ============================================================ */
+
+/* Nota com meia estrela */
+.nota .meia {
+    color: var(--estrela);
+    position: relative;
+    display: inline-block;
+    width: .62em;
+    overflow: hidden;
+    vertical-align: bottom;
+}
+
+/* Ações rápidas no card (+1, episódios, assisti) */
+.card-acoes-rapidas {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.btn-check {
+    background: rgba(34, 197, 94, .12);
+    border: 1px solid rgba(34, 197, 94, .38);
+    color: #4ade80;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background .15s, color .15s, border-color .15s;
+}
+
+.btn-check:hover { background: var(--ok); color: #04120a; border-color: var(--ok); }
+
+.btn-check .mono { font-size: 10.5px; opacity: .85; }
+
+.btn-mini {
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 8px;
+}
+
+.concluida {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #4ade80;
+    font-family: 'Fira Code', monospace;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+/* Borda lateral pelo status, para achar "assistindo" de relance */
+.card { position: relative; overflow: hidden; }
+.card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: transparent;
+}
+.status-card-assistindo::before { background: #38bdf8; }
+.status-card-pausado::before    { background: #fbbf24; }
+.status-card-completo::before   { background: #4ade80; }
+.status-card-largado::before    { background: #f87171; }
+.status-card-quero_ver::before  { background: #c084fc; }
+
+/* ---- Resumo ---- */
+.resumo b { color: #fff; font-weight: 700; }
+
+/* ---- Modal largo (episódios) ---- */
+.modal-larga { max-width: 720px; }
+
+.modal-sub {
+    margin: 3px 0 0;
+    font-size: 11.5px;
+    color: var(--texto-mudo);
+    font-family: 'Fira Code', monospace;
+}
+
+.modal-body-1 {
+    grid-template-columns: 1fr;
+    display: block;
+}
+
+/* ---- Formulário de episódio ---- */
+.form-ep {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+}
+
+.form-ep-linha {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.form-ep-linha label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--texto-fraco);
+    font-weight: 600;
+}
+
+.form-ep-linha input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 9px;
+    color: var(--texto);
+    font-family: inherit;
+    font-size: 13px;
+    width: 96px;
+    outline: none;
+}
+
+.form-ep-linha input[type="date"] { width: 150px; }
+
+.form-ep-linha input:focus { border-color: var(--acento); }
+
+.form-ep-linha .btn { height: 35px; }
+
+.dica {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--texto-mudo);
+    line-height: 1.5;
+}
+
+.btn-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--acento-forte);
+    font-family: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    text-decoration: underline dotted;
+}
+
+.btn-link:hover { color: #fff; }
+
+/* ---- Lista de episódios ---- */
+.lista-eps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 46vh;
+    overflow-y: auto;
+}
+
+.lista-eps li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--texto-fraco);
+}
+
+.lista-eps li:last-child { border-bottom: 0; }
+
+.ep-cod {
+    color: #fff;
+    font-size: 12px;
+    min-width: 62px;
+}
+
+.ep-data { min-width: 82px; color: var(--texto-mudo); }
+
+.ep-min { min-width: 62px; color: var(--texto-mudo); }
+
+.ep-com {
+    flex: 1;
+    color: var(--texto-fraco);
+    font-style: italic;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nota-mini { font-size: 11px; }
+
+.lista-eps .btn-perigo { margin-left: auto; }
+
+.vazio-mini {
+    text-align: center;
+    color: var(--texto-mudo);
+    font-size: 12.5px;
+    padding: 20px 0;
+    margin: 0;
+}
+
+@media (max-width: 560px) {
+    .form-ep-linha { gap: 8px; }
+    .form-ep-linha input { width: 78px; }
+    .form-ep-linha input[type="date"] { width: 140px; }
+    .form-ep-linha .btn { width: 100%; justify-content: center; }
+    .ep-com { display: none; }
+}

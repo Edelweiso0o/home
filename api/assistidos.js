@@ -1,237 +1,282 @@
 import { google } from 'googleapis';
 
-/* ============================================================
-   API do módulo Assistidos
-   ------------------------------------------------------------
-   Duas abas na planilha (mesmo modelo do VBA, mas normalizado):
+// =====================================================================
+// API do painel "Assistidos" — diário de séries, filmes e animes
+// Planilha própria (ASSISTIDOS_SPREADSHEET_ID, ou a mesma do projeto
+// se não existir). Abas criadas sozinhas na primeira chamada:
+//   Obras   (ID|Titulo|Tipo|Status|Temporada|EpAtual|EpTotal|EpDuracaoMin|
+//            Nota|Plataforma|Comentario|Ano|CriadoEm|AtualizadoEm)
+//   Episodios (ID|ObraID|Temporada|Episodio|AssistidoEm|Minutos|Nota|Comentario)
+// Tudo é gravado por id, então mudar o título não perde o histórico.
+// =====================================================================
 
-     obras      -> uma linha por série/anime/desenho/novela/filme
-     episodios  -> uma linha por episódio/capítulo assistido
+const ABA_OBRAS = 'Obras';
+const ABA_EPS = 'Episodios';
 
-   O progresso NUNCA é gravado: é calculado aqui (episódios
-   distintos assistidos / total_episodios informado pelo dono).
+const CAB_OBRAS = [
+  'ID', 'Titulo', 'Tipo', 'Status', 'Temporada', 'EpAtual', 'EpTotal', 'EpDuracaoMin',
+  'Nota', 'Plataforma', 'Comentario', 'Ano', 'CriadoEm', 'AtualizadoEm',
+];
+const CAB_EPS = ['ID', 'ObraID', 'Temporada', 'Episodio', 'AssistidoEm', 'Minutos', 'Nota', 'Comentario'];
 
-   Mesmo esquema de acesso do módulo limpeza:
-     - env GOOGLE_CREDENTIALS  (JSON da service account)
-     - env SPREADSHEET_ID      (id da planilha)
-     - env API_KEY             (header X-Api-Key; se ausente, ignora)
-   ============================================================ */
+const TIPOS = ['filme', 'serie', 'anime', 'desenho', 'novela', 'documentario'];
+const STATUS = ['assistindo', 'completo', 'pausado', 'largado', 'quero_ver'];
 
-const ABA_OBRAS = 'obras';
-const ABA_EPS = 'episodios';
-
-// Cabeçalhos exatos, na ordem em que foram criados na planilha.
-const COLS_OBRAS = ['id', 'tipo', 'titulo', 'titulo_original', 'ano', 'plataforma',
-  'total_episodios', 'status', 'nota', 'comentario', 'criado_em', 'atualizado_em'];
-const COLS_EPS = ['id', 'obra_id', 'obra_titulo', 'data_assistido', 'data_original',
-  'temporada', 'episodio', 'nome_episodio', 'duracao_min', 'plataforma'];
-
-const TIPOS = ['serie', 'anime', 'desenho', 'novela', 'documentario', 'filme'];
-const STATUS = ['assistindo', 'completo', 'pausado', 'abandonado', 'quero_ver'];
-
-// Célula D4 desta planilha guarda a quantidade de linhas já usadas em cada aba.
-// Aqui não dependemos disso: lemos a aba inteira e descartamos as vazias.
-const RANGE_OBRAS = `${ABA_OBRAS}!A1:L`;
-const RANGE_EPS = `${ABA_EPS}!A1:J`;
+// ------------------------------------------------------------ utilidades
 
 function getAuth() {
-  const credentialsJson = process.env.GOOGLE_CREDENTIALS;
-  if (!credentialsJson) throw new Error('GOOGLE_CREDENTIALS missing');
+  const json = process.env.ASSISTIDOS_GOOGLE_CREDENTIALS || process.env.GOOGLE_CREDENTIALS;
+  if (!json) throw new Error('GOOGLE_CREDENTIALS ausente');
   return new google.auth.GoogleAuth({
-    credentials: JSON.parse(credentialsJson),
+    credentials: JSON.parse(json),
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
 }
 
-function hojeISO() {
-  const d = new Date();
-  const o = { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' };
-  return new Intl.DateTimeFormat('sv-SE', o).format(d); // sv-SE => YYYY-MM-DD
+function idPlanilha() {
+  const id = process.env.ASSISTIDOS_SPREADSHEET_ID || process.env.SPREADSHEET_ID;
+  if (!id) throw new Error('ASSISTIDOS_SPREADSHEET_ID/SPREADSHEET_ID ausente');
+  return id;
 }
 
-function num(v) {
-  if (v === '' || v === null || v === undefined) return null;
-  const n = Number(String(v).replace(',', '.'));
+const texto = v => String(v == null ? '' : v).trim();
+const inteiro = v => {
+  const n = parseInt(String(v == null ? '' : v).replace(/[^\d-]/g, ''), 10);
+  return Number.isFinite(n) ? n : 0;
+};
+const numeroOuNull = v => {
+  const s = texto(v);
+  if (s === '') return null;
+  const n = Number(s.replace(',', '.'));
   return Number.isFinite(n) ? n : null;
-}
+};
+const dataISO = v => {
+  const s = texto(v);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  return '';
+};
+const agora = () => new Date().toISOString();
+const novoId = prefixo => prefixo + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-function txt(v) {
-  return v === null || v === undefined ? '' : String(v).trim();
-}
-
-// ---------------- leitura ----------------
-
-async function lerAba(sheets, spreadsheetId, range, colunas) {
-  const res = await sheets.spreadsheets.values.get({ spreadsheetId, range });
-  const rows = res.data.values || [];
-  if (rows.length <= 1) return [];
-
-  // A linha 1 é o cabeçalho. Mapeia por nome para não depender da ordem.
-  const cabecalho = rows[0].map(txt);
-  const idx = {};
-  colunas.forEach((c) => { idx[c] = cabecalho.indexOf(c); });
-
-  return rows.slice(1)
-    .map((row, i) => {
-      const obj = { _linha: i + 2 }; // linha real na planilha (1-based, +1 do cabeçalho)
-      colunas.forEach((c) => { obj[c] = idx[c] >= 0 ? row[idx[c]] : ''; });
-      return obj;
-    })
-    .filter((o) => txt(o.id) !== '');
-}
-
-// ---------------- cálculo ----------------
-
-// Progresso = episódios distintos assistidos / total_episodios.
-// Rewatch conta uma vez só (é o mesmo episódio), mas o tempo soma tudo.
-function calcularProgresso(obra, eps) {
-  const total = num(obra.total_episodios) || 0;
-  const vistos = new Set();
-  let minutos = 0;
-
-  for (const e of eps) {
-    const t = num(e.temporada);
-    const n = num(e.episodio);
-    vistos.add(`${t === null ? '-' : t}x${n === null ? '-' : n}`);
-    const d = num(e.duracao_min);
-    if (d) minutos += d;
-  }
-
-  const assistidos = vistos.size;
-  const pct = total > 0 ? Math.min(100, Math.round((assistidos / total) * 100)) : null;
-
-  return {
-    assistidos,
-    total,
-    pct,
-    minutos,
-    horas: Math.round((minutos / 60) * 10) / 10,
-    registros: eps.length,
-    // temporada mais alta que aparece nos episódios, para o "T12" do card
-    ultimaTemporada: eps.reduce((m, e) => Math.max(m, num(e.temporada) || 0), 0) || null,
-  };
-}
-
-function montarObra(o, eps) {
-  const total = num(o.total_episodios);
-  const nota = num(o.nota);
-  return {
-    id: txt(o.id),
-    tipo: txt(o.tipo),
-    titulo: txt(o.titulo),
-    tituloOriginal: txt(o.titulo_original),
-    ano: num(o.ano),
-    plataforma: txt(o.plataforma),
-    // null (e não 0) = dono ainda não informou o total
-    epTotal: total === null ? null : total,
-    status: txt(o.status) || 'assistindo',
-    nota: nota === null ? null : nota,
-    comentario: txt(o.comentario),
-    criadoEm: txt(o.criado_em),
-    atualizadoEm: txt(o.atualizado_em),
-    ...calcularProgresso(o, eps),
-    episodios: eps
-      .slice()
-      .sort((a, b) => {
-        const ta = num(a.temporada) || 0, tb = num(b.temporada) || 0;
-        if (ta !== tb) return ta - tb;
-        return (num(a.episodio) || 0) - (num(b.episodio) || 0);
-      })
-      .map((e) => ({
-        id: txt(e.id),
-        dataAssistido: txt(e.data_assistido),
-        temporada: num(e.temporada),
-        episodio: num(e.episodio),
-        nome: txt(e.nome_episodio),
-        duracaoMin: num(e.duracao_min),
-        plataforma: txt(e.plataforma),
-      })),
-  };
-}
-
-async function carregarTudo(sheets, spreadsheetId) {
-  const [obras, eps] = await Promise.all([
-    lerAba(sheets, spreadsheetId, RANGE_OBRAS, COLS_OBRAS),
-    lerAba(sheets, spreadsheetId, RANGE_EPS, COLS_EPS),
-  ]);
-
-  const porObra = new Map();
-  for (const e of eps) {
-    const k = txt(e.obra_id);
-    if (!porObra.has(k)) porObra.set(k, []);
-    porObra.get(k).push(e);
-  }
-
-  return {
-    obras: obras.map((o) => montarObra(o, porObra.get(txt(o.id)) || [])),
-    eps,
-  };
-}
-
-// ---------------- escrita ----------------
-
-function letraCol(n) {
+function colLetra(n) {
   let s = '';
-  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
   return s;
 }
 
-// Próximo id sequencial (o001, o002... / e00001...).
-function proximoId(prefixo, largura, existentes) {
-  let max = 0;
-  for (const id of existentes) {
-    const m = String(id).match(new RegExp('^' + prefixo + '(\\d+)$'));
-    if (m) max = Math.max(max, parseInt(m[1], 10));
+// ------------------------------------------------------------ planilha
+
+async function garantirAbas(sheets, spreadsheetId) {
+  const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties' });
+  const abas = (meta.data.sheets || []).map(s => s.properties).filter(Boolean);
+  const titulos = abas.map(a => a.title);
+  const criar = [];
+  if (!titulos.includes(ABA_OBRAS)) criar.push({ addSheet: { properties: { title: ABA_OBRAS } } });
+  if (!titulos.includes(ABA_EPS)) criar.push({ addSheet: { properties: { title: ABA_EPS } } });
+  if (criar.length) {
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: criar } });
+    await Promise.all([
+      sheets.spreadsheets.values.update({
+        spreadsheetId, range: `${ABA_OBRAS}!A1`, valueInputOption: 'RAW',
+        requestBody: { values: [CAB_OBRAS] },
+      }),
+      sheets.spreadsheets.values.update({
+        spreadsheetId, range: `${ABA_EPS}!A1`, valueInputOption: 'RAW',
+        requestBody: { values: [CAB_EPS] },
+      }),
+    ]);
+  } else {
+    // aba pode existir vazia (criada à mão)
+    const a = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!A1:N1` });
+    if (!(a.data.values || []).length) {
+      await sheets.spreadsheets.values.update({
+        spreadsheetId, range: `${ABA_OBRAS}!A1`, valueInputOption: 'RAW',
+        requestBody: { values: [CAB_OBRAS] },
+      });
+    }
+    const b = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!A1:H1` });
+    if (!(b.data.values || []).length) {
+      await sheets.spreadsheets.values.update({
+        spreadsheetId, range: `${ABA_EPS}!A1`, valueInputOption: 'RAW',
+        requestBody: { values: [CAB_EPS] },
+      });
+    }
   }
-  return prefixo + String(max + 1).padStart(largura, '0');
 }
 
-// Escreve um objeto na linha indicada, respeitando a ordem das colunas.
-async function escreverLinha(sheets, spreadsheetId, aba, colunas, linha, dados) {
-  const values = [colunas.map((c) => (dados[c] === undefined || dados[c] === null ? '' : dados[c]))];
+// Lê as linhas de dados de uma aba e devolve o número real da linha na
+// planilha. O range já começa em A2, então o índice 0 é a linha 2 (a 1 é o
+// cabeçalho) — é esse número que deleteDimension usa, menos 1.
+async function lerLinhas(sheets, spreadsheetId, aba, colunas) {
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${aba}!A2:${colLetra(colunas)}` });
+  return (r.data.values || []).map((row, i) => ({ linha: i + 2, row }));
+}
+
+function obraDeLinha(row) {
+  return {
+    id: texto(row[0]),
+    titulo: texto(row[1]),
+    tipo: texto(row[2]) || 'serie',
+    status: texto(row[3]) || 'assistindo',
+    temporada: inteiro(row[4]),
+    epAtual: inteiro(row[5]),
+    epTotal: texto(row[6]) === '' ? null : inteiro(row[6]),
+    epDuracaoMin: inteiro(row[7]),
+    nota: numeroOuNull(row[8]),
+    plataforma: texto(row[9]),
+    comentario: texto(row[10]),
+    ano: texto(row[11]) === '' ? null : inteiro(row[11]),
+    criadoEm: texto(row[12]),
+    atualizadoEm: texto(row[13]),
+  };
+}
+
+function epDeLinha(row) {
+  return {
+    id: texto(row[0]),
+    obraId: texto(row[1]),
+    temporada: inteiro(row[2]),
+    episodio: inteiro(row[3]),
+    data: dataISO(row[4]),
+    minutos: inteiro(row[5]),
+    nota: numeroOuNull(row[6]),
+    comentario: texto(row[7]),
+  };
+}
+
+function linhaDeObra(o) {
+  return [
+    o.id, o.titulo, o.tipo, o.status, o.temporada, o.epAtual,
+    o.epTotal == null ? '' : o.epTotal, o.epDuracaoMin,
+    o.nota == null ? '' : o.nota, o.plataforma, o.comentario,
+    o.ano == null ? '' : o.ano, o.criadoEm, o.atualizadoEm,
+  ];
+}
+
+function linhaDeEp(e) {
+  return [e.id, e.obraId, e.temporada, e.episodio, e.data, e.minutos, e.nota == null ? '' : e.nota, e.comentario];
+}
+
+async function lerTudo(sheets, spreadsheetId) {
+  const [obrasLinhas, epsLinhas] = await Promise.all([
+    lerLinhas(sheets, spreadsheetId, ABA_OBRAS, CAB_OBRAS.length),
+    lerLinhas(sheets, spreadsheetId, ABA_EPS, CAB_EPS.length),
+  ]);
+  const obras = obrasLinhas.map(l => Object.assign(obraDeLinha(l.row), { _linha: l.linha })).filter(o => o.id);
+  const eps = epsLinhas.map(l => Object.assign(epDeLinha(l.row), { _linha: l.linha })).filter(e => e.id);
+  return { obras, eps };
+}
+
+async function gravarLinha(sheets, spreadsheetId, aba, linha, valores) {
   await sheets.spreadsheets.values.update({
     spreadsheetId,
-    range: `${aba}!A${linha}:${letraCol(colunas.length)}${linha}`,
+    range: `${aba}!A${linha}:${colLetra(valores.length)}${linha}`,
     valueInputOption: 'RAW',
-    requestBody: { values },
+    requestBody: { values: [valores] },
   });
 }
 
-async function adicionarLinha(sheets, spreadsheetId, aba, colunas, dados) {
-  const values = [colunas.map((c) => (dados[c] === undefined || dados[c] === null ? '' : dados[c]))];
-  const r = await sheets.spreadsheets.values.append({
+async function apagarLinhas(sheets, spreadsheetId, aba, linhas) {
+  if (!linhas.length) return;
+  const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties' });
+  const alvo = (meta.data.sheets || []).find(s => s.properties && s.properties.title === aba);
+  if (!alvo) return;
+  const sheetId = alvo.properties.sheetId;
+  // linhas = números reais da planilha (1 = cabeçalho); deleteDimension é 0-based.
+  const ord = [...new Set(linhas)].filter(n => n > 1).sort((a, b) => b - a);
+  await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
-    range: `${aba}!A1`,
-    valueInputOption: 'RAW',
-    insertDataOption: 'INSERT_ROWS',
-    requestBody: { values },
+    requestBody: {
+      requests: ord.map(n => ({
+        deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: n - 1, endIndex: n } },
+      })),
+    },
   });
-  return r.data.updates && r.data.updates.updatedRange;
 }
 
-// ---------------- handler ----------------
+// ------------------------------------------------------------ regras
+
+// Mantém a obra coerente com o que foi marcado como assistido.
+function recalcular(obra, epsDaObra) {
+  const lista = epsDaObra.slice().sort((a, b) =>
+    (a.temporada - b.temporada) || (a.episodio - b.episodio) || String(a.data).localeCompare(String(b.data)));
+  const vistos = lista.length;
+
+  // Quando o total é conhecido, "episódio atual" é o que foi assistido.
+  // Quando não é, ele é o maior episódio já visto (o "vou no 7 da 2ª").
+  const porPosicao = obra.epTotal != null && obra.epTotal > 0;
+  const maiorEp = lista.reduce((m, e) => (e.temporada === (obra.temporada || 0) && e.episodio > m ? e.episodio : m), 0);
+  obra.epAtual = porPosicao ? vistos : Math.max(maiorEp, 0);
+
+  if (obra.epTotal != null && obra.epTotal > 0 && vistos >= obra.epTotal) obra.status = 'completo';
+  else if (vistos > 0 && obra.status === 'quero_ver') obra.status = 'assistindo';
+
+  obra.atualizadoEm = agora();
+  return obra;
+}
+
+function minutosDaObra(obra, eps) {
+  let min = 0;
+  eps.forEach(e => { min += e.minutos || obra.epDuracaoMin || 0; });
+  return min;
+}
+
+function resumoDe(obras, eps) {
+  const porObra = new Map();
+  eps.forEach(e => {
+    if (!porObra.has(e.obraId)) porObra.set(e.obraId, []);
+    porObra.get(e.obraId).push(e);
+  });
+  let minutos = 0;
+  const porMes = {};
+  eps.forEach(e => {
+    const obra = obras.find(o => o.id === e.obraId);
+    minutos += e.minutos || (obra ? obra.epDuracaoMin : 0) || 0;
+    const mes = (e.data || '').slice(0, 7);
+    if (mes) porMes[mes] = (porMes[mes] || 0) + 1;
+  });
+  const hoje = new Date();
+  const mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+  const assistindo = obras.filter(o => o.status === 'assistindo').length;
+  return {
+    obras: obras.length,
+    episodios: eps.length,
+    horas: Math.round((minutos / 60) * 10) / 10,
+    minutos,
+    assistindo,
+    esteMes: porMes[mesAtual] || 0,
+    porMes,
+  };
+}
+
+// ------------------------------------------------------------ handler
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
   res.setHeader('CDN-Cache-Control', 'no-store');
   res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
 
-  const ORIGENS_PERMITIDAS = [
+  const ORIGENS = [
     'https://home-limpeza.vercel.app',
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'http://localhost:5500',
-    'http://127.0.0.1:5500',
+    'http://localhost:3000', 'http://127.0.0.1:3000',
+    'http://localhost:8080', 'http://127.0.0.1:8080',
+    'http://localhost:8123', 'http://127.0.0.1:8123',
   ];
-  const origemReq = req.headers.origin || '';
-  if (ORIGENS_PERMITIDAS.includes(origemReq)) {
-    res.setHeader('Access-Control-Allow-Origin', origemReq);
+  const origem = req.headers.origin || '';
+  if (ORIGENS.includes(origem)) {
+    res.setHeader('Access-Control-Allow-Origin', origem);
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Api-Key');
-
-  if (req.method === 'OPTIONS') { res.status(200).end(); return; }
+  if (req.method === 'OPTIONS') return res.status(200).end();
 
   const chaveEsperada = process.env.API_KEY;
   if (chaveEsperada && req.headers['x-api-key'] !== chaveEsperada) {
@@ -239,199 +284,183 @@ export default async function handler(req, res) {
   }
 
   try {
-    const sheets = google.sheets({ version: 'v4', auth: getAuth() });
-    const spreadsheetId = process.env.SPREADSHEET_ID_ASSISTIDOS || process.env.SPREADSHEET_ID;
-    if (!spreadsheetId) {
-      return res.status(500).json({ status: 'error', message: 'SPREADSHEET_ID_ASSISTIDOS is missing' });
-    }
+    const auth = getAuth();
+    const sheets = google.sheets({ version: 'v4', auth });
+    const spreadsheetId = idPlanilha();
+    await garantirAbas(sheets, spreadsheetId);
 
-    // ---------- GET: lista tudo já calculado ----------
     if (req.method === 'GET') {
-      const { obras } = await carregarTudo(sheets, spreadsheetId);
-
-      const totalMin = obras.reduce((s, o) => s + o.minutos, 0);
-      const porTipo = {};
-      for (const o of obras) {
-        porTipo[o.tipo] = (porTipo[o.tipo] || 0) + 1;
-      }
-
+      const { obras, eps } = await lerTudo(sheets, spreadsheetId);
+      const visiveis = obras.map(o => {
+        const meus = eps.filter(e => e.obraId === o.id);
+        const { _linha, ...obra } = o;
+        return {
+          ...obra,
+          assistidos: meus.length,
+          minutos: minutosDaObra(o, meus),
+          episodios: meus.map(({ _linha, ...e }) => e),
+        };
+      });
       return res.status(200).json({
         status: 'success',
-        obras,
-        resumo: {
-          obras: obras.length,
-          episodios: obras.reduce((s, o) => s + o.registros, 0),
-          minutos: totalMin,
-          horas: Math.round((totalMin / 60) * 10) / 10,
-          porTipo,
-        },
+        obras: visiveis.map(({ _linha, ...resto }) => resto),
+        resumo: resumoDe(obras, eps),
       });
     }
 
-    // ---------- POST: criar / editar / remover ----------
-    if (req.method === 'POST') {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-      const acao = txt(body.acao);
-
-      const { obras } = await carregarTudo(sheets, spreadsheetId);
-      const agora = hojeISO();
-
-      // --- criar ou editar uma obra ---
-      if (acao === 'salvarObra') {
-        const d = body.obra || {};
-        const titulo = txt(d.titulo);
-        if (!titulo) return res.status(400).json({ status: 'error', message: 'Informe o título.' });
-
-        const tipo = TIPOS.includes(d.tipo) ? d.tipo : 'serie';
-        const status = STATUS.includes(d.status) ? d.status : 'assistindo';
-
-        if (d.id) {
-          const atual = obras.find((o) => o.id === d.id);
-          if (!atual) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
-
-          // Descobre a linha real na planilha
-          const linhas = await lerAba(sheets, spreadsheetId, RANGE_OBRAS, COLS_OBRAS);
-          const alvo = linhas.find((o) => txt(o.id) === d.id);
-          const registro = {
-            id: d.id,
-            tipo,
-            titulo,
-            titulo_original: txt(d.tituloOriginal),
-            ano: num(d.ano) === null ? '' : num(d.ano),
-            plataforma: txt(d.plataforma),
-            total_episodios: num(d.epTotal) === null ? '' : num(d.epTotal),
-            status,
-            nota: num(d.nota) === null ? '' : num(d.nota),
-            comentario: txt(d.comentario),
-            criado_em: atual.criadoEm || agora,
-            atualizado_em: agora,
-          };
-          await escreverLinha(sheets, spreadsheetId, ABA_OBRAS, COLS_OBRAS, alvo._linha, registro);
-          return res.status(200).json({ status: 'success', id: d.id, acao: 'editado' });
-        }
-
-        const id = proximoId('o', 3, obras.map((o) => o.id));
-        const registro = {
-          id,
-          tipo,
-          titulo,
-          titulo_original: txt(d.tituloOriginal),
-          ano: num(d.ano) === null ? '' : num(d.ano),
-          plataforma: txt(d.plataforma),
-          total_episodios: num(d.epTotal) === null ? '' : num(d.epTotal),
-          status,
-          nota: num(d.nota) === null ? '' : num(d.nota),
-          comentario: txt(d.comentario),
-          criado_em: agora,
-          atualizado_em: agora,
-        };
-        await adicionarLinha(sheets, spreadsheetId, ABA_OBRAS, COLS_OBRAS, registro);
-        return res.status(200).json({ status: 'success', id, acao: 'criado' });
-      }
-
-      // --- remover uma obra e todos os episódios dela ---
-      if (acao === 'removerObra') {
-        const id = txt(body.id);
-        const linhas = await lerAba(sheets, spreadsheetId, RANGE_OBRAS, COLS_OBRAS);
-        const alvo = linhas.find((o) => txt(o.id) === id);
-        if (!alvo) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
-
-        const epsDela = await lerAba(sheets, spreadsheetId, RANGE_EPS, COLS_EPS);
-        const epsAlvo = epsDela.filter((e) => txt(e.obra_id) === id);
-
-        // Apaga de baixo para cima para as linhas não deslizarem.
-        const alvos = [
-          { aba: ABA_OBRAS, linhas: [alvo._linha] },
-          { aba: ABA_EPS, linhas: epsAlvo.map((e) => e._linha) },
-        ];
-        const meta = await sheets.spreadsheets.get({ spreadsheetId });
-        const idAba = (nome) => meta.data.sheets.find((s) => s.properties.title === nome).properties.sheetId;
-
-        const requests = [];
-        for (const { aba, linhas: ls } of alvos) {
-          const sid = idAba(aba);
-          const ordenadas = ls.slice().sort((a, b) => b - a);
-          // Agrupa linhas consecutivas num único deleteDimension
-          let fim = null, ini = null;
-          for (const l of ordenadas) {
-            if (fim === null) { fim = l; ini = l; continue; }
-            if (l === ini - 1) { ini = l; continue; }
-            requests.push({ deleteDimension: { range: { sheetId: sid, dimension: 'ROWS', startIndex: ini - 1, endIndex: fim } } });
-            fim = l; ini = l;
-          }
-          if (fim !== null) {
-            requests.push({ deleteDimension: { range: { sheetId: sid, dimension: 'ROWS', startIndex: ini - 1, endIndex: fim } } });
-          }
-        }
-
-        if (requests.length) {
-          await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
-        }
-        return res.status(200).json({ status: 'success', acao: 'removido', episodiosRemovidos: epsAlvo.length });
-      }
-
-      // --- marcar um episódio como assistido ---
-      if (acao === 'salvarEpisodio') {
-        const d = body.episodio || {};
-        const obraId = txt(d.obraId);
-        const obra = obras.find((o) => o.id === obraId);
-        if (!obra) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
-
-        const epsDela = await lerAba(sheets, spreadsheetId, RANGE_EPS, COLS_EPS);
-        const id = proximoId('e', 5, epsDela.map((e) => e.id));
-
-        const registro = {
-          id,
-          obra_id: obraId,
-          obra_titulo: obra.titulo,
-          data_assistido: txt(d.dataAssistido) || agora,
-          data_original: txt(d.dataOriginal),
-          temporada: num(d.temporada) === null ? '' : num(d.temporada),
-          episodio: num(d.episodio) === null ? '' : num(d.episodio),
-          nome_episodio: txt(d.nome),
-          duracao_min: num(d.duracaoMin) === null ? '' : num(d.duracaoMin),
-          plataforma: txt(d.plataforma) || obra.plataforma,
-        };
-        await adicionarLinha(sheets, spreadsheetId, ABA_EPS, COLS_EPS, registro);
-
-        // Devolve o progresso recalculado para a tela atualizar na hora
-        const atualizada = montarObra(
-          { id: obraId, tipo: obra.tipo, titulo: obra.titulo, total_episodios: obra.epTotal,
-            status: obra.status, nota: obra.nota, comentario: obra.comentario,
-            criado_em: obra.criadoEm, atualizado_em: obra.atualizadoEm },
-          epsDela.filter((e) => txt(e.obra_id) === obraId).concat([registro])
-        );
-        return res.status(200).json({ status: 'success', id, acao: 'episodio', obra: atualizada });
-      }
-
-      // --- remover um episódio ---
-      if (acao === 'removerEpisodio') {
-        const id = txt(body.id);
-        const epsDela = await lerAba(sheets, spreadsheetId, RANGE_EPS, COLS_EPS);
-        const alvo = epsDela.find((e) => txt(e.id) === id);
-        if (!alvo) return res.status(404).json({ status: 'error', message: 'Episódio não encontrado.' });
-
-        const meta = await sheets.spreadsheets.get({ spreadsheetId });
-        const sid = meta.data.sheets.find((s) => s.properties.title === ABA_EPS).properties.sheetId;
-        await sheets.spreadsheets.batchUpdate({
-          spreadsheetId,
-          requestBody: {
-            requests: [{
-              deleteDimension: {
-                range: { sheetId: sid, dimension: 'ROWS', startIndex: alvo._linha - 1, endIndex: alvo._linha },
-              },
-            }],
-          },
-        });
-        return res.status(200).json({ status: 'success', acao: 'episodioRemovido' });
-      }
-
-      return res.status(400).json({ status: 'error', message: 'Ação desconhecida: ' + acao });
+    if (req.method !== 'POST') {
+      return res.status(405).json({ status: 'error', message: 'Método não permitido.' });
     }
 
-    return res.status(405).json({ status: 'error', message: 'Método não permitido.' });
-  } catch (erro) {
-    console.error('[assistidos] erro:', erro && erro.message);
-    return res.status(500).json({ status: 'error', message: (erro && erro.message) || 'Erro interno' });
+    const dados = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    const acao = dados.acao;
+    const { obras, eps } = await lerTudo(sheets, spreadsheetId);
+
+    // ---- salvar / editar obra ----
+    if (acao === 'salvarObra') {
+      const entrada = dados.obra || {};
+      const titulo = texto(entrada.titulo);
+      if (!titulo) return res.status(400).json({ status: 'error', message: 'Informe o título.' });
+
+      const existente = entrada.id ? obras.find(o => o.id === entrada.id) : null;
+      const obra = {
+        id: existente ? existente.id : novoId('ob_'),
+        titulo,
+        tipo: TIPOS.includes(entrada.tipo) ? entrada.tipo : (existente ? existente.tipo : 'serie'),
+        status: STATUS.includes(entrada.status) ? entrada.status : (existente ? existente.status : 'assistindo'),
+        temporada: inteiro(entrada.temporada) || (existente ? existente.temporada : 0),
+        epAtual: existente ? existente.epAtual : 0,
+        epTotal: entrada.epTotal === null || entrada.epTotal === '' || entrada.epTotal === undefined
+          ? null : inteiro(entrada.epTotal),
+        epDuracaoMin: inteiro(entrada.epDuracaoMin) || (existente ? existente.epDuracaoMin : 0),
+        nota: numeroOuNull(entrada.nota),
+        plataforma: texto(entrada.plataforma),
+        comentario: texto(entrada.comentario),
+        ano: entrada.ano === null || entrada.ano === '' || entrada.ano === undefined ? null : inteiro(entrada.ano),
+        criadoEm: existente ? existente.criadoEm : agora(),
+        atualizadoEm: agora(),
+      };
+      if (!obra.temporada) obra.temporada = 1;
+
+      const meus = eps.filter(e => e.obraId === obra.id);
+      recalcular(obra, meus);
+
+      if (existente) await gravarLinha(sheets, spreadsheetId, ABA_OBRAS, existente._linha, linhaDeObra(obra));
+      else await sheets.spreadsheets.values.append({
+        spreadsheetId, range: `${ABA_OBRAS}!A1`, valueInputOption: 'RAW',
+        insertDataOption: 'INSERT_ROWS', requestBody: { values: [linhaDeObra(obra)] },
+      });
+
+      const { _linha: _l1, ...obraLimpa } = obra;
+      return res.status(200).json({ status: 'success', obra: obraLimpa });
+    }
+
+    // ---- marcar um episódio como assistido ----
+    if (acao === 'marcarEp') {
+      const obra = obras.find(o => o.id === dados.obraId);
+      if (!obra) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
+
+      const temporada = inteiro(dados.temporada) || obra.temporada || 1;
+      const episodio = inteiro(dados.episodio);
+      if (episodio <= 0) return res.status(400).json({ status: 'error', message: 'Informe o número do episódio.' });
+
+      const meus = eps.filter(e => e.obraId === obra.id);
+      if (meus.some(e => e.temporada === temporada && e.episodio === episodio)) {
+        return res.status(400).json({ status: 'error', message: `T${temporada}E${episodio} já está marcado como assistido.` });
+      }
+      if (obra.epTotal != null && obra.epTotal > 0 && meus.length >= obra.epTotal) {
+        return res.status(400).json({ status: 'error', message: 'A obra já está completa.' });
+      }
+
+      const ep = {
+        id: novoId('ep_'),
+        obraId: obra.id,
+        temporada,
+        episodio,
+        data: dataISO(dados.data) || dataISO(new Date().toISOString()),
+        minutos: dados.minutos === undefined || dados.minutos === null || dados.minutos === ''
+          ? (obra.epDuracaoMin || 0) : inteiro(dados.minutos),
+        nota: numeroOuNull(dados.nota),
+        comentario: texto(dados.comentario),
+      };
+      await sheets.spreadsheets.values.append({
+        spreadsheetId, range: `${ABA_EPS}!A1`, valueInputOption: 'RAW',
+        insertDataOption: 'INSERT_ROWS', requestBody: { values: [linhaDeEp(ep)] },
+      });
+
+      // mantém a temporada corrente no ritmo do que foi visto
+      obra.temporada = temporada;
+      recalcular(obra, [...meus, ep]);
+      await gravarLinha(sheets, spreadsheetId, ABA_OBRAS, obra._linha, linhaDeObra(obra));
+
+      const { _linha: _l2, ...obraLimpa } = obra;
+      return res.status(200).json({ status: 'success', episodio: ep, obra: obraLimpa });
+    }
+
+    // ---- desmarcar um episódio (errou o número / desfazer) ----
+    if (acao === 'desmarcarEp') {
+      const ep = eps.find(e => e.id === dados.id);
+      if (!ep) return res.status(404).json({ status: 'error', message: 'Registro não encontrado.' });
+      const obra = obras.find(o => o.id === ep.obraId);
+
+      await apagarLinhas(sheets, spreadsheetId, ABA_EPS, [ep._linha]);
+      if (obra) {
+        const restantes = eps.filter(e => e.obraId === obra.id && e.id !== ep.id);
+        recalcular(obra, restantes);
+        if (obra.epTotal != null && obra.epTotal > 0 && restantes.length < obra.epTotal && obra.status === 'completo') {
+          obra.status = 'assistindo';
+        }
+        await gravarLinha(sheets, spreadsheetId, ABA_OBRAS, obra._linha, linhaDeObra(obra));
+      }
+      return res.status(200).json({ status: 'success' });
+    }
+
+    // ---- marcar vários episódios de uma vez (até o episódio X) ----
+    if (acao === 'marcarAte') {
+      const obra = obras.find(o => o.id === dados.obraId);
+      if (!obra) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
+      const temporada = inteiro(dados.temporada) || obra.temporada || 1;
+      const ate = inteiro(dados.episodio);
+      if (ate <= 0) return res.status(400).json({ status: 'error', message: 'Informe o episódio.' });
+
+      const meus = eps.filter(e => e.obraId === obra.id);
+      const jaVistos = new Set(meus.filter(e => e.temporada === temporada).map(e => e.episodio));
+      const dataBase = dataISO(dados.data) || dataISO(new Date().toISOString());
+      const novas = [];
+      for (let n = 1; n <= ate; n++) {
+        if (jaVistos.has(n)) continue;
+        novas.push({
+          id: novoId('ep_'), obraId: obra.id, temporada, episodio: n,
+          data: dataBase, minutos: obra.epDuracaoMin || 0, nota: null, comentario: '',
+        });
+      }
+      if (!novas.length) {
+        return res.status(200).json({ status: 'success', inseridos: 0, message: 'Nada novo: esses episódios já estavam marcados.' });
+      }
+      await sheets.spreadsheets.values.append({
+        spreadsheetId, range: `${ABA_EPS}!A1`, valueInputOption: 'RAW',
+        insertDataOption: 'INSERT_ROWS', requestBody: { values: novas.map(linhaDeEp) },
+      });
+      obra.temporada = temporada;
+      recalcular(obra, [...meus, ...novas]);
+      await gravarLinha(sheets, spreadsheetId, ABA_OBRAS, obra._linha, linhaDeObra(obra));
+      const { _linha: _l3, ...obraLimpa } = obra;
+      return res.status(200).json({ status: 'success', inseridos: novas.length, obra: obraLimpa });
+    }
+
+    // ---- remover obra (e o histórico dela) ----
+    if (acao === 'removerObra') {
+      const obra = obras.find(o => o.id === dados.id);
+      if (!obra) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
+      const meus = eps.filter(e => e.obraId === obra.id);
+      await apagarLinhas(sheets, spreadsheetId, ABA_EPS, meus.map(e => e._linha));
+      await apagarLinhas(sheets, spreadsheetId, ABA_OBRAS, [obra._linha]);
+      return res.status(200).json({ status: 'success', episodiosRemovidos: meus.length });
+    }
+
+    return res.status(400).json({ status: 'error', message: 'Ação desconhecida.' });
+  } catch (e) {
+    console.error('[assistidos]', e);
+    return res.status(500).json({ status: 'error', message: e && e.message ? e.message : 'Erro interno.' });
   }
 }

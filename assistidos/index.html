@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=0.1.1">
+    <link rel="stylesheet" href="css/styles.css?v=1.0.1">
 </head>
 <body>
 
@@ -32,18 +32,25 @@
                 </div>
             </div>
             <div class="header-right">
-                <span class="pill" id="contadorTotal">0 itens</span>
+                <span class="pill" id="contadorTotal">0 obras</span>
                 <button type="button" class="btn btn-primary" id="btnNovo">
-                    <i class="fa-solid fa-plus"></i> Novo
+                    <i class="fa-solid fa-plus"></i> Nova obra
                 </button>
             </div>
         </div>
     </header>
 
-        <div id="avisoOffline" class="aviso-offline" hidden></div>
-    <div id="resumo" class="resumo" hidden></div>
-<main class="app-main">
+    <div id="avisoOffline" class="aviso-offline" hidden></div>
 
+    <!-- Resumo -->
+    <section class="resumo" id="resumo" hidden>
+        <span><i class="fa-solid fa-tv"></i> <b id="resumoAssistindo">0</b> em andamento</span>
+        <span><i class="fa-solid fa-list-check"></i> <b id="resumoEps">0</b> episódios</span>
+        <span><i class="fa-solid fa-clock"></i> <b id="resumoHoras">0 h</b> assistidas</span>
+        <span><i class="fa-solid fa-calendar-days"></i> <b id="resumoMes">0</b> este mês</span>
+    </section>
+
+    <main class="app-main">
 
         <!-- Filtros -->
         <section class="filtros">
@@ -53,50 +60,49 @@
             </div>
             <select id="filtroTipo">
                 <option value="">Todos os tipos</option>
-                <option value="filme">Filme</option>
                 <option value="serie">Série</option>
                 <option value="anime">Anime</option>
-                <option value="desenho">Desenho</option>
                 <option value="novela">Novela</option>
+                <option value="desenho">Desenho</option>
+                <option value="filme">Filme</option>
                 <option value="documentario">Documentário</option>
             </select>
             <select id="filtroStatus">
                 <option value="">Todos os status</option>
                 <option value="assistindo">Assistindo</option>
-                <option value="completo">Completo</option>
                 <option value="pausado">Pausado</option>
+                <option value="completo">Completo</option>
                 <option value="largado">Largado</option>
                 <option value="quero_ver">Quero ver</option>
             </select>
-            <select id="filtroNota">
-                <option value="">Qualquer nota</option>
-                <option value="5">★ 5</option>
-                <option value="4">★ 4 ou mais</option>
-                <option value="3">★ 3 ou mais</option>
-                <option value="0">Sem nota</option>
+            <select id="filtroOrdem">
+                <option value="recentes">Atualizados por último</option>
+                <option value="titulo">Título (A-Z)</option>
+                <option value="progresso">Progresso</option>
+                <option value="nota">Nota</option>
             </select>
         </section>
 
         <!-- Cards -->
         <section>
             <div class="lista-header">
-                <h2>Meu diário</h2>
+                <h2>Minhas obras</h2>
                 <span class="mono" id="contadorLista"></span>
             </div>
             <div id="cards" class="cards-grid"></div>
             <p id="vazio" class="vazio" hidden>
                 <i class="fa-regular fa-folder-open"></i>
-                Nenhum item encontrado com esses filtros.
+                Nada por aqui ainda. Clique em <b>Nova obra</b> para começar a acompanhar uma série.
             </p>
         </section>
 
     </main>
 
-    <!-- Modal de cadastro/edição -->
+    <!-- Modal de cadastro/edição da obra -->
     <div class="modal-overlay" id="modal" hidden>
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
             <div class="modal-header">
-                <h2 id="modalTitulo">Novo item</h2>
+                <h2 id="modalTitulo">Nova obra</h2>
                 <button type="button" class="btn-icon" id="btnFecharModal" aria-label="Fechar">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
@@ -114,10 +120,10 @@
                     <label for="campoTipo">Tipo</label>
                     <select id="campoTipo">
                         <option value="serie">Série</option>
-                        <option value="filme">Filme</option>
                         <option value="anime">Anime</option>
+                        <option value="novela">Novela</option>
                         <option value="desenho">Desenho</option>
-                <option value="novela">Novela</option>
+                        <option value="filme">Filme</option>
                         <option value="documentario">Documentário</option>
                     </select>
                 </div>
@@ -126,26 +132,31 @@
                     <label for="campoStatus">Status</label>
                     <select id="campoStatus">
                         <option value="assistindo">Assistindo</option>
-                        <option value="completo">Completo</option>
                         <option value="pausado">Pausado</option>
+                        <option value="completo">Completo</option>
                         <option value="largado">Largado</option>
                         <option value="quero_ver">Quero ver</option>
                     </select>
                 </div>
 
                 <div class="campo">
-                    <label for="campoTemporada">Temporada</label>
+                    <label for="campoTemporada">Temporada atual</label>
                     <input type="number" id="campoTemporada" min="0" max="99" placeholder="1">
                 </div>
 
                 <div class="campo">
-                    <label for="campoEpAtual">Episódio atual</label>
-                    <input type="number" id="campoEpAtual" min="0" placeholder="0">
+                    <label for="campoEpTotal">Total de episódios</label>
+                    <input type="number" id="campoEpTotal" min="0" placeholder="pode deixar vazio">
                 </div>
 
                 <div class="campo">
-                    <label for="campoEpTotal">Total de episódios</label>
-                    <input type="number" id="campoEpTotal" min="0" placeholder="0">
+                    <label for="campoEpDuracao">Duração do episódio (min)</label>
+                    <input type="number" id="campoEpDuracao" min="0" max="600" placeholder="45">
+                </div>
+
+                <div class="campo">
+                    <label for="campoAno">Ano</label>
+                    <input type="number" id="campoAno" min="1900" max="2100" placeholder="2008">
                 </div>
 
                 <div class="campo">
@@ -153,29 +164,36 @@
                     <select id="campoNota">
                         <option value="">Sem nota</option>
                         <option value="5">★★★★★ 5</option>
+                        <option value="4.5">★★★★½ 4,5</option>
                         <option value="4">★★★★ 4</option>
+                        <option value="3.5">★★★½ 3,5</option>
                         <option value="3">★★★ 3</option>
+                        <option value="2.5">★★½ 2,5</option>
                         <option value="2">★★ 2</option>
+                        <option value="1.5">★½ 1,5</option>
                         <option value="1">★ 1</option>
+                        <option value="0.5">½ 0,5</option>
                         <option value="0">☆ 0</option>
                     </select>
                 </div>
 
                 <div class="campo">
-                    <label for="campoOnde">Onde assisti</label>
+                    <label for="campoOnde">Onde assisto</label>
                     <input type="text" id="campoOnde" maxlength="40" placeholder="Netflix, Prime, cinema...">
                 </div>
 
                 <div class="campo campo-full">
                     <label for="campoComentario">Comentário</label>
-                    <textarea id="campoComentario" rows="3" maxlength="500" placeholder="O que achou?"></textarea>
+                    <textarea id="campoComentario" rows="3" maxlength="500" placeholder="O que está achando?"></textarea>
                 </div>
+
+                <p class="dica campo-full">O progresso é marcado episódio por episódio, no próprio card. Aqui você só diz quantos episódios a obra tem e quanto dura cada um.</p>
 
                 <p class="erro" id="erroForm" hidden></p>
 
                 <div class="modal-footer">
                     <button type="button" class="btn btn-ghost" id="btnCancelar">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">
+                    <button type="submit" class="btn btn-primary" id="btnSalvar">
                         <i class="fa-solid fa-floppy-disk"></i> Salvar
                     </button>
                 </div>
@@ -183,12 +201,29 @@
         </div>
     </div>
 
-    <!-- Aviso flutuante (undo de remoção) -->
+    <!-- Modal de episódios -->
+    <div class="modal-overlay" id="modalEps" hidden>
+        <div class="modal modal-larga" role="dialog" aria-modal="true" aria-labelledby="epsTitulo">
+            <div class="modal-header">
+                <div>
+                    <h2 id="epsTitulo">Episódios</h2>
+                    <p class="modal-sub" id="epsSub"></p>
+                </div>
+                <button type="button" class="btn-icon" id="btnFecharEps" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body modal-body-1">
+                <div id="epsConteudo"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aviso flutuante -->
     <div class="toast" id="toast" hidden role="status" aria-live="polite">
         <span id="toastTexto"></span>
         <button type="button" id="toastDesfazer"><i class="fa-solid fa-rotate-left"></i> Desfazer</button>
     </div>
-
 
     <!-- Modal da senha de acesso (mesmo esquema do modulo limpeza) -->
     <div id="modalChaveAcesso" class="modal-chave" hidden>
@@ -201,6 +236,7 @@
             <button type="submit">Entrar</button>
         </form>
     </div>
-    <script src="js/main.js?v=0.7.1"></script>
+
+    <script src="js/main.js?v=1.0.1"></script>
 </body>
 </html>

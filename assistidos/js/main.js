@@ -1,52 +1,26 @@
 /* ============================================================
-
-   Assistidos - camada de dados e interface (esqueleto)
-
-   ------------------------------------------------------------
-
-   ESTADO ATUAL: persistência local (localStorage).
-
-   PENDENTE: quando os arquivos do VBA chegarem, esta camada é
-
-   trocada por chamadas à API (/api) + Google Sheets, mantendo
-
-   a mesma interface (listar / salvar / remover) para a UI.
-
+   Assistidos — diário de séries, animes, novelas e filmes
+   Dados na planilha Google via /api/assistidos (mesmo esquema do
+   módulo limpeza). O localStorage guarda só o último estado bom,
+   para a tela não abrir vazia enquanto a rede responde.
    ============================================================ */
 
 (function () {
-
     'use strict';
 
-    window.__assistidos_v = '0.2.0';
-
-
-
-    // ---- CHAVE DE ACESSO DA API (usada quando o backend entrar) ----
+    window.__assistidos_v = '1.0.0';
 
     var API_URL = '/api/assistidos';
-
     var CHAVE_STORAGE = 'assistidos.itens.v1';
+
     var ROTULOS_TIPO = { filme: 'Filme', serie: 'Série', anime: 'Anime', desenho: 'Desenho', novela: 'Novela', documentario: 'Documentário' };
     var ROTULOS_STATUS = { assistindo: 'Assistindo', completo: 'Completo', pausado: 'Pausado', largado: 'Largado', quero_ver: 'Quero ver' };
 
-
-
     // ============================================================
-
     // Camada de dados
-
     // ============================================================
 
-
-
-    // ---- Camada de dados: planilha Google via API (/api/assistidos) ----
-    // Mesmo modelo do modulo limpeza. O localStorage guarda apenas o ultimo
-    // estado bom, para a tela nao abrir vazia enquanto a rede responde.
-    // A chave NAO fica salva no navegador: vive so na memoria desta aba.
-    // Quem guarda a senha para preencher o formulario e o gerenciador de senhas.
     var chaveEmMemoria = '';
-
     function obterChaveAPI() { return chaveEmMemoria; }
     function salvarChaveAPI(c) { chaveEmMemoria = String(c || '').trim(); }
 
@@ -58,7 +32,7 @@
         if (corpo) opcoes.body = JSON.stringify(corpo);
         return fetch(API_URL, opcoes).then(function (r) {
             if (r.status === 401) {
-                abrirModalChave('Sessao expirada ou senha incorreta. Entre novamente.');
+                abrirModalChave('Sessão expirada ou senha incorreta. Entre novamente.');
                 throw new Error('NAO_AUTORIZADO');
             }
             return r.json().then(function (j) {
@@ -68,14 +42,14 @@
         });
     }
 
-    // ---- Modal da chave de acesso (mesmo esquema do modulo limpeza) ----
+    // ---- Modal da chave de acesso ----
     function abrirModalChave(mensagem) {
         var modal = document.getElementById('modalChaveAcesso');
         if (!modal) return;
         var msg = modal.querySelector('#chaveMensagem');
-        if (msg) msg.textContent = mensagem || 'Digite a senha para acessar o diario.';
+        if (msg) msg.textContent = mensagem || 'Digite a senha para acessar o diário.';
         var erro = modal.querySelector('#erroChave');
-        if (erro) erro.classList.add('hidden');
+        if (erro) erro.hidden = true;
         var senha = modal.querySelector('#inputChaveAcesso');
         if (senha) senha.value = '';
         modal.hidden = false;
@@ -97,42 +71,29 @@
             if (erro) { erro.textContent = 'Digite a senha.'; erro.hidden = false; }
             return;
         }
-        if (erro) { erro.hidden = true; }
+        if (erro) erro.hidden = true;
         var botao = document.querySelector('#formChaveAcesso button[type="submit"]');
         if (botao) { botao.disabled = true; botao.textContent = 'Entrando...'; }
-        function firmar() {
-            if (botao) { botao.disabled = false; botao.textContent = 'Entrar'; }
-        }
+        function firmar() { if (botao) { botao.disabled = false; botao.textContent = 'Entrar'; } }
         function falhar(msg) {
             firmar();
             salvarChaveAPI('');
             if (erro) { erro.textContent = msg; erro.hidden = false; }
         }
         fetch(API_URL, { method: 'GET', headers: { 'X-Api-Key': chave } }).then(function (r) {
-            return r.text().then(function (corpo) {
-                return { status: r.status, corpo: corpo };
-            });
+            return r.text().then(function (corpo) { return { status: r.status, corpo: corpo }; });
         }).then(function (res) {
             if (res.status === 401) return falhar('Senha incorreta. Tente de novo.');
             if (res.status >= 400) return falhar('Erro ' + res.status + ': ' + res.corpo.slice(0, 140));
             var dados;
-            try { dados = JSON.parse(res.corpo); } catch (e) { return falhar('Resposta invalida do servidor.'); }
+            try { dados = JSON.parse(res.corpo); } catch (e) { return falhar('Resposta inválida do servidor.'); }
             if (dados && dados.status === 'error') return falhar('API: ' + (dados.message || 'erro desconhecido'));
             salvarChaveAPI(chave);
             firmar();
             fecharModalChave();
-            try {
-                itens = (dados.obras || []).map(obraParaItem);
-                cacheLocal(itens);
-                render();
-                if (dados.resumo) atualizarResumo(dados.resumo);
-            } catch (e) {
-                console.error('[assistidos] falha ao desenhar a lista:', e);
-                var av = document.getElementById('avisoOffline');
-                if (av) { av.hidden = false; av.textContent = 'Erro ao montar a lista: ' + e.message; }
-            }
+            aplicarDados(dados);
         }).catch(function (e) {
-            falhar('Sem conexao: ' + (e && e.message ? e.message : 'falhou'));
+            falhar('Sem conexão: ' + (e && e.message ? e.message : 'falhou'));
         });
     }
 
@@ -148,546 +109,388 @@
         } catch (e) { return []; }
     }
 
-    // Converte a obra que a API devolve para o formato que a tela ja usa.
+    // A API devolve a obra com o histórico de episódios dentro.
     function obraParaItem(o) {
-        var temTotal = o.epTotal !== null && o.epTotal !== undefined;
         return {
             id: o.id,
             titulo: o.titulo,
             tipo: o.tipo,
             status: o.status,
-            temporada: o.ultimaTemporada || 0,
-            epAtual: o.assistidos || 0,
-            epTotal: temTotal ? o.epTotal : 0,
-            temTotal: temTotal,
+            temporada: o.temporada || 1,
+            epAtual: o.epAtual || 0,
+            epTotal: o.epTotal == null ? null : o.epTotal,
+            epDuracaoMin: o.epDuracaoMin || 0,
             nota: o.nota,
-            onde: o.plataforma,
-            comentario: o.comentario,
-            tituloOriginal: o.tituloOriginal || '',
-            ano: o.ano,
+            onde: o.plataforma || '',
+            comentario: o.comentario || '',
+            ano: o.ano || '',
             horas: o.horas || 0,
             minutos: o.minutos || 0,
-            episodios: o.episodios || [],
+            episodios: (o.episodios || []).slice(),
             criadoEm: o.criadoEm || '',
             atualizadoEm: o.atualizadoEm || ''
         };
     }
 
-    // Data local (America/Sao_Paulo não é garantido pelo navegador do usuário,
-
-    // mas toISOString() em UTC pode adiantar um dia à noite). Aqui usamos a
-
-    // data do fuso local do aparelho, que é o que o diário representa.
-
-    function hojeISO() {
-
-        var d = new Date();
-
-        var mes = String(d.getMonth() + 1).padStart(2, '0');
-
-        var dia = String(d.getDate()).padStart(2, '0');
-
-        return d.getFullYear() + '-' + mes + '-' + dia;
-
-    }
-
-
-
-    function carregar() {
-        itens = lerCache();
-        render();
-
-        // Sem a senha em memoria nao adianta chamar: pede primeiro.
-        if (!obterChaveAPI()) {
-            abrirModalChave();
-            return;
-        }
-
-        reqAPI('GET').then(function (r) {
-            itens = (r.obras || []).map(obraParaItem);
+    function aplicarDados(dados) {
+        try {
+            itens = (dados.obras || []).map(obraParaItem);
             cacheLocal(itens);
             render();
-            if (r.resumo) atualizarResumo(r.resumo);
+            atualizarResumo(dados.resumo);
+        } catch (e) {
+            console.error('[assistidos] falha ao desenhar a lista:', e);
+            var av = document.getElementById('avisoOffline');
+            if (av) { av.hidden = false; av.textContent = 'Erro ao montar a lista: ' + e.message; }
+        }
+    }
+
+    function carregar() {
+        if (!obterChaveAPI()) { abrirModalChave(); return; }
+        reqAPI('GET').then(function (r) {
+            aplicarDados(r);
+            var av = document.getElementById('avisoOffline');
+            if (av) av.hidden = true;
         }).catch(function (e) {
             if (e.message === 'NAO_AUTORIZADO') return;
-            console.warn('[assistidos] API indisponivel:', e.message);
+            console.warn('[assistidos] API indisponível:', e.message);
             var el = document.getElementById('avisoOffline');
             if (el) {
                 el.hidden = false;
-                el.textContent = 'Sem conexao com a planilha: ' + e.message +
-                    ' — mostrando os ultimos dados salvos.';
+                el.textContent = 'Sem conexão com a planilha: ' + e.message + ' — mostrando os últimos dados salvos.';
             }
         });
     }
 
     function atualizarResumo(r) {
         var el = document.getElementById('resumo');
-        if (!el) return;
+        if (!el || !r) return;
         el.hidden = false;
-        el.innerHTML =
-            '<span><i class="fa-solid fa-film"></i> ' + r.obras + ' obras</span>' +
-            '<span><i class="fa-solid fa-list"></i> ' + r.episodios + ' registros</span>' +
-            '<span><i class="fa-solid fa-clock"></i> ' + String(r.horas).replace('.', ',') + ' h assistidas</span>';
+        document.getElementById('resumoAssistindo').textContent = r.assistindo || 0;
+        document.getElementById('resumoEps').textContent = r.episodios || 0;
+        document.getElementById('resumoHoras').textContent = fmtHoras(r.minutos || 0);
+        document.getElementById('resumoMes').textContent = r.esteMes || 0;
     }
+
+    // ============================================================
+    // Utilidades
+    // ============================================================
 
     function escaparHTML(txt) {
-
         return String(txt == null ? '' : txt)
-
-            .replace(/&/g, '&amp;')
-
-            .replace(/</g, '&lt;')
-
-            .replace(/>/g, '&gt;')
-
-            .replace(/"/g, '&quot;')
-
-            .replace(/'/g, '&#39;');
-
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
-
-
 
     function normalizar(txt) {
-
         return String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
     }
 
-
-
-    function estrelas(nota) {
-
-        if (nota === null || nota === undefined || nota === '') return '';
-
-        var n = Math.max(0, Math.min(5, parseInt(nota, 10)));
-
-        var html = '';
-
-        for (var i = 1; i <= 5; i++) {
-
-            html += i <= n
-
-                ? '<span>★</span>'
-
-                : '<span class="vazia">★</span>';
-
-        }
-
-        return html;
-
+    function hojeISO() {
+        var d = new Date();
+        var mes = String(d.getMonth() + 1).padStart(2, '0');
+        var dia = String(d.getDate()).padStart(2, '0');
+        return d.getFullYear() + '-' + mes + '-' + dia;
     }
-
-
 
     function dataBR(iso) {
-
         if (!iso) return '';
-
         var p = String(iso).slice(0, 10).split('-');
-
         if (p.length !== 3) return iso;
-
         return p[2] + '/' + p[1] + '/' + p[0];
-
     }
 
+    // "3h20", "45min", "0min"
+    function fmtHoras(min) {
+        min = parseInt(min, 10) || 0;
+        if (min < 60) return min + ' min';
+        var h = Math.floor(min / 60);
+        var m = min % 60;
+        return h + 'h' + (m ? String(m).padStart(2, '0') : '');
+    }
 
+    function estrelas(nota) {
+        if (nota === null || nota === undefined || nota === '') return '';
+        var n = Math.max(0, Math.min(5, Number(nota)));
+        var html = '';
+        for (var i = 1; i <= 5; i++) {
+            if (n >= i) html += '<span>★</span>';
+            else if (n >= i - 0.5) html += '<span class="meia">★</span>';
+            else html += '<span class="vazia">★</span>';
+        }
+        return html;
+    }
+
+    function ehSerie(item) {
+        return item.tipo !== 'filme' && item.tipo !== 'documentario';
+    }
+
+    // Tempo assistido: soma os minutos dos registros; se algum não tem
+    // minutos próprios, usa a duração do episódio da obra.
+    function minutosObra(item) {
+        var soma = 0;
+        (item.episodios || []).forEach(function (e) {
+            soma += parseInt(e.minutos, 10) || parseInt(item.epDuracaoMin, 10) || 0;
+        });
+        return soma;
+    }
 
     // ============================================================
-
     // Estado da tela
-
     // ============================================================
 
-
-
-    // carregar() e chamado no fim do arquivo, quando o DOM e os elementos ja existem
     var itens = [];
-
-    var filtros = { busca: '', tipo: '', status: '', nota: '' };
-
-
+    var filtros = { busca: '', tipo: '', status: '', ordem: 'recentes' };
+    var episodiosAbertos = null; // id da obra no modal de episódios
 
     var elCards = document.getElementById('cards');
-
     var elVazio = document.getElementById('vazio');
-
     var elContadorLista = document.getElementById('contadorLista');
-
     var elContadorTotal = document.getElementById('contadorTotal');
-
     var elBusca = document.getElementById('busca');
-
     var elFiltroTipo = document.getElementById('filtroTipo');
-
     var elFiltroStatus = document.getElementById('filtroStatus');
-
-    var elFiltroNota = document.getElementById('filtroNota');
-
+    var elFiltroOrdem = document.getElementById('filtroOrdem');
     var elModal = document.getElementById('modal');
-
+    var elModalEps = document.getElementById('modalEps');
     var elModalTitulo = document.getElementById('modalTitulo');
-
     var elForm = document.getElementById('formItem');
-
     var elErroForm = document.getElementById('erroForm');
 
-
+    function acharItem(id) {
+        for (var i = 0; i < itens.length; i++) if (itens[i].id === id) return itens[i];
+        return null;
+    }
 
     function listaFiltrada() {
-
-        return itens.filter(function (item) {
-
+        var lista = itens.filter(function (item) {
             if (filtros.tipo && item.tipo !== filtros.tipo) return false;
-
             if (filtros.status && item.status !== filtros.status) return false;
-
-
-
-            if (filtros.nota) {
-
-                var nota = item.nota;
-
-                var semNota = nota === null || nota === undefined || nota === '';
-
-                if (filtros.nota === '0') {
-
-                    if (!semNota) return false;
-
-                } else {
-
-                    if (semNota || parseInt(nota, 10) < parseInt(filtros.nota, 10)) return false;
-
-                }
-
-            }
-
-
-
             if (filtros.busca) {
-
                 var alvo = normalizar(item.titulo + ' ' + (item.onde || '') + ' ' + (item.comentario || ''));
-
                 if (alvo.indexOf(normalizar(filtros.busca)) === -1) return false;
-
             }
-
-
-
             return true;
-
         });
-
-    }
-
-
-
-    function cardHTML(item) {
-
-        var total = parseInt(item.epTotal, 10) || 0;
-
-        var atual = parseInt(item.epAtual, 10) || 0;
-
-        var pct = total > 0 ? Math.min(100, Math.round((atual / total) * 100)) : 0;
-
-
-
-        var progressoHTML = '';
-
-        if (item.tipo === 'filme') {
-            progressoHTML = '';
-        } else if (item.temTotal === false && atual > 0) {
-            // Total ainda nao informado: sem barra e sem porcentagem (nao da para calcular).
-            progressoHTML =
-                '<div class="progresso">' +
-                    '<div class="progresso-texto">' +
-                        '<span>' + escaparHTML(atual) + (atual === 1 ? ' assistido' : ' assistidos') + '</span>' +
-                        '<span class="dica-total">total nao informado</span>' +
-                    '</div>' +
-                '</div>';
-        } else if (total > 0) {
-
-            progressoHTML =
-
-                '<div class="progresso">' +
-
-                    '<div class="progresso-texto">' +
-
-                        '<span>EP ' + escaparHTML(atual) + ' / ' + escaparHTML(total) + '</span>' +
-
-                        '<span>' + pct + '%</span>' +
-
-                    '</div>' +
-
-                    '<div class="barra"><span style="width:' + pct + '%"></span></div>' +
-
-                '</div>';
-
-        }
-
-
-
-        var tempHTML = (parseInt(item.temporada, 10) || 0) > 0
-
-            ? '<span class="tag">T' + escaparHTML(item.temporada) + '</span>'
-
-            : '';
-
-
-
-        var notaHTML = (item.nota !== null && item.nota !== undefined && item.nota !== '')
-
-            ? '<div class="nota" title="Nota">' + estrelas(item.nota) + '</div>'
-
-            : '';
-
-
-
-        var comentarioHTML = item.comentario
-
-            ? '<p class="card-comentario">“' + escaparHTML(item.comentario) + '”</p>'
-
-            : '';
-
-
-
-        var mins = parseInt(item.minutos, 10) || 0;
-        var tempoHTML = mins > 0
-            ? '<span class="tag tag-tempo" title="Tempo assistido"><i class="fa-solid fa-clock"></i> ' + (mins >= 60 ? Math.floor(mins / 60) + 'h' + (mins % 60 ? String(mins % 60).padStart(2, '0') : '') : mins + 'min') + '</span>'
-            : '';
-        var ondeHTML = item.onde
-
-            ? '<span><i class="fa-solid fa-tv"></i> ' + escaparHTML(item.onde) + '</span>'
-
-            : '';
-
-
-
-        return '' +
-
-            '<article class="card" data-id="' + escaparHTML(item.id) + '">' +
-
-                '<div class="card-top">' +
-
-                    '<h3 class="card-titulo">' + escaparHTML(item.titulo || 'Sem título') + '</h3>' +
-
-                    '<button type="button" class="btn-perigo" data-acao="remover" data-id="' + escaparHTML(item.id) + '" title="Remover" aria-label="Remover ' + escaparHTML(item.titulo || 'item') + '">' +
-
-                        '<i class="fa-solid fa-trash"></i>' +
-
-                    '</button>' +
-
-                '</div>' +
-
-                '<div class="card-meta">' +
-
-                    '<span class="tag">' + escaparHTML(ROTULOS_TIPO[item.tipo] || item.tipo) + '</span>' +
-
-                    '<span class="tag status-' + escaparHTML(item.status) + '">' + escaparHTML(ROTULOS_STATUS[item.status] || item.status) + '</span>' +
-
-                    tempHTML +
-                    tempoHTML +
-
-                '</div>' +
-
-                progressoHTML +
-
-                notaHTML +
-
-                comentarioHTML +
-
-                '<div class="card-footer">' +
-
-                    '<span>' + ondeHTML + '</span>' +
-
-                    '<div class="card-acoes">' +
-
-                        '<button type="button" class="btn-perigo" data-acao="editar" data-id="' + escaparHTML(item.id) + '" title="Editar" aria-label="Editar ' + escaparHTML(item.titulo || 'item') + '">' +
-
-                            '<i class="fa-solid fa-pen"></i>' +
-
-                        '</button>' +
-
-                    '</div>' +
-
-                '</div>' +
-
-            '</article>';
-
-    }
-
-
-
-    function render() {
-
-        var lista = listaFiltrada();
-
-
-
-        // Mais recentes primeiro
 
         lista.sort(function (a, b) {
-
+            if (filtros.ordem === 'titulo') return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
+            if (filtros.ordem === 'nota') return (Number(b.nota) || -1) - (Number(a.nota) || -1);
+            if (filtros.ordem === 'progresso') return pctObra(b) - pctObra(a);
             var da = a.atualizadoEm || a.criadoEm || '';
-
             var db = b.atualizadoEm || b.criadoEm || '';
-
-            if (da === db) return String(a.titulo).localeCompare(String(b.titulo));
-
+            if (da === db) return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
             return db.localeCompare(da);
-
         });
+        return lista;
+    }
 
+    function pctObra(item) {
+        var total = parseInt(item.epTotal, 10) || 0;
+        var vistos = (item.episodios || []).length;
+        if (total > 0) return Math.min(100, Math.round((vistos / total) * 100));
+        return 0;
+    }
 
+    // ============================================================
+    // Card
+    // ============================================================
+
+    function cardHTML(item) {
+        var eps = item.episodios || [];
+        var vistos = eps.length;
+        var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
+        var serie = ehSerie(item);
+        var pct = total > 0 ? Math.min(100, Math.round((vistos / total) * 100)) : 0;
+
+        // ---- progresso ----
+        var progressoHTML = '';
+        if (serie) {
+            if (total !== null && total > 0) {
+                progressoHTML =
+                    '<div class="progresso">' +
+                        '<div class="progresso-texto">' +
+                            '<span>' + vistos + ' / ' + total + ' eps</span>' +
+                            '<span>' + pct + '%</span>' +
+                        '</div>' +
+                        '<div class="barra"><span style="width:' + pct + '%"></span></div>' +
+                    '</div>';
+            } else {
+                progressoHTML =
+                    '<div class="progresso">' +
+                        '<div class="progresso-texto">' +
+                            '<span>' + vistos + (vistos === 1 ? ' episódio visto' : ' episódios vistos') + '</span>' +
+                            (vistos ? '<span>até T' + eps[eps.length - 1].temporada + 'E' + eps[eps.length - 1].episodio + '</span>' : '<span class="dica-total">sem total definido</span>') +
+                        '</div>' +
+                    '</div>';
+            }
+        }
+
+        // ---- meta ----
+        var tempHTML = (serie && parseInt(item.temporada, 10) > 0)
+            ? '<span class="tag">T' + escaparHTML(item.temporada) + '</span>' : '';
+        var anoHTML = item.ano ? '<span class="tag">' + escaparHTML(item.ano) + '</span>' : '';
+        var min = minutosObra(item);
+        var tempoHTML = min > 0
+            ? '<span class="tag tag-tempo" title="Tempo assistido"><i class="fa-solid fa-clock"></i> ' + fmtHoras(min) + '</span>'
+            : '';
+        var notaHTML = (item.nota !== null && item.nota !== undefined && item.nota !== '')
+            ? '<div class="nota" title="Nota">' + estrelas(item.nota) + '</div>' : '';
+        var comentarioHTML = item.comentario
+            ? '<p class="card-comentario">“' + escaparHTML(item.comentario) + '”</p>' : '';
+        var ondeHTML = item.onde
+            ? '<span><i class="fa-solid fa-tv"></i> ' + escaparHTML(item.onde) + '</span>' : '';
+
+        // ---- botões rápidos ----
+        var acoesRapidas = '';
+        if (serie) {
+            var proximo = proximoEpisodio(item);
+            if (proximo) {
+                acoesRapidas =
+                    '<button type="button" class="btn btn-check" data-acao="marcarProximo" data-id="' + escaparHTML(item.id) + '" ' +
+                        'title="Marcar ' + escaparHTML('T' + proximo.temporada + 'E' + proximo.episodio) + ' como assistido">' +
+                        '<i class="fa-solid fa-check"></i> +1 <span class="mono">T' + proximo.temporada + 'E' + proximo.episodio + '</span>' +
+                    '</button>';
+            } else if (item.status === 'completo') {
+                acoesRapidas = '<span class="concluida"><i class="fa-solid fa-flag-checkered"></i> concluída</span>';
+            }
+            acoesRapidas +=
+                '<button type="button" class="btn btn-ghost btn-mini" data-acao="abrirEps" data-id="' + escaparHTML(item.id) + '">' +
+                    '<i class="fa-solid fa-list-ol"></i> episódios' + (vistos ? ' (' + vistos + ')' : '') +
+                '</button>';
+        } else if (item.status !== 'completo') {
+            acoesRapidas =
+                '<button type="button" class="btn btn-check" data-acao="marcarFilme" data-id="' + escaparHTML(item.id) + '">' +
+                    '<i class="fa-solid fa-check"></i> assisti</button>';
+        }
+
+        return '' +
+            '<article class="card status-card-' + escaparHTML(item.status) + '" data-id="' + escaparHTML(item.id) + '">' +
+                '<div class="card-top">' +
+                    '<h3 class="card-titulo">' + escaparHTML(item.titulo || 'Sem título') + '</h3>' +
+                    '<button type="button" class="btn-perigo" data-acao="remover" data-id="' + escaparHTML(item.id) + '" title="Remover" aria-label="Remover">' +
+                        '<i class="fa-solid fa-trash"></i>' +
+                    '</button>' +
+                '</div>' +
+                '<div class="card-meta">' +
+                    '<span class="tag">' + escaparHTML(ROTULOS_TIPO[item.tipo] || item.tipo) + '</span>' +
+                    '<span class="tag status-' + escaparHTML(item.status) + '">' + escaparHTML(ROTULOS_STATUS[item.status] || item.status) + '</span>' +
+                    tempHTML + anoHTML + tempoHTML +
+                '</div>' +
+                progressoHTML +
+                notaHTML +
+                comentarioHTML +
+                '<div class="card-acoes-rapidas">' + acoesRapidas + '</div>' +
+                '<div class="card-footer">' +
+                    '<span>' + ondeHTML + '</span>' +
+                    '<div class="card-acoes">' +
+                        '<button type="button" class="btn-perigo" data-acao="editar" data-id="' + escaparHTML(item.id) + '" title="Editar" aria-label="Editar">' +
+                            '<i class="fa-solid fa-pen"></i>' +
+                        '</button>' +
+                    '</div>' +
+                '</div>' +
+            '</article>';
+    }
+
+    // Próximo episódio na sequência: depois do último visto na temporada
+    // atual; se a temporada acabou (e o total conhecido já foi todo visto),
+    // começa a próxima.
+    function proximoEpisodio(item) {
+        var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
+        var vistos = (item.episodios || []).length;
+        if (total !== null && total > 0 && vistos >= total) return null;
+        if (item.status === 'quero_ver' && vistos === 0) {
+            return { temporada: item.temporada || 1, episodio: 1 };
+        }
+        var eps = (item.episodios || []).slice().sort(function (a, b) {
+            return (a.temporada - b.temporada) || (a.episodio - b.episodio);
+        });
+        if (!eps.length) return { temporada: item.temporada || 1, episodio: 1 };
+
+        var ultimo = eps[eps.length - 1];
+        var temporada = ultimo.temporada;
+        var mesmoNivel = eps.filter(function (e) { return e.temporada === temporada; });
+        var maior = mesmoNivel.reduce(function (m, e) { return Math.max(m, e.episodio); }, 0);
+        return { temporada: temporada, episodio: maior + 1 };
+    }
+
+    function render() {
+        var lista = listaFiltrada();
 
         if (lista.length === 0) {
-
             elCards.innerHTML = '';
-
             elVazio.hidden = false;
-
+            if (itens.length > 0) {
+                elVazio.innerHTML = '<i class="fa-regular fa-folder-open"></i> Nenhuma obra com esses filtros.';
+            }
         } else {
-
             elVazio.hidden = true;
-
             elCards.innerHTML = lista.map(cardHTML).join('');
-
         }
 
-
-
-        elContadorTotal.textContent = itens.length + (itens.length === 1 ? ' item' : ' itens');
-
+        elContadorTotal.textContent = itens.length + (itens.length === 1 ? ' obra' : ' obras');
         elContadorLista.textContent = lista.length + ' de ' + itens.length;
-
     }
 
-
-
     // ============================================================
-
-    // Modal
-
+    // Modal de obra
     // ============================================================
-
-
 
     var campos = {
-
         id: document.getElementById('campoId'),
-
         titulo: document.getElementById('campoTitulo'),
-
         tipo: document.getElementById('campoTipo'),
-
         status: document.getElementById('campoStatus'),
-
         temporada: document.getElementById('campoTemporada'),
-
-        epAtual: document.getElementById('campoEpAtual'),
-
         epTotal: document.getElementById('campoEpTotal'),
-
+        epDuracao: document.getElementById('campoEpDuracao'),
+        ano: document.getElementById('campoAno'),
         nota: document.getElementById('campoNota'),
-
         onde: document.getElementById('campoOnde'),
-
         comentario: document.getElementById('campoComentario')
-
     };
 
-
-
     function limparForm() {
-
         campos.id.value = '';
-
         campos.titulo.value = '';
-
         campos.tipo.value = 'serie';
-
         campos.status.value = 'assistindo';
-
         campos.temporada.value = '';
-
-        campos.epAtual.value = '';
-
         campos.epTotal.value = '';
-
+        campos.epDuracao.value = '';
+        campos.ano.value = '';
         campos.nota.value = '';
-
         campos.onde.value = '';
-
         campos.comentario.value = '';
-
         campos.titulo.classList.remove('invalido');
-
         elErroForm.hidden = true;
-
         elErroForm.textContent = '';
-
     }
-
-
 
     function abrirModal(item) {
-
         limparForm();
-
         if (item) {
-
-            elModalTitulo.textContent = 'Editar item';
-
+            elModalTitulo.textContent = 'Editar obra';
             campos.id.value = item.id;
-
             campos.titulo.value = item.titulo || '';
-
             campos.tipo.value = item.tipo || 'serie';
-
             campos.status.value = item.status || 'assistindo';
-
             campos.temporada.value = item.temporada || '';
-
-            campos.epAtual.value = item.epAtual || '';
-
-            campos.epTotal.value = item.epTotal || '';
-
-            campos.nota.value = (item.nota === null || item.nota === undefined) ? '' : item.nota;
-
+            campos.epTotal.value = item.epTotal == null ? '' : item.epTotal;
+            campos.epDuracao.value = item.epDuracaoMin || '';
+            campos.ano.value = item.ano || '';
+            campos.nota.value = (item.nota === null || item.nota === undefined) ? '' : String(item.nota);
             campos.onde.value = item.onde || '';
-
             campos.comentario.value = item.comentario || '';
-
         } else {
-
-            elModalTitulo.textContent = 'Novo item';
-
+            elModalTitulo.textContent = 'Nova obra';
         }
-
         elModal.hidden = false;
-
         setTimeout(function () { campos.titulo.focus(); }, 30);
-
     }
 
-
-
-    function fecharModal() {
-
-        elModal.hidden = true;
-
-    }
-
-
-
-    // ============================================================
-
-    // Ações
-
-    // ============================================================
-
-
+    function fecharModal() { elModal.hidden = true; }
+    function fecharModalEps() { elModalEps.hidden = true; episodiosAbertos = null; }
 
     function salvarItem(evento) {
         evento.preventDefault();
@@ -701,17 +504,16 @@
             return;
         }
 
-        var totalBruto = campos.epTotal.value;
-        var notaBruta = campos.nota.value;
-
         var obra = {
             id: campos.id.value.trim(),
             titulo: titulo,
             tipo: campos.tipo.value,
             status: campos.status.value,
-            // Vazio = o dono ainda nao informou o total; o card mostra so o que ja viu.
-            epTotal: totalBruto === '' ? null : parseInt(totalBruto, 10),
-            nota: notaBruta === '' ? null : parseInt(notaBruta, 10),
+            temporada: parseInt(campos.temporada.value, 10) || 0,
+            epTotal: campos.epTotal.value === '' ? null : parseInt(campos.epTotal.value, 10),
+            epDuracaoMin: parseInt(campos.epDuracao.value, 10) || 0,
+            ano: campos.ano.value === '' ? null : parseInt(campos.ano.value, 10),
+            nota: campos.nota.value === '' ? null : Number(campos.nota.value),
             plataforma: campos.onde.value.trim(),
             comentario: campos.comentario.value.trim()
         };
@@ -722,7 +524,7 @@
         reqAPI('POST', { acao: 'salvarObra', obra: obra }).then(function () {
             fecharModal();
             carregar();
-            avisar(obra.id ? 'Alterações salvas.' : '"' + titulo + '" adicionado ao diário.');
+            avisar(obra.id ? 'Alterações salvas.' : '"' + titulo + '" adicionada ao diário.');
         }).catch(function (e) {
             elErroForm.textContent = 'Não foi possível salvar: ' + e.message;
             elErroForm.hidden = false;
@@ -731,15 +533,160 @@
         });
     }
 
-    // Remocao direto na planilha: apagar linha no Sheets e definitivo,
-    // entao o "desfazer" do toast sai de cena e entra uma confirmacao.
-    function removerItem(id) {
-        var alvo = null;
-        for (var k = 0; k < itens.length; k++) {
-            if (itens[k].id === id) { alvo = itens[k]; break; }
-        }
-        if (!alvo) return;
+    // ============================================================
+    // Modal de episódios
+    // ============================================================
 
+    function abrirEps(id) {
+        episodiosAbertos = id;
+        desenharEps();
+        elModalEps.hidden = false;
+    }
+
+    function desenharEps() {
+        var item = acharItem(episodiosAbertos);
+        if (!item) { fecharModalEps(); return; }
+
+        var eps = (item.episodios || []).slice().sort(function (a, b) {
+            return (b.temporada - a.temporada) || (b.episodio - a.episodio) ||
+                String(b.data).localeCompare(String(a.data));
+        });
+        var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
+        var serie = ehSerie(item);
+
+        document.getElementById('epsTitulo').textContent = item.titulo;
+        document.getElementById('epsSub').textContent = serie
+            ? eps.length + (total ? ' de ' + total : '') + ' episódios · ' + fmtHoras(minutosObra(item)) + ' assistidas'
+            : 'Assistido em ' + (eps[0] ? dataBR(eps[0].data) : '—');
+
+        var proximo = serie ? proximoEpisodio(item) : null;
+
+        var formHTML = serie
+            ? '<form class="form-ep" id="formEp">' +
+                '<div class="form-ep-linha">' +
+                    '<label>Temporada <input type="number" id="epTemp" min="1" max="99" value="' + escaparHTML(proximo ? proximo.temporada : (item.temporada || 1)) + '"></label>' +
+                    '<label>Episódio <input type="number" id="epNum" min="1" max="999" value="' + escaparHTML(proximo ? proximo.episodio : 1) + '"></label>' +
+                    '<label>Duração (min) <input type="number" id="epMin" min="0" max="600" value="' + escaparHTML(item.epDuracaoMin || '') + '" placeholder="' + escaparHTML(item.epDuracaoMin || '45') + '"></label>' +
+                    '<label>Data <input type="date" id="epData" value="' + hojeISO() + '"></label>' +
+                    '<button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Marcar assistido</button>' +
+                '</div>' +
+                '<p class="dica">Marcar até o episódio <b id="epAteNum">' + escaparHTML(proximo ? proximo.episodio : 1) + '</b> de uma vez: ' +
+                    '<button type="button" class="btn-link" id="btnMarcarAte">marcar 1 até o episódio X desta temporada</button>' +
+                '</p>' +
+                '<p class="erro" id="erroEp" hidden></p>' +
+              '</form>'
+            : '';
+
+        var listaHTML = eps.length
+            ? '<ul class="lista-eps">' + eps.map(function (e) {
+                return '<li>' +
+                    '<span class="ep-cod mono">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
+                    '<span class="ep-data">' + escaparHTML(dataBR(e.data)) + '</span>' +
+                    '<span class="ep-min">' + escaparHTML(fmtHoras(e.minutos || item.epDuracaoMin || 0)) + '</span>' +
+                    (e.nota !== null && e.nota !== undefined && e.nota !== '' ? '<span class="nota nota-mini">' + estrelas(e.nota) + '</span>' : '') +
+                    (e.comentario ? '<span class="ep-com">“' + escaparHTML(e.comentario) + '”</span>' : '') +
+                    '<button type="button" class="btn-perigo" data-acao="desmarcarEp" data-ep="' + escaparHTML(e.id) + '" title="Desmarcar">' +
+                        '<i class="fa-solid fa-rotate-left"></i></button>' +
+                '</li>';
+            }).join('') + '</ul>'
+            : '<p class="vazio-mini">Nenhum episódio marcado ainda.</p>';
+
+        document.getElementById('epsConteudo').innerHTML = formHTML + listaHTML;
+    }
+
+    function marcarEpisodio(evento) {
+        if (evento) evento.preventDefault();
+        var item = acharItem(episodiosAbertos);
+        if (!item) return;
+        var erro = document.getElementById('erroEp');
+        var corpo = {
+            acao: 'marcarEp',
+            obraId: item.id,
+            temporada: parseInt(document.getElementById('epTemp').value, 10) || 1,
+            episodio: parseInt(document.getElementById('epNum').value, 10) || 0,
+            minutos: document.getElementById('epMin').value,
+            data: document.getElementById('epData').value
+        };
+        if (!corpo.episodio) {
+            if (erro) { erro.textContent = 'Informe o número do episódio.'; erro.hidden = false; }
+            return;
+        }
+        reqAPI('POST', corpo).then(function () {
+            return reqAPI('GET');
+        }).then(function (r) {
+            aplicarDados(r);
+            desenharEps();
+            avisar('T' + corpo.temporada + 'E' + corpo.episodio + ' marcado como assistido.');
+        }).catch(function (e) {
+            if (erro) { erro.textContent = e.message; erro.hidden = false; }
+        });
+    }
+
+    function marcarAte() {
+        var item = acharItem(episodiosAbertos);
+        if (!item) return;
+        var temporada = parseInt(document.getElementById('epTemp').value, 10) || 1;
+        var ate = parseInt(document.getElementById('epNum').value, 10) || 0;
+        if (ate <= 0) return;
+        if (!confirm('Marcar da T' + temporada + 'E1 até T' + temporada + 'E' + ate + ' como assistidos?')) return;
+        reqAPI('POST', { acao: 'marcarAte', obraId: item.id, temporada: temporada, episodio: ate, data: document.getElementById('epData').value })
+            .then(function (r) { return reqAPI('GET').then(function (dados) { return { r: r, dados: dados }; }); })
+            .then(function (o) {
+                aplicarDados(o.dados);
+                desenharEps();
+                avisar((o.r.inseridos || 0) + ' episódio(s) marcados.');
+            })
+            .catch(function (e) { alert('Não foi possível marcar: ' + e.message); });
+    }
+
+    // Marcar o próximo episódio direto do card (+1)
+    function marcarProximo(id) {
+        var item = acharItem(id);
+        if (!item) return;
+        var p = proximoEpisodio(item);
+        if (!p) { avisar('Essa obra já está completa.'); return; }
+        reqAPI('POST', { acao: 'marcarEp', obraId: id, temporada: p.temporada, episodio: p.episodio })
+            .then(function () { return reqAPI('GET'); })
+            .then(function (r) {
+                aplicarDados(r);
+                avisar('T' + p.temporada + 'E' + p.episodio + ' marcado em "' + item.titulo + '".');
+            })
+            .catch(function (e) { alert('Não foi possível marcar: ' + e.message); });
+    }
+
+    function marcarFilme(id) {
+        var item = acharItem(id);
+        if (!item) return;
+        reqAPI('POST', {
+            acao: 'marcarEp', obraId: id, temporada: 1, episodio: 1,
+            minutos: item.epDuracaoMin || 0, data: hojeISO()
+        }).then(function () {
+            return reqAPI('POST', { acao: 'salvarObra', obra: {
+                id: item.id, titulo: item.titulo, tipo: item.tipo, status: 'completo',
+                temporada: 1, epTotal: 1, epDuracaoMin: item.epDuracaoMin || 0,
+                nota: item.nota, plataforma: item.onde, comentario: item.comentario, ano: item.ano
+            } });
+        }).then(function () { return reqAPI('GET'); })
+          .then(function (r) { aplicarDados(r); avisar('"' + item.titulo + '" marcado como assistido.'); })
+          .catch(function (e) { alert('Não foi possível marcar: ' + e.message); });
+    }
+
+    function desmarcarEp(epId) {
+        var item = acharItem(episodiosAbertos);
+        if (!item) return;
+        reqAPI('POST', { acao: 'desmarcarEp', id: epId })
+            .then(function () { return reqAPI('GET'); })
+            .then(function (r) { aplicarDados(r); desenharEps(); avisar('Episódio desmarcado.'); })
+            .catch(function (e) { alert('Não foi possível desmarcar: ' + e.message); });
+    }
+
+    // ============================================================
+    // Remover
+    // ============================================================
+
+    function removerItem(id) {
+        var alvo = acharItem(id);
+        if (!alvo) return;
         var qtd = (alvo.episodios || []).length;
         var msg = 'Remover "' + alvo.titulo + '" do diário?' +
             (qtd ? ' Isso apaga também os ' + qtd + ' registros de episódios dela.' : '');
@@ -747,170 +694,107 @@
 
         reqAPI('POST', { acao: 'removerObra', id: id }).then(function () {
             carregar();
-            avisar('"' + alvo.titulo + '" removido do diário.');
+            avisar('"' + alvo.titulo + '" removida do diário.');
         }).catch(function (e) {
             alert('Não foi possível remover: ' + e.message);
         });
     }
 
-
-
     function editarItem(id) {
-
-        for (var i = 0; i < itens.length; i++) {
-
-            if (itens[i].id === id) { abrirModal(itens[i]); return; }
-
-        }
-
+        var item = acharItem(id);
+        if (item) abrirModal(item);
     }
 
-
-
     // ============================================================
-
-    // Aviso com ação de desfazer (substitui o confirm() nativo,
-
-    // que bloqueia a página e não pode ser estilizado)
-
+    // Aviso flutuante
     // ============================================================
 
     var elToast = document.getElementById('toast');
-
     var elToastTexto = document.getElementById('toastTexto');
-
     var elToastDesfazer = document.getElementById('toastDesfazer');
-
     var timerToast = null;
-
     var acaoDesfazer = null;
 
-
-
     function fecharToast() {
-
         if (timerToast) { clearTimeout(timerToast); timerToast = null; }
-
         elToast.hidden = true;
-
         acaoDesfazer = null;
-
     }
-
-
 
     function avisar(mensagem, desfazer) {
-
         elToastTexto.textContent = mensagem;
-
         acaoDesfazer = desfazer || null;
-
         elToastDesfazer.hidden = !desfazer;
-
         elToast.hidden = false;
-
         if (timerToast) clearTimeout(timerToast);
-
-        timerToast = setTimeout(fecharToast, 6000);
-
+        timerToast = setTimeout(fecharToast, 5000);
     }
 
-
-
     elToastDesfazer.addEventListener('click', function () {
-
         var fn = acaoDesfazer;
-
         fecharToast();
-
         if (fn) fn();
-
     });
 
-
-
     // ============================================================
-
     // Eventos
-
     // ============================================================
-
-
 
     document.getElementById('btnNovo').addEventListener('click', function () { abrirModal(null); });
-
     document.getElementById('btnCancelar').addEventListener('click', fecharModal);
-
     document.getElementById('btnFecharModal').addEventListener('click', fecharModal);
-
+    document.getElementById('btnFecharEps').addEventListener('click', fecharModalEps);
     elForm.addEventListener('submit', salvarItem);
 
-
-
-    elModal.addEventListener('click', function (e) {
-
-        if (e.target === elModal) fecharModal();
-
-    });
-
-
+    elModal.addEventListener('click', function (e) { if (e.target === elModal) fecharModal(); });
+    elModalEps.addEventListener('click', function (e) { if (e.target === elModalEps) fecharModalEps(); });
 
     document.addEventListener('keydown', function (e) {
-
-        if (e.key === 'Escape' && !elModal.hidden) fecharModal();
-
+        if (e.key !== 'Escape') return;
+        if (!elModalEps.hidden) fecharModalEps();
+        else if (!elModal.hidden) fecharModal();
     });
-
-
 
     elCards.addEventListener('click', function (e) {
-
         var botao = e.target.closest('[data-acao]');
-
         if (!botao) return;
-
         var acao = botao.getAttribute('data-acao');
-
         var id = botao.getAttribute('data-id');
-
         if (acao === 'editar') editarItem(id);
-
-        if (acao === 'remover') removerItem(id);
-
+        else if (acao === 'remover') removerItem(id);
+        else if (acao === 'abrirEps') abrirEps(id);
+        else if (acao === 'marcarProximo') marcarProximo(id);
+        else if (acao === 'marcarFilme') marcarFilme(id);
     });
 
-
-
-    elBusca.addEventListener('input', function () {
-
-        filtros.busca = elBusca.value;
-
-        render();
-
+    elModalEps.addEventListener('submit', function (e) {
+        if (e.target && e.target.id === 'formEp') marcarEpisodio(e);
     });
 
+    elModalEps.addEventListener('click', function (e) {
+        if (e.target.closest('#btnMarcarAte')) { marcarAte(); return; }
+        var botao = e.target.closest('[data-acao="desmarcarEp"]');
+        if (botao) desmarcarEp(botao.getAttribute('data-ep'));
+    });
 
+    // Sugere a data de hoje sempre que o campo existir
+    elModalEps.addEventListener('input', function (e) {
+        if (e.target && e.target.id === 'epNum') {
+            var alvo = document.getElementById('epAteNum');
+            if (alvo) alvo.textContent = e.target.value || '1';
+        }
+    });
 
+    elBusca.addEventListener('input', function () { filtros.busca = elBusca.value; render(); });
     elFiltroTipo.addEventListener('change', function () { filtros.tipo = elFiltroTipo.value; render(); });
-
     elFiltroStatus.addEventListener('change', function () { filtros.status = elFiltroStatus.value; render(); });
-
-    elFiltroNota.addEventListener('change', function () { filtros.nota = elFiltroNota.value; render(); });
-
-
+    elFiltroOrdem.addEventListener('change', function () { filtros.ordem = elFiltroOrdem.value; render(); });
 
     window.confirmarChaveAcesso = confirmarChaveAcesso;
 
     // ---- Início ----
-    // O modal da senha abre primeiro: sem a chave a API recusa tudo (401).
-    // console.log para confirmar no navegador que este trecho roda.
-    console.log('[assistidos] inicio; modal presente:', !!document.getElementById('modalChaveAcesso'));
-
+    itens = lerCache();
     render();
     abrirModalChave();
-
     if (obterChaveAPI()) carregar();
 })();
-
-
-
