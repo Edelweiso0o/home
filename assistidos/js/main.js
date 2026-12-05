@@ -284,12 +284,30 @@
         return 0;
     }
 
+    // Último episódio ASSISTIDO = o de data mais recente (não o de maior T/E).
     function ultimoEpisodio(item) {
-        var eps = (item.episodios || []).slice().sort(function (a, b) {
-            return (a.temporada - b.temporada) || (a.episodio - b.episodio) ||
-                String(a.data).localeCompare(String(b.data));
+        var eps = item.episodios || [];
+        if (!eps.length) return null;
+        var melhor = eps[0];
+        for (var i = 1; i < eps.length; i++) {
+            var a = String(eps[i].data || '');
+            var b = String(melhor.data || '');
+            if (a > b) { melhor = eps[i]; continue; }
+            if (a === b) {
+                // mesma data: vale o T/E maior
+                if ((eps[i].temporada - melhor.temporada) || (eps[i].episodio - melhor.episodio) > 0) melhor = eps[i];
+            }
+        }
+        return melhor;
+    }
+
+    // Episódios em ordem cronológica (mais antigo primeiro).
+    function epsPorData(item) {
+        return (item.episodios || []).slice().sort(function (a, b) {
+            var d = String(a.data || '').localeCompare(String(b.data || ''));
+            if (d) return d;
+            return (a.temporada - b.temporada) || (a.episodio - b.episodio);
         });
-        return eps.length ? eps[eps.length - 1] : null;
     }
 
     // Data do episódio mais recente da série (é o que ordena "vi por último").
@@ -410,7 +428,7 @@
             progressoHTML =
                 '<div class="progresso"><div class="progresso-texto">' +
                     '<span>' + vistos + (vistos === 1 ? ' episódio visto' : ' episódios vistos') + '</span>' +
-                    (ult ? '<span>até T' + escaparHTML(ult.temporada) + 'E' + escaparHTML(ult.episodio) + '</span>' : '<span class="dica-total">sem total definido</span>') +
+                    (ult ? '<span>até T' + escaparHTML(ult.temporada) + 'E' + escaparHTML(ult.episodio) + '</span>' : '<span class="dica-total">sem episódio ainda</span>') +
                 '</div></div>';
         }
 
@@ -485,7 +503,11 @@
         itens.forEach(function (i) {
             (i.episodios || []).forEach(function (e) { todos.push({ obra: i, ep: e }); });
         });
-        todos.sort(function (a, b) { return String(b.ep.data).localeCompare(String(a.ep.data)); });
+        todos.sort(function (a, b) {
+            var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
+            if (d) return d;
+            return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
+        });
         todos = todos.slice(0, 5);
 
         elUltimos.innerHTML = todos.length
@@ -590,7 +612,7 @@
             return true;
         });
         eps.sort(function (a, b) {
-            var d = String(b.ep.data).localeCompare(String(a.ep.data));
+            var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
             if (d) return d;
             return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
         });
