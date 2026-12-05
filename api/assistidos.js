@@ -4,7 +4,8 @@ import { google } from 'googleapis';
 // API do painel "Assistidos" — diário de séries, filmes e animes
 //
 // Planilha REAL e EXCLUSIVA: "Assistidos — Diário"
-//   variável: SPREADSHEET_ID_ASSISTIDOS  (sem fallback para nenhuma outra)
+//   variável: SPREADSHEET_ID_ASSISTIDOS  (exatamente esse nome — já existe
+//             no Vercel; sem fallback para nenhuma outra variável)
 // Abas REAIS (minúsculas, já existentes — esta API NÃO cria aba nenhuma):
 //
 //   obras:      id | tipo | titulo | titulo_original | ano | plataforma |
@@ -46,13 +47,28 @@ function getAuth() {
   });
 }
 
-// REGRA DO PROJETO: cada módulo tem a SUA planilha. O Assistidos NUNCA usa
-// a planilha do limpeza nem a do Stardew (SPREADSHEET_ID / SDV_*).
-// Só esta variável, e ponto. Se ela não existir, a API falha com erro claro
-// em vez de cair na planilha de outro projeto.
+// #####################################################################
+// #  NÃO MEXER — LEIA ANTES DE QUALQUER COISA                          #
+// #                                                                    #
+// #  Cada projeto tem a SUA planilha Google. O Assistidos usa a        #
+// #  planilha "Assistidos — Diário", abas `obras` e `episodios`.       #
+// #                                                                    #
+// #  A variável de ambiente é EXATAMENTE: SPREADSHEET_ID_ASSISTIDOS    #
+// #  (ela já existe no Vercel, configurada pelo dono do projeto).      #
+// #                                                                    #
+// #  NUNCA renomeie essa variável. NUNCA adicione fallback para        #
+// #  SPREADSHEET_ID — essa é a planilha do projeto LIMPEZA, e foi      #
+// #  exatamente assim que o Assistidos já escreveu abas dentro da      #
+// #  planilha do limpeza (05/12/2026). O nome da variável já esteve    #
+// #  certo em 17/11/2026 e foi trocado por engano numa reescrita.      #
+// #                                                                    #
+// #  Também NUNCA crie aba nova em planilha existente sem pedir ao     #
+// #  dono. Se a variável faltar, a API falha com erro claro — nunca    #
+// #  cai em outra planilha.                                            #
+// #####################################################################
 function idPlanilha() {
   const id = process.env.SPREADSHEET_ID_ASSISTIDOS;
-  if (!id) throw new Error('SPREADSHEET_ID_ASSISTIDOS ausente: defina no Vercel o id da planilha "Assistidos — Diário" (1obngycoDQGFkFfBbBsNi_9d3xMBgB1I1yYEFvGbZlxI).');
+  if (!id) throw new Error('SPREADSHEET_ID_ASSISTIDOS ausente no Vercel (planilha "Assistidos — Diário"). NÃO use SPREADSHEET_ID: essa é a planilha do limpeza.');
   return id;
 }
 
