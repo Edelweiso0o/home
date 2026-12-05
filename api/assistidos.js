@@ -289,7 +289,19 @@ function obraParaTela(o, eps) {
     epDuracaoMin: Number.isFinite(duracaoMedia) ? duracaoMedia : 0,
     assistidos: prog.vistos,
     minutos: minutosDe(limpa, meus),
-    episodios: meus.map(({ _linha: _l, ...e }) => e),
+    episodios: meus.map(({ _linha: _l, ...e }) => ({
+      id: e.id,
+      obraId: e.obraId,
+      obraTitulo: e.obraTitulo,
+      temporada: e.temporada,
+      episodio: e.episodio,
+      nome: e.nome,
+      duracaoMin: e.duracaoMin,
+      plataforma: e.plataforma,
+      data: e.data,
+      minutos: e.duracaoMin,
+      ano: limpa.ano,
+    })),
   };
 }
 
@@ -416,10 +428,10 @@ export default async function handler(req, res) {
         dataOriginal: '',
         temporada,
         episodio,
-        nome: texto(dados.nome),
+        nome: texto(dados.nome) || texto(dados.nomeEpisodio),
         duracaoMin: dados.minutos === undefined || dados.minutos === null || dados.minutos === ''
           ? (inteiro(dados.duracaoMin) || 0) : inteiro(dados.minutos),
-        plataforma: obra.plataforma,
+        plataforma: texto(dados.plataforma) || obra.plataforma,
       };
 
       await sheets.spreadsheets.values.append({

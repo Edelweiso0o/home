@@ -126,7 +126,17 @@
             ano: o.ano || '',
             horas: o.horas || 0,
             minutos: o.minutos || 0,
-            episodios: (o.episodios || []).slice(),
+            episodios: (o.episodios || []).map(function (e) {
+                return {
+                    id: e.id, obraId: e.obraId, obraTitulo: e.obraTitulo,
+                    temporada: e.temporada, episodio: e.episodio,
+                    nome: e.nome || '', duracaoMin: e.duracaoMin || e.minutos || 0,
+                    minutos: e.duracaoMin || e.minutos || 0,
+                    plataforma: e.plataforma || o.plataforma || '',
+                    data: e.data || '', ano: e.ano || o.ano || '',
+                    nota: e.nota, comentario: e.comentario || ''
+                };
+            }),
             criadoEm: o.criadoEm || '',
             atualizadoEm: o.atualizadoEm || ''
         };
@@ -566,8 +576,10 @@
                 '<div class="form-ep-linha">' +
                     '<label>Temporada <input type="number" id="epTemp" min="1" max="99" value="' + escaparHTML(proximo ? proximo.temporada : (item.temporada || 1)) + '"></label>' +
                     '<label>Episódio <input type="number" id="epNum" min="1" max="999" value="' + escaparHTML(proximo ? proximo.episodio : 1) + '"></label>' +
-                    '<label>Duração (min) <input type="number" id="epMin" min="0" max="600" value="' + escaparHTML(item.epDuracaoMin || '') + '" placeholder="' + escaparHTML(item.epDuracaoMin || '45') + '"></label>' +
+                    '<label class="largo">Título do episódio <input type="text" id="epNome" maxlength="120" value="" placeholder="opcional"></label>' +
+                    '<label>Duração (min) <input type="number" id="epMin" min="0" max="600" step="1" value="' + escaparHTML(item.epDuracaoMin || '') + '" placeholder="' + escaparHTML(item.epDuracaoMin || '45') + '"></label>' +
                     '<label>Data <input type="date" id="epData" value="' + hojeISO() + '"></label>' +
+                    '<label>Plataforma <input type="text" id="epPlat" maxlength="40" value="' + escaparHTML(item.onde || '') + '" placeholder="onde assistiu"></label>' +
                     '<button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Marcar assistido</button>' +
                 '</div>' +
                 '<p class="dica">Marcar até o episódio <b id="epAteNum">' + escaparHTML(proximo ? proximo.episodio : 1) + '</b> de uma vez: ' +
@@ -577,12 +589,19 @@
               '</form>'
             : '';
 
+        var cabHTML = eps.length
+            ? '<div class="lista-eps-cab"><span>T/E</span><span>Episódio</span><span>Data</span><span>Duração</span><span>Plataforma</span><span></span></div>'
+            : '';
+
         var listaHTML = eps.length
-            ? '<ul class="lista-eps">' + eps.map(function (e) {
+            ? cabHTML + '<ul class="lista-eps">' + eps.map(function (e) {
+                var dur = parseInt(e.duracaoMin || e.minutos, 10) || 0;
                 return '<li>' +
                     '<span class="ep-cod mono">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
+                    '<span class="ep-nome">' + (e.nome ? escaparHTML(e.nome) : '<i class="fraco">sem título</i>') + '</span>' +
                     '<span class="ep-data">' + escaparHTML(dataBR(e.data)) + '</span>' +
-                    '<span class="ep-min">' + escaparHTML(fmtHoras(e.minutos || item.epDuracaoMin || 0)) + '</span>' +
+                    '<span class="ep-min">' + (dur ? escaparHTML(dur + ' min') : '—') + '</span>' +
+                    '<span class="ep-plat">' + (e.plataforma ? escaparHTML(e.plataforma) : '—') + '</span>' +
                     (e.nota !== null && e.nota !== undefined && e.nota !== '' ? '<span class="nota nota-mini">' + estrelas(e.nota) + '</span>' : '') +
                     (e.comentario ? '<span class="ep-com">“' + escaparHTML(e.comentario) + '”</span>' : '') +
                     '<button type="button" class="btn-perigo" data-acao="desmarcarEp" data-ep="' + escaparHTML(e.id) + '" title="Desmarcar">' +
@@ -605,7 +624,9 @@
             temporada: parseInt(document.getElementById('epTemp').value, 10) || 1,
             episodio: parseInt(document.getElementById('epNum').value, 10) || 0,
             minutos: document.getElementById('epMin').value,
-            data: document.getElementById('epData').value
+            data: document.getElementById('epData').value,
+            nome: document.getElementById('epNome').value.trim(),
+            plataforma: document.getElementById('epPlat').value.trim()
         };
         if (!corpo.episodio) {
             if (erro) { erro.textContent = 'Informe o número do episódio.'; erro.hidden = false; }

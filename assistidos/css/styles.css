@@ -928,3 +928,30 @@ h1, h2, h3, h4 { margin: 0; }
     .form-ep-linha .btn { width: 100%; justify-content: center; }
     .ep-com { display: none; }
 }
+
+/* ---- histórico de episódios: colunas de título, data, duração e plataforma ---- */
+.lista-eps-cab,
+.lista-eps li {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) 96px 76px 110px auto;
+    gap: 8px;
+    align-items: center;
+}
+.lista-eps-cab {
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--texto-fraco, #8b8b8b);
+    padding: 0 8px 4px;
+    border-bottom: 1px solid var(--borda, #e6e6e6);
+    margin-bottom: 4px;
+}
+.lista-eps li .ep-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-eps li .ep-plat { font-size: .82rem; opacity: .85; }
+.lista-eps li .fraco { opacity: .5; font-style: italic; }
+.form-ep-linha label.largo { flex: 1 1 100%; min-width: 100%; }
+@media (max-width: 640px) {
+    .lista-eps-cab { display: none; }
+    .lista-eps li { grid-template-columns: 52px minmax(0, 1fr) auto; row-gap: 2px; }
+    .lista-eps li .ep-data, .lista-eps li .ep-min, .lista-eps li .ep-plat { grid-column: 2; font-size: .78rem; }
+}
