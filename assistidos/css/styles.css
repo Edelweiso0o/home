@@ -1035,3 +1035,61 @@ h1, h2, h3, h4 { margin: 0; }
     }
     .linha-ep-cab { display: none; }
 }
+
+/* ==================================================================
+   v2.1 — abas no topo + filtros em cima do histórico
+   ================================================================== */
+.abas {
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+    margin: 0 0 18px;
+    border: 1px solid var(--borda, #e6e6e6);
+    border-radius: 12px;
+    background: rgba(127, 127, 127, .05);
+}
+.abas .aba {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    font-size: .92rem;
+    cursor: pointer;
+    opacity: .65;
+    transition: background .15s, opacity .15s;
+}
+.abas .aba:hover { opacity: .9; }
+.abas .aba.ativa {
+    opacity: 1;
+    background: var(--fundo-card, #fff);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+}
+html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: none; }
+
+.tela[hidden] { display: none !important; }
+
+/* filtros sempre em cima, antes de qualquer lista */
+.filtros-topo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin: 0 0 20px;
+    padding: 12px;
+    border: 1px solid var(--borda, #e6e6e6);
+    border-radius: 12px;
+    background: rgba(127, 127, 127, .04);
+}
+.filtros-topo .filtro-busca { flex: 1 1 240px; }
+.filtros-topo select { min-width: 150px; }
+
+/* duração em hh:mm:ss fica alinhada à direita na tabela */
+.linha-ep .ep-min { text-align: right; font-variant-numeric: tabular-nums; }

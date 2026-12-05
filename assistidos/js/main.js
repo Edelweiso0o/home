@@ -128,6 +128,7 @@
                     nome: e.nome || '',
                     duracaoMin: e.duracaoMin || e.minutos || 0,
                     minutos: e.duracaoMin || e.minutos || 0,
+                    duracaoSeg: e.duracaoSeg || 0,
                     plataforma: e.plataforma || o.plataforma || '',
                     data: e.data || '', ano: e.ano || o.ano || '',
                     nota: e.nota, comentario: e.comentario || ''
@@ -205,6 +206,30 @@
         return h + 'h' + (m ? String(m).padStart(2, '0') : '');
     }
 
+    // Duração exata: a planilha guarda em segundos (coluna duracao_seg).
+    function lerDuracao(txt) {
+        var t = String(txt || '').trim();
+        if (!t) return 0;
+        var p = t.split(':').map(function (x) { return parseInt(x, 10) || 0; });
+        if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+        if (p.length === 2) return p[0] * 60 + p[1];
+        return p[0] * 60; // número solto = minutos
+    }
+
+    function segParaHMS(seg) {
+        seg = Math.max(0, parseInt(seg, 10) || 0);
+        var h = Math.floor(seg / 3600);
+        var m = Math.floor((seg % 3600) / 60);
+        var s2 = seg % 60;
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s2).padStart(2, '0');
+    }
+
+    function duracaoSegEp(e, item) {
+        if (e && e.duracaoSeg) return parseInt(e.duracaoSeg, 10) || 0;
+        var min = (e && (e.duracaoMin || e.minutos)) || (item && item.epDuracaoMin) || 0;
+        return (parseInt(min, 10) || 0) * 60;
+    }
+
     var NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
     function nomeMes(chave) {
         var p = String(chave || '').split('-');
@@ -219,7 +244,7 @@
     function minutosObra(item) {
         var soma = 0;
         (item.episodios || []).forEach(function (e) {
-            soma += parseInt(e.minutos, 10) || parseInt(item.epDuracaoMin, 10) || 0;
+            soma += Math.round(duracaoSegEp(e, item) / 60);
         });
         return soma;
     }
@@ -306,7 +331,7 @@
             '<span class="ep-nome">' + (e.nome ? escaparHTML(e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
             (comObra ? '<span class="ep-obra fraco">' + escaparHTML(obraTitulo) + '</span>' : '') +
             '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
-            '<span class="ep-min mono">' + escaparHTML(e.duracaoMin ? e.duracaoMin + ' min' : '—') + '</span>' +
+            '<span class="ep-min mono">' + escaparHTML(duracaoSegEp(e, t.obra) ? segParaHMS(duracaoSegEp(e, t.obra)) : '—') + '</span>' +
             '<span class="ep-plat">' + escaparHTML(e.plataforma || '—') + '</span>' +
             (comObra ? '<span class="ep-ano mono">' + escaparHTML(ano || '—') + '</span>' : '') +
             '<button type="button" class="btn-perigo" data-acao="desmarcarEp" data-ep="' + escaparHTML(e.id) + '" title="Desmarcar">' +
@@ -342,7 +367,7 @@
             ? '<p class="ultimo-ep"><i class="fa-solid fa-check"></i> ' +
                 '<b>T' + escaparHTML(ult.temporada) + 'E' + escaparHTML(ult.episodio) + '</b> ' +
                 (ult.nome ? escaparHTML(ult.nome) : '<span class="fraco">sem título</span>') +
-                ' <span class="fraco">· ' + escaparHTML(dataBR(ult.data)) + ' · ' + escaparHTML(ult.duracaoMin ? ult.duracaoMin + ' min' : '—') + '</span>' +
+                ' <span class="fraco">· ' + escaparHTML(dataBR(ult.data)) + ' · ' + escaparHTML(duracaoSegEp(ult, item) ? segParaHMS(duracaoSegEp(ult, item)) : '—') + '</span>' +
               '</p>'
             : '<p class="ultimo-ep fraco">nenhum episódio anotado ainda</p>';
 
@@ -523,7 +548,10 @@
         var historico = qual === 'historico';
         elAgora.hidden = historico;
         elHistorico.hidden = !historico;
-        if (historico && elBusca) elBusca.focus();
+        var bAgora = document.getElementById('btnIrAgora');
+        var bHist = document.getElementById('btnIrHistorico');
+        if (bAgora) { bAgora.classList.toggle('ativa', !historico); bAgora.setAttribute('aria-selected', String(!historico)); }
+        if (bHist) { bHist.classList.toggle('ativa', historico); bHist.setAttribute('aria-selected', String(historico)); }
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -541,6 +569,7 @@
         duracao: document.getElementById('obraDuracao'),
         epTotal: document.getElementById('obraEpTotal'),
         status: document.getElementById('obraStatus'),
+        nota: document.getElementById('obraNota'),
         comentario: document.getElementById('obraComentario')
     };
 
@@ -553,6 +582,7 @@
         obra.duracao.value = '';
         obra.epTotal.value = '';
         obra.status.value = 'assistindo';
+        obra.nota.value = '';
         obra.comentario.value = '';
         if (elErroObra) elErroObra.hidden = true;
         document.getElementById('modalObraTitulo').textContent = 'Nova série';
@@ -567,6 +597,7 @@
             obra.duracao.value = item.epDuracaoMin || '';
             obra.epTotal.value = item.epTotal == null ? '' : item.epTotal;
             obra.status.value = item.status || 'assistindo';
+            obra.nota.value = (item.nota === null || item.nota === undefined) ? '' : String(item.nota);
             obra.comentario.value = item.comentario || '';
         }
         elModalObra.hidden = false;
@@ -595,6 +626,7 @@
                 epDuracaoMin: obra.duracao.value === '' ? 0 : parseInt(obra.duracao.value, 10),
                 epTotal: obra.epTotal.value === '' ? null : parseInt(obra.epTotal.value, 10),
                 status: obra.status.value,
+                nota: obra.nota.value === '' ? null : parseInt(obra.nota.value, 10),
                 comentario: obra.comentario.value.trim()
             }
         };
@@ -623,9 +655,7 @@
         nome: document.getElementById('anotarNome'),
         duracao: document.getElementById('anotarDuracao'),
         data: document.getElementById('anotarData'),
-        plataforma: document.getElementById('anotarPlataforma'),
-        nota: document.getElementById('anotarNota'),
-        comentario: document.getElementById('anotarComentario')
+        plataforma: document.getElementById('anotarPlataforma')
     };
 
     function abrirAnotar(obraId) {
@@ -645,8 +675,6 @@
 
         anotar.data.value = hojeISO();
         anotar.nome.value = '';
-        anotar.nota.value = '';
-        anotar.comentario.value = '';
         if (elErroAnotar) elErroAnotar.hidden = true;
 
         preencherAnotarPelaObra();
@@ -660,7 +688,7 @@
         var p = proximoEpisodio(item);
         anotar.temp.value = p ? p.temporada : (item.temporada || 1);
         anotar.ep.value = p ? p.episodio : 1;
-        anotar.duracao.value = item.epDuracaoMin || '';
+        anotar.duracao.value = item.epDuracaoMin ? segParaHMS(item.epDuracaoMin * 60) : '';
         anotar.plataforma.value = item.onde || '';
     }
 
@@ -680,12 +708,12 @@
 
         var temporada = parseInt(anotar.temp.value, 10);
         var episodio = parseInt(anotar.ep.value, 10);
-        var duracao = parseInt(anotar.duracao.value, 10);
+        var duracaoSeg = lerDuracao(anotar.duracao.value);
         var data = anotar.data.value;
 
         if (!temporada || temporada < 1) { mostrarErroAnotar('Informe a temporada.'); return; }
         if (!episodio || episodio < 1) { mostrarErroAnotar('Informe o número do episódio.'); return; }
-        if (!duracao || duracao < 1) { mostrarErroAnotar('Informe a duração exata em minutos.'); return; }
+        if (!duracaoSeg || duracaoSeg < 1) { mostrarErroAnotar('Informe a duração exata no formato hh:mm:ss (ex: 00:47:00).'); return; }
         if (!data) { mostrarErroAnotar('Informe a data em que assistiu.'); return; }
 
         var corpo = {
@@ -694,11 +722,10 @@
             temporada: temporada,
             episodio: episodio,
             nome: anotar.nome.value.trim(),
-            minutos: duracao,
+            minutos: Math.round(duracaoSeg / 60),
+            segundos: duracaoSeg,
             data: data,
-            plataforma: anotar.plataforma.value.trim(),
-            nota: anotar.nota.value === '' ? null : parseInt(anotar.nota.value, 10),
-            comentario: anotar.comentario.value.trim()
+            plataforma: anotar.plataforma.value.trim()
         };
 
         var botao = elFormAnotar.querySelector('button[type="submit"]');
@@ -820,11 +847,14 @@
     document.getElementById('btnFecharAnotar').addEventListener('click', fecharAnotar);
     document.getElementById('btnFecharEps').addEventListener('click', fecharModalEps);
     document.getElementById('btnIrHistorico').addEventListener('click', function () { mostrarTela('historico'); });
-    document.getElementById('btnVoltarAgora').addEventListener('click', function () { mostrarTela('agora'); });
+    document.getElementById('btnIrAgora').addEventListener('click', function () { mostrarTela('agora'); });
 
     elFormObra.addEventListener('submit', salvarObra);
     elFormAnotar.addEventListener('submit', salvarAnotar);
     anotar.obra.addEventListener('change', preencherAnotarPelaObra);
+    anotar.duracao.addEventListener('blur', function () {
+        if (anotar.duracao.value.trim()) anotar.duracao.value = segParaHMS(lerDuracao(anotar.duracao.value));
+    });
 
     elModalObra.addEventListener('click', function (e) { if (e.target === elModalObra) fecharModalObra(); });
     elModalAnotar.addEventListener('click', function (e) { if (e.target === elModalAnotar) fecharAnotar(); });

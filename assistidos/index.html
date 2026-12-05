@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=2.0.0">
+    <link rel="stylesheet" href="css/styles.css?v=2.1.0">
 </head>
 <body>
 
@@ -44,8 +44,18 @@
 
     <main class="app-main">
 
+        <!-- ===================== Abas: muda de tela ===================== -->
+        <nav class="abas" role="tablist">
+            <button type="button" class="aba ativa" id="btnIrAgora" role="tab" aria-selected="true">
+                <i class="fa-solid fa-tv"></i> Assistindo agora
+            </button>
+            <button type="button" class="aba" id="btnIrHistorico" role="tab" aria-selected="false">
+                <i class="fa-solid fa-magnifying-glass"></i> Histórico e pesquisa
+            </button>
+        </nav>
+
         <!-- ===================== TELA 1: ASSISTINDO AGORA ===================== -->
-        <section id="telaAgora">
+        <section id="telaAgora" class="tela" role="tabpanel">
             <div class="linha-topo">
                 <h2 class="titulo-secao"><i class="fa-solid fa-tv"></i> Assistindo agora</h2>
                 <span class="mono fraco" id="agoraSub"></span>
@@ -60,23 +70,13 @@
 
             <div class="linha-topo linha-historico">
                 <h2 class="titulo-secao"><i class="fa-solid fa-clock-rotate-left"></i> Histórico</h2>
-                <button type="button" class="btn btn-ghost btn-mini" id="btnIrHistorico">
-                    <i class="fa-solid fa-magnifying-glass"></i> pesquisar e filtrar
-                </button>
             </div>
             <div id="ultimosEps" class="ultimos-eps"></div>
         </section>
 
         <!-- ===================== TELA 2: PESQUISA / HISTÓRICO ===================== -->
-        <section id="telaHistorico" hidden>
-            <div class="linha-topo">
-                <button type="button" class="btn btn-ghost btn-mini" id="btnVoltarAgora">
-                    <i class="fa-solid fa-arrow-left"></i> voltar
-                </button>
-                <h2 class="titulo-secao"><i class="fa-solid fa-magnifying-glass"></i> Histórico e pesquisa</h2>
-            </div>
-
-            <div class="filtros">
+        <section id="telaHistorico" class="tela" role="tabpanel" hidden>
+            <div class="filtros filtros-topo">
                 <div class="filtro-busca">
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <input type="search" id="busca" placeholder="Buscar por título ou episódio..." autocomplete="off">
@@ -187,6 +187,18 @@
                     </select>
                 </div>
 
+                <div class="campo">
+                    <label for="obraNota">Nota da série</label>
+                    <select id="obraNota">
+                        <option value="">sem nota</option>
+                        <option value="1">★ 1</option>
+                        <option value="2">★★ 2</option>
+                        <option value="3">★★★ 3</option>
+                        <option value="4">★★★★ 4</option>
+                        <option value="5">★★★★★ 5</option>
+                    </select>
+                </div>
+
                 <div class="campo campo-full">
                     <label for="obraComentario">Comentário</label>
                     <input type="text" id="obraComentario" maxlength="200" placeholder="opcional">
@@ -231,8 +243,8 @@
                     <input type="text" id="anotarNome" maxlength="120" placeholder="Ex: O piloto">
                 </div>
                 <div class="campo">
-                    <label for="anotarDuracao">Duração exata (min) *</label>
-                    <input type="number" id="anotarDuracao" min="1" max="600" step="1" placeholder="Ex: 47" required>
+                    <label for="anotarDuracao">Duração exata (hh:mm:ss) *</label>
+                    <input type="text" id="anotarDuracao" inputmode="numeric" maxlength="8" placeholder="00:47:00" required>
                 </div>
                 <div class="campo">
                     <label for="anotarData">Data em que assisti *</label>
@@ -241,21 +253,6 @@
                 <div class="campo">
                     <label for="anotarPlataforma">Plataforma</label>
                     <input type="text" id="anotarPlataforma" maxlength="40" placeholder="Ex: Disney+">
-                </div>
-                <div class="campo">
-                    <label for="anotarNota">Nota do episódio</label>
-                    <select id="anotarNota">
-                        <option value="">sem nota</option>
-                        <option value="1">★ 1</option>
-                        <option value="2">★★ 2</option>
-                        <option value="3">★★★ 3</option>
-                        <option value="4">★★★★ 4</option>
-                        <option value="5">★★★★★ 5</option>
-                    </select>
-                </div>
-                <div class="campo campo-full">
-                    <label for="anotarComentario">Comentário</label>
-                    <input type="text" id="anotarComentario" maxlength="200" placeholder="o que achou (opcional)">
                 </div>
                 <p class="erro" id="erroAnotar" hidden></p>
                 <div class="campo-full acoes-modal">
@@ -300,6 +297,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=2.0.0"></script>
+    <script src="js/main.js?v=2.1.0"></script>
 </body>
 </html>

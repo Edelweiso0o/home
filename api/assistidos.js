@@ -31,7 +31,7 @@ const OBRAS_COLS = [
 const EPS_COLS = [
   'id', 'obra_id', 'obra_titulo', 'data_assistido', 'data_original',
   'temporada', 'episodio', 'nome_episodio', 'duracao_min', 'plataforma',
-  'nota', 'comentario',
+  'duracao_seg', // coluna K (11ª) — o id é a 1ª
 ];
 
 const TIPOS = ['filme', 'serie', 'anime', 'desenho', 'novela', 'documentario'];
@@ -159,8 +159,7 @@ async function lerEpisodios(sheets, spreadsheetId) {
     nome: texto(row[7]),
     duracaoMin: inteiro(row[8]),
     plataforma: texto(row[9]),
-    nota: numeroOuNull(row[10]),
-    comentario: texto(row[11]),
+    duracaoSeg: inteiro(row[10]),
   })).filter(e => e.id && e.obraId);
 }
 
@@ -197,8 +196,7 @@ function linhaEpisodio(e) {
       case 'nome_episodio': return e.nome;
       case 'duracao_min': return e.duracaoMin ? String(e.duracaoMin) : '';
       case 'plataforma': return e.plataforma;
-      case 'nota': return e.nota == null ? '' : String(e.nota);
-      case 'comentario': return e.comentario || '';
+      case 'duracao_seg': return e.duracaoSeg ? String(e.duracaoSeg) : '';
       default: return '';
     }
   });
@@ -243,7 +241,7 @@ function progressoDaObra(obra, eps) {
 }
 
 function minutosDe(obra, eps) {
-  return eps.reduce((soma, e) => soma + (e.duracaoMin || 0), 0);
+  return eps.reduce((soma, e) => soma + (e.duracaoSeg ? Math.round(e.duracaoSeg / 60) : (e.duracaoMin || 0)), 0);
 }
 
 function resumoDe(obras, eps) {
@@ -302,6 +300,7 @@ function obraParaTela(o, eps) {
       episodio: e.episodio,
       nome: e.nome,
       duracaoMin: e.duracaoMin,
+      duracaoSeg: e.duracaoSeg,
       plataforma: e.plataforma,
       data: e.data,
       minutos: e.duracaoMin,
@@ -438,8 +437,12 @@ export default async function handler(req, res) {
         nome: texto(dados.nome) || texto(dados.nomeEpisodio),
         nota: dados.nota === undefined || dados.nota === null || dados.nota === '' ? null : numeroOuNull(dados.nota),
         comentario: texto(dados.comentario),
-        duracaoMin: dados.minutos === undefined || dados.minutos === null || dados.minutos === ''
-          ? (inteiro(dados.duracaoMin) || 0) : inteiro(dados.minutos),
+        duracaoSeg: dados.segundos === undefined || dados.segundos === null || dados.segundos === ''
+          ? (inteiro(dados.duracaoMin) * 60) : inteiro(dados.segundos),
+        duracaoMin: dados.segundos !== undefined && dados.segundos !== null && dados.segundos !== ''
+          ? Math.round(inteiro(dados.segundos) / 60)
+          : (dados.minutos === undefined || dados.minutos === null || dados.minutos === ''
+              ? (inteiro(dados.duracaoMin) || 0) : inteiro(dados.minutos)),
         plataforma: texto(dados.plataforma) || obra.plataforma,
       };
 
