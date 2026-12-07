@@ -1266,6 +1266,31 @@
         if (tempoToast) { clearTimeout(tempoToast); tempoToast = null; }
     }
 
+    // ---- versão do app (atualizada a cada release) ----
+    var VERSAO = '4.0.0';
+    var VERSAO_DATA = '2026-12-07T04:06:19-03:00';
+
+    function mostrarVersao() {
+        var el = document.getElementById('versaoApp');
+        if (!el) return;
+        el.textContent = 'v' + VERSAO;
+        var d = new Date(VERSAO_DATA);
+        var data = ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+        var hora = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+        el.title = 'Última atualização ' + data + ' ' + hora;
+    }
+
+    function ocupadoBotao(btn, sim) {
+        if (!btn) return;
+        btn.disabled = !!sim;
+        var rotulo = btn.querySelector('.rotulo-btn');
+        var icone = btn.querySelector('.fa-check');
+        var giro = btn.querySelector('.girando');
+        if (rotulo) rotulo.textContent = sim ? 'Salvando...' : (epEmEdicao ? 'Salvar alterações' : 'Salvar episódio');
+        if (icone) icone.hidden = !!sim;
+        if (giro) giro.hidden = !sim;
+    }
+
     function avisar(mensagem) {
         if (!elToast) return;
         elToastTexto.textContent = mensagem;
