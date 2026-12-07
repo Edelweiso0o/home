@@ -292,10 +292,8 @@
         if (d.duracao) anotar.duracao.value = segParaHMS(lerDuracao(d.duracao));
         else if (achada) preencherDuracaoPelaObra(achada);
 
-        fecharColarTudo();
+        // a caixa continua aberta: você confere e clica em "preencher campos" de novo se precisar
         if (d.titulo) avisar('Campos preenchidos com "' + d.titulo + '".');
-        if (anotar.duracao && !anotar.duracao.value) anotar.duracao.focus();
-        else if (elFormAnotar) elFormAnotar.querySelector('button[type="submit"]').focus();
     }
 
     function candidatasNoSelect(id) {
@@ -315,14 +313,25 @@
         if (icoToggleColar) icoToggleColar.className = 'fa-solid fa-chevron-up';
         colarTudoTexto.value = '';
         colarTudoTexto.focus();
+    }
+
+    // "preencher campos": usa o texto da caixa; se estiver vazia, tenta a área de transferência
+    function preencherColarTudo() {
+        var texto = colarTudoTexto ? colarTudoTexto.value : '';
+        if (texto && texto.trim()) { aplicarColarTudo(texto); return; }
+
         if (navigator.clipboard && navigator.clipboard.readText) {
             navigator.clipboard.readText().then(function (t) {
-                if (t && !colarTudoTexto.value) {
-                    colarTudoTexto.value = t.trim();
-                    aplicarColarTudo(t);
-                }
-            }).catch(function () {});
+                if (!t || !t.trim()) { avisar('Cole o texto na caixa primeiro.'); return; }
+                colarTudoTexto.value = t.trim();
+                aplicarColarTudo(t);
+            }).catch(function () {
+                var t = window.prompt('Cole aqui (série, temporada, episódio, título, duração):', '');
+                if (t) { colarTudoTexto.value = t; aplicarColarTudo(t); }
+            });
+            return;
         }
+        avisar('Cole o texto na caixa primeiro.');
     }
 
     function fecharColarTudo() {
@@ -1249,14 +1258,14 @@
         btnToggleColar.addEventListener('click', alternarColarTudo);
     }
     if (btnAplicarColarTudo) {
-        btnAplicarColarTudo.addEventListener('click', function () { aplicarColarTudo(colarTudoTexto.value); });
+        btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
     }
     if (btnCancelarColarTudo) {
         btnCancelarColarTudo.addEventListener('click', fecharColarTudo);
     }
     if (colarTudoTexto) {
         colarTudoTexto.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); aplicarColarTudo(colarTudoTexto.value); }
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preencherColarTudo(); }
         });
     }
 
