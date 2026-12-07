@@ -1179,6 +1179,32 @@
         document.getElementById('epsConteudo').innerHTML = acoesHTML + listaHTML;
     }
 
+    // ---- achar / editar / excluir um episódio pelo id do registro ----
+    function acharEp(epId) {
+        for (var i = 0; i < itens.length; i++) {
+            var eps = itens[i].episodios || [];
+            for (var j = 0; j < eps.length; j++) {
+                if (String(eps[j].id) === String(epId)) return { obra: itens[i], ep: eps[j] };
+            }
+        }
+        return null;
+    }
+
+    function editarEp(epId) {
+        var achado = acharEp(epId);
+        if (!achado) { avisar('Registro não encontrado. Recarregue a página.'); return; }
+        abrirAnotar(achado.obra.id, achado.ep);
+    }
+
+    function excluirEp(epId) {
+        var achado = acharEp(epId);
+        if (!achado) { avisar('Registro não encontrado. Recarregue a página.'); return; }
+        var e = achado.ep;
+        if (!window.confirm('Excluir o registro de T' + e.temporada + 'E' + e.episodio +
+            ' de "' + achado.obra.titulo + '" (' + dataBR(e.data) + ')?')) return;
+        desmarcarEp(epId);
+    }
+
     function desmarcarEp(epId) {
         reqAPI('POST', { acao: 'desmarcarEp', id: epId })
             .then(function () { return recarregar(); })
