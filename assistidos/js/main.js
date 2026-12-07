@@ -1035,6 +1035,7 @@
 
         fecharColarTudo();
         elModalAnotar.hidden = false;
+        elModalAnotar.style.zIndex = '1300';
         setTimeout(function () { anotar.ep.focus(); anotar.ep.select(); }, 30);
     }
 
