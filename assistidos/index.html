@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=3.1.0">
+    <link rel="stylesheet" href="css/styles.css?v=3.2.0">
 </head>
 <body>
 
@@ -252,27 +252,24 @@
                     <h2 id="anotarTitulo"><i class="fa-solid fa-circle-plus"></i> Anotar episódio</h2>
                     <p class="modal-sub">O que você acabou de assistir, com os dados do episódio.</p>
                 </div>
-                <div class="modal-header-acoes">
-                    <button type="button" class="btn btn-ghost btn-mini" id="btnColarTudo" title="Colar série, temporada, episódio, título e duração de uma vez">
-                        <i class="fa-solid fa-paste"></i> colar tudo
-                    </button>
-                    <button type="button" class="btn-icon" id="btnFecharAnotar" aria-label="Fechar">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
+                <button type="button" class="btn-icon" id="btnFecharAnotar" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
             <form id="formAnotar" class="modal-body" novalidate>
-                <div class="campo campo-full colar-tudo-caixa" id="caixaColarTudo" hidden>
-                    <label for="colarTudoTexto">Cole aqui as 5 linhas</label>
-                    <textarea id="colarTudoTexto" rows="6" spellcheck="false"
+                <div class="colar-tudo-linha">
+                    <button type="button" class="btn btn-ghost btn-mini" id="btnToggleColar" title="Colar série, temporada, episódio, título e duração">
+                        <i class="fa-solid fa-paste"></i> colar tudo
+                        <i class="fa-solid fa-chevron-down" id="icoToggleColar"></i>
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-mini" id="btnAplicarColarTudo" hidden>
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> preencher campos
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-mini" id="btnCancelarColarTudo" hidden>cancelar</button>
+                </div>
+                <div class="colar-tudo-caixa" id="caixaColarTudo" hidden>
+                    <textarea id="colarTudoTexto" rows="5" spellcheck="false"
                         placeholder="The Office&#10;1&#10;2&#10;Diversity Day&#10;00:21:53"></textarea>
-                    <div class="colar-tudo-acoes">
-                        <button type="button" class="btn btn-primary btn-mini" id="btnAplicarColarTudo">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i> preencher campos
-                        </button>
-                        <button type="button" class="btn btn-ghost btn-mini" id="btnCancelarColarTudo">cancelar</button>
-                        <span class="fraco colar-tudo-dica">série · temporada · episódio · título · duração</span>
-                    </div>
                 </div>
 
                 <div class="campo campo-full">
@@ -351,6 +348,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=3.1.0"></script>
+    <script src="js/main.js?v=3.2.0"></script>
 </body>
 </html>

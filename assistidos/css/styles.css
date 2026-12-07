@@ -1277,3 +1277,83 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 }
 .ep-acoes { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .ep-sel { width: 15px; height: 15px; accent-color: var(--acento); cursor: pointer; }
+
+/* ==================================================================
+   v3.2 — histórico com novas colunas, separador por série, colar em 1 linha
+   ================================================================== */
+
+/* histórico: Data > Série > Ano > T/Ep > Título > Duração > Plataforma > Ações */
+#tabelaEps .linha-ep {
+    grid-template-columns: 92px minmax(0, 1.3fr) 56px 68px minmax(0, 1.6fr) 84px 108px 68px;
+}
+/* modal de episódios: T/E > Título > Data > Duração > Plataforma > Ações */
+#epsConteudo .linha-ep {
+    grid-template-columns: 68px minmax(0, 1.6fr) 92px 84px 108px 68px;
+}
+#epsConteudo .linha-ep-cab span:nth-child(2) { }
+
+/* separador entre séries no histórico */
+.sep-serie {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 16px 0 6px;
+    font-size: .74rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--texto-fraco);
+}
+.sep-serie::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+.sep-serie:first-child { margin-top: 4px; }
+
+/* botões de ação da linha (editar / excluir) */
+.btn-icone-acao {
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--texto-mudo);
+    cursor: pointer;
+    font-size: .78rem;
+    transition: color .15s, border-color .15s, background .15s;
+}
+.btn-icone-acao:hover { color: var(--texto); border-color: var(--border-forte); background: rgba(127, 127, 127, .08); }
+.btn-icone-perigo:hover { color: #f87171; border-color: #7f1d1d; background: rgba(248, 113, 113, .08); }
+
+/* colar tudo: uma linha, oculto por default */
+.colar-tudo-linha {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 2px;
+}
+.colar-tudo-linha .btn-mini { padding: 4px 10px; font-size: .74rem; opacity: .7; }
+.colar-tudo-linha .btn-mini:hover { opacity: 1; }
+#icoToggleColar { font-size: .6rem; margin-left: 2px; opacity: .7; }
+
+.colar-tudo-caixa { padding: 0; border: 0; background: transparent; margin: 0 0 4px; }
+.colar-tudo-caixa textarea {
+    width: 100%;
+    min-height: 96px;
+    resize: vertical;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #ffffff;
+    color: #4b5563;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: .78rem;
+    line-height: 1.5;
+}
+.colar-tudo-caixa textarea:focus { outline: none; border-color: var(--acento); }
+.colar-tudo-caixa textarea::placeholder { color: #9ca3af; }

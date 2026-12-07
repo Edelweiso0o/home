@@ -310,6 +310,9 @@
     function abrirColarTudo() {
         if (!caixaColarTudo) return;
         caixaColarTudo.hidden = false;
+        if (btnAplicarColarTudo) btnAplicarColarTudo.hidden = false;
+        if (btnCancelarColarTudo) btnCancelarColarTudo.hidden = false;
+        if (icoToggleColar) icoToggleColar.className = 'fa-solid fa-chevron-up';
         colarTudoTexto.value = '';
         colarTudoTexto.focus();
         if (navigator.clipboard && navigator.clipboard.readText) {
@@ -324,6 +327,14 @@
 
     function fecharColarTudo() {
         if (caixaColarTudo) caixaColarTudo.hidden = true;
+        if (btnAplicarColarTudo) btnAplicarColarTudo.hidden = true;
+        if (btnCancelarColarTudo) btnCancelarColarTudo.hidden = true;
+        if (icoToggleColar) icoToggleColar.className = 'fa-solid fa-chevron-down';
+    }
+
+    function alternarColarTudo() {
+        if (caixaColarTudo && !caixaColarTudo.hidden) fecharColarTudo();
+        else abrirColarTudo();
     }
 
     // Duração exata: a planilha guarda em segundos (coluna duracao_seg).
@@ -547,19 +558,35 @@
         var e = t.ep;
         var obraTitulo = t.obra && t.obra.titulo ? t.obra.titulo : (e.obraTitulo || '');
         var ano = t.obra && t.obra.ano ? t.obra.ano : '';
+        var acoes = '<span class="ep-acoes">' +
+            '<button type="button" class="btn-icone-acao" data-acao="editarEp" data-ep="' + escaparHTML(e.id) + '" title="Editar episódio">' +
+                '<i class="fa-solid fa-pen"></i></button>' +
+            '<button type="button" class="btn-icone-acao btn-icone-perigo" data-acao="excluirEp" data-ep="' + escaparHTML(e.id) + '" title="Excluir registro">' +
+                '<i class="fa-solid fa-trash"></i></button>' +
+        '</span>';
+
+        // histórico: Data > Série > Ano > T/Ep > Título > Duração > Plataforma > Ações
+        if (comObra) {
+            return '<div class="linha-ep">' +
+                '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
+                '<span class="ep-obra">' + escaparHTML(obraTitulo) + '</span>' +
+                '<span class="ep-ano mono">' + escaparHTML(ano || '—') + '</span>' +
+                '<span class="mono ep-cod">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
+                '<span class="ep-nome">' + (e.nome ? escaparHTML(e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
+                '<span class="ep-min mono">' + escaparHTML(duracaoSegEp(e, t.obra) ? segParaHMS(duracaoSegEp(e, t.obra)) : '—') + '</span>' +
+                '<span class="ep-plat">' + escaparHTML(e.plataforma || '—') + '</span>' +
+                acoes +
+            '</div>';
+        }
+
+        // modal de episódios de uma obra: T/E > Título > Data > Duração > Plataforma > Ações
         return '<div class="linha-ep">' +
             '<span class="mono ep-cod">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
             '<span class="ep-nome">' + (e.nome ? escaparHTML(e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
-            (comObra ? '<span class="ep-obra fraco">' + escaparHTML(obraTitulo) + '</span>' : '') +
             '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
             '<span class="ep-min mono">' + escaparHTML(duracaoSegEp(e, t.obra) ? segParaHMS(duracaoSegEp(e, t.obra)) : '—') + '</span>' +
             '<span class="ep-plat">' + escaparHTML(e.plataforma || '—') + '</span>' +
-            (comObra ? '<span class="ep-ano mono">' + escaparHTML(ano || '—') + '</span>' : '') +
-            '<span class="ep-acoes">' +
-                (comObra ? '' : '<input type="checkbox" class="ep-sel" data-ep="' + escaparHTML(e.id) + '" aria-label="Selecionar">') +
-                '<button type="button" class="btn-perigo" data-acao="desmarcarEp" data-ep="' + escaparHTML(e.id) + '" title="Desmarcar (apagar este registro)">' +
-                    '<i class="fa-solid fa-rotate-left"></i></button>' +
-            '</span>' +
+            acoes +
         '</div>';
     }
 
@@ -623,10 +650,6 @@
                 '<div class="card-acoes-rapidas">' + botaoPrincipal +
                     '<button type="button" class="btn btn-ghost btn-mini" data-acao="abrirEps" data-id="' + escaparHTML(item.id) + '">' +
                         '<i class="fa-solid fa-list-ol"></i> episódios (' + vistos + ')' +
-                    '</button>' +
-                    '<button type="button" class="btn btn-ghost btn-mini" data-acao="editarUltimo" data-id="' + escaparHTML(item.id) + '"' +
-                        (ult ? '' : ' disabled') + ' title="Editar o último episódio anotado">' +
-                        '<i class="fa-solid fa-pen"></i> editar' +
                     '</button>' +
                 '</div>' +
             '</article>';
@@ -787,7 +810,20 @@
             if (filtros.status && t.obra.status !== filtros.status) return false;
             return true;
         });
+        // agrupa por série; as séries aparecem pela data do episódio mais recente,
+        // e dentro de cada série os episódios vão do mais recente para o mais antigo
+        var recenteDaSerie = {};
+        eps.forEach(function (t) {
+            var d = String(t.ep.data || '');
+            if (!recenteDaSerie[t.obra.id] || d > recenteDaSerie[t.obra.id]) recenteDaSerie[t.obra.id] = d;
+        });
         eps.sort(function (a, b) {
+            var sa = a.obra.id, sb = b.obra.id;
+            if (sa !== sb) {
+                var ra = recenteDaSerie[sa] || '', rb = recenteDaSerie[sb] || '';
+                if (ra !== rb) return rb.localeCompare(ra);
+                return String(a.obra.titulo).localeCompare(String(b.obra.titulo), 'pt-BR');
+            }
             var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
             if (d) return d;
             return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
@@ -797,9 +833,19 @@
 
         elTabela.innerHTML = eps.length
             ? '<div class="linha-ep linha-ep-cab">' +
-                '<span>T/E</span><span>Episódio</span><span>Obra</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ano</span><span></span>' +
+                '<span>Data</span><span>Série</span><span>Ano</span><span>T/Ep</span><span>Título</span><span>Duração</span><span>Plataforma</span><span>Ações</span>' +
               '</div>' +
-              eps.map(function (t) { return linhaEpHTML(t, true); }).join('')
+              (function () {
+                  var html = '', anterior = null;
+                  eps.forEach(function (t) {
+                      if (anterior && t.obra.id !== anterior) {
+                          html += '<div class="sep-serie"><span>' + escaparHTML(t.obra.titulo) + '</span></div>';
+                      }
+                      anterior = t.obra.id;
+                      html += linhaEpHTML(t, true);
+                  });
+                  return html;
+              })()
             : '<p class="vazio-mini">Nenhum episódio encontrado.</p>';
     }
 
@@ -926,7 +972,8 @@
 
     // duração: um campo único (aceita 00:47:05, 47:05, 47m05s, 47 min, 47)
     var btnColarDuracao = document.getElementById('btnColarDuracao');
-    var btnColarTudo = document.getElementById('btnColarTudo');
+    var btnToggleColar = document.getElementById('btnToggleColar');
+    var icoToggleColar = document.getElementById('icoToggleColar');
     var caixaColarTudo = document.getElementById('caixaColarTudo');
     var colarTudoTexto = document.getElementById('colarTudoTexto');
     var btnAplicarColarTudo = document.getElementById('btnAplicarColarTudo');
@@ -968,12 +1015,12 @@
             anotar.plataforma.value = epEmEdicao.plataforma || '';
             anotar.obra.disabled = true;
             if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
-            if (btnColarTudo) btnColarTudo.hidden = true;
+            if (btnToggleColar) btnToggleColar.hidden = true;
         } else {
             if (tituloModal) tituloModal.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Anotar episódio';
             anotar.obra.disabled = false;
             if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar episódio';
-            if (btnColarTudo) btnColarTudo.hidden = false;
+            if (btnToggleColar) btnToggleColar.hidden = false;
             preencherAnotarPelaObra();
         }
 
@@ -1004,7 +1051,7 @@
         elModalAnotar.hidden = true;
         epEmEdicao = null;
         if (anotar.obra) anotar.obra.disabled = false;
-        if (btnColarTudo) btnColarTudo.hidden = false;
+        if (btnToggleColar) btnToggleColar.hidden = false;
     }
 
     function mostrarErroAnotar(msg) {
@@ -1120,72 +1167,14 @@
             '<button type="button" class="btn btn-check" data-acao="anotar" data-id="' + escaparHTML(item.id) + '">' +
                 '<i class="fa-solid fa-circle-plus"></i> Anotar episódio' +
             '</button>' +
-            '<button type="button" class="btn btn-ghost btn-mini" data-acao="marcarSelecionados" data-id="' + escaparHTML(item.id) + '">' +
-                '<i class="fa-solid fa-check-double"></i> marcar selecionados' +
-            '</button>' +
-            '<button type="button" class="btn btn-ghost btn-mini" data-acao="marcarAte" data-id="' + escaparHTML(item.id) + '">' +
-                '<i class="fa-solid fa-forward"></i> marcar até o episódio X' +
-            '</button>' +
-        '</div>' +
-        '<p class="dica-modal fraco">' +
-            '<b>marcar até o episódio X</b>: registra de uma vez todos os episódios da temporada do 1 até o X ' +
-            '(para quem já viu vários de uma vez). <b>desmarcar</b> (o ↺ de cada linha) apaga só aquele registro, ' +
-            'para quando você anotou errado.' +
-        '</p>';
+        '</div>';
 
         var listaHTML = eps.length
-            ? '<div class="linha-ep linha-ep-cab"><span>T/E</span><span>Episódio</span><span>Data</span><span>Duração</span><span>Plataforma</span><span></span></div>' +
+            ? '<div class="linha-ep linha-ep-cab"><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
               eps.map(function (e) { return linhaEpHTML({ obra: item, ep: e }, false); }).join('')
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
 
         document.getElementById('epsConteudo').innerHTML = acoesHTML + listaHTML;
-    }
-
-    function marcarAte(id) {
-        var item = acharItem(id);
-        if (!item) return;
-        var p = proximoEpisodio(item) || { temporada: item.temporada || 1, episodio: 1 };
-        var resp = window.prompt('Marcar da T' + p.temporada + 'E1 até o episódio (número):', String(p.episodio));
-        if (resp === null) return;
-        var ate = parseInt(resp, 10);
-        if (!ate || ate < 1) return;
-        reqAPI('POST', {
-            acao: 'marcarAte', obraId: id, temporada: p.temporada, episodio: ate,
-            data: hojeISO(), duracaoMin: item.epDuracaoMin || 0
-        }).then(function () { return recarregar(); })
-          .then(function () { desenharEps(); avisar('Episódios marcados até T' + p.temporada + 'E' + ate + '.'); })
-          .catch(function (e) { alert('Não foi possível marcar: ' + e.message); });
-    }
-
-    function marcarSelecionados(obraId) {
-        var item = acharItem(obraId);
-        if (!item) return;
-        var marcados = elModalEps.querySelectorAll('.ep-sel:checked');
-        if (!marcados.length) { avisar('Marque pelo menos um episódio na lista.'); return; }
-        var porTemp = {};
-        Array.prototype.forEach.call(marcados, function (cx) {
-            var id = cx.getAttribute('data-ep');
-            var ep = null;
-            (item.episodios || []).forEach(function (e) { if (e.id === id) ep = e; });
-            if (!ep) return;
-            if (!porTemp[ep.temporada]) porTemp[ep.temporada] = [];
-            porTemp[ep.temporada].push(ep.episodio);
-        });
-        var temps = Object.keys(porTemp);
-        if (!temps.length) return;
-        // por enquanto envia temporada a temporada
-        var seq = Promise.resolve();
-        temps.forEach(function (t) {
-            seq = seq.then(function () {
-                return reqAPI('POST', {
-                    acao: 'marcarAte', obraId: obraId, temporada: parseInt(t, 10),
-                    episodios: porTemp[t], data: hojeISO(), duracaoMin: item.epDuracaoMin || 0
-                });
-            });
-        });
-        seq.then(function () { return recarregar(); })
-           .then(function () { desenharEps(); avisar('Episódios selecionados marcados de novo.'); })
-           .catch(function (e) { alert('Não foi possível marcar: ' + e.message); });
     }
 
     function desmarcarEp(epId) {
@@ -1193,7 +1182,7 @@
             .then(function () { return recarregar(); })
             .then(function () {
                 if (!elModalEps.hidden) desenharEps();
-                avisar('Episódio desmarcado.');
+                avisar('Registro excluído.');
             })
             .catch(function (e) { alert('Não foi possível desmarcar: ' + e.message); });
     }
@@ -1264,8 +1253,8 @@
     }
 
     // botão COLAR TUDO (série, temporada, episódio, título, duração)
-    if (btnColarTudo) {
-        btnColarTudo.addEventListener('click', abrirColarTudo);
+    if (btnToggleColar) {
+        btnToggleColar.addEventListener('click', alternarColarTudo);
     }
     if (btnAplicarColarTudo) {
         btnAplicarColarTudo.addEventListener('click', function () { aplicarColarTudo(colarTudoTexto.value); });
@@ -1325,8 +1314,8 @@
         else if (acao === 'abrirEps') abrirEps(id);
         else if (acao === 'editarUltimo') editarUltimoEpisodio(id);
         else if (acao === 'anotar') { fecharModalEps(); abrirAnotar(id); }
-        else if (acao === 'marcarAte') marcarAte(id);
-        else if (acao === 'marcarSelecionados') marcarSelecionados(id);
+        else if (acao === 'editarEp') editarEp(botao.getAttribute('data-ep'));
+        else if (acao === 'excluirEp') excluirEp(botao.getAttribute('data-ep'));
         else if (acao === 'desmarcarEp') desmarcarEp(botao.getAttribute('data-ep'));
     }
 
