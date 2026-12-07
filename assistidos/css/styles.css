@@ -1460,3 +1460,172 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     letter-spacing: .02em;
 }
 .versao:hover { opacity: .8; }
+
+/* ==================================================================
+   v5.0.0 — carrossel de cards, versão no header, histórico enxuto,
+   modal de anotar reorganizado e avisos dentro do modal
+   ================================================================== */
+
+/* ---- versão no header ---- */
+.versao-header {
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: .7rem;
+    color: var(--texto-fraco);
+    opacity: .55;
+    margin-right: 12px;
+    cursor: default;
+    letter-spacing: .02em;
+}
+.versao-header:hover { opacity: .95; }
+
+/* ---- carrossel ---- */
+.carrossel { position: relative; display: flex; align-items: stretch; gap: 8px; }
+.carrossel .cards-carrossel {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    transition: transform .35s ease;
+    will-change: transform;
+}
+.pagina-carrossel {
+    flex: 0 0 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-content: start;
+}
+@media (max-width: 700px) {
+    .pagina-carrossel { grid-template-columns: minmax(0, 1fr); }
+}
+.carrossel-seta {
+    align-self: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-forte);
+    border-radius: 50%;
+    background: var(--bg-alt);
+    color: var(--texto);
+    cursor: pointer;
+    font-size: .8rem;
+    transition: background .15s, opacity .15s;
+}
+.carrossel-seta:hover:not(:disabled) { background: rgba(127, 127, 127, .18); }
+.carrossel-seta:disabled { opacity: .25; cursor: default; }
+.carrossel-seta[hidden] { display: none; }
+
+/* ---- progresso do card: mais legível ---- */
+.progresso-texto {
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--texto);
+    letter-spacing: .01em;
+}
+.progresso-texto span:last-child { font-weight: 600; color: var(--acento, #a855f7); }
+.dica-total { opacity: .75; font-size: .8rem; font-style: normal; }
+
+/* ---- histórico enxuto: sem coluna Série, duração mais larga ---- */
+#tabelaEps .linha-ep,
+#ultimosEps .linha-ep {
+    grid-template-columns: 112px 56px 68px minmax(0, 1fr) 104px 116px 68px;
+}
+#tabelaEps .linha-ep,
+#ultimosEps .linha-ep {
+    border-bottom: 1px solid rgba(127, 127, 127, .12);
+    padding: 7px 4px;
+}
+#tabelaEps .linha-ep:last-child,
+#ultimosEps .linha-ep:last-child { border-bottom: 0; }
+.sep-serie {
+    border-top: 1px solid var(--border-forte);
+    margin-top: 18px;
+    padding-top: 10px;
+}
+.sep-serie span { font-weight: 700; color: var(--texto); opacity: .9; }
+.sep-serie::after { display: none; }
+
+/* ---- modal de anotar: bloco de colar + grades ---- */
+.bloco-colar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    grid-column: 1 / -1;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: rgba(127, 127, 127, .06);
+    margin-bottom: 6px;
+}
+.bloco-colar input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #ffffff;
+    color: #4b5563;
+    font-size: .8rem;
+    font-family: 'Fira Code', ui-monospace, monospace;
+}
+.bloco-colar input:focus { outline: none; border-color: var(--acento); }
+.btn-icone-colar {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-forte);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--texto-mudo);
+    cursor: pointer;
+    font-size: .8rem;
+    transition: color .15s, background .15s;
+}
+.btn-icone-colar:hover { color: var(--texto); background: rgba(127, 127, 127, .14); }
+
+.linha-campos { display: grid; gap: 12px; grid-column: 1 / -1; }
+.linha-campos.linha-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.linha-campos.linha-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.linha-campos .campo { margin: 0; }
+@media (max-width: 560px) {
+    .linha-campos.linha-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .linha-campos.linha-3 .campo:first-child { grid-column: 1 / -1; }
+}
+
+/* ---- botão salvar com spinner ---- */
+.btn-salvar { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 170px; justify-content: center; }
+.btn-salvar .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, .35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: girar .7s linear infinite;
+}
+.btn-salvar .spinner[hidden] { display: none; }
+.btn-salvar.salvando { opacity: .85; cursor: progress; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ---- avisos dentro do modal ---- */
+.aviso-no-modal {
+    grid-column: 1 / -1;
+    margin: 4px 0 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(34, 197, 94, .14);
+    border: 1px solid rgba(34, 197, 94, .35);
+    color: #86efac;
+    font-size: .8rem;
+}
+.aviso-no-modal.erro {
+    background: rgba(248, 113, 113, .14);
+    border-color: rgba(248, 113, 113, .35);
+    color: #fca5a5;
+}
+.aviso-no-modal[hidden] { display: none; }
