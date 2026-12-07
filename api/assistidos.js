@@ -472,6 +472,30 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: 'success', episodio: ep, obra: obraLimpa });
     }
 
+    // ---- editar um episódio já anotado ----
+    if (acao === 'editarEp') {
+      const ep = eps.find(e => e.id === dados.id);
+      if (!ep) return res.status(404).json({ status: 'error', message: 'Registro não encontrado.' });
+
+      const temporada = inteiro(dados.temporada) || ep.temporada;
+      const episodio = inteiro(dados.episodio) || ep.episodio;
+      const seg = dados.segundos === undefined || dados.segundos === null || dados.segundos === ''
+        ? (inteiro(dados.duracaoMin) * 60 || ep.duracaoSeg)
+        : inteiro(dados.segundos);
+
+      ep.temporada = temporada;
+      ep.episodio = episodio;
+      ep.data = dataISO(dados.data) || ep.data;
+      ep.nome = dados.nome === undefined ? ep.nome : texto(dados.nome);
+      ep.plataforma = dados.plataforma === undefined ? ep.plataforma : texto(dados.plataforma);
+      ep.duracaoSeg = seg;
+      ep.duracaoMin = Math.round(seg / 60);
+
+      await gravarLinha(sheets, spreadsheetId, ABA_EPS, ep._linha, linhaEpisodio(ep));
+      const { _linha: _le, ...epLimpo } = ep;
+      return res.status(200).json({ status: 'success', episodio: epLimpo });
+    }
+
     // ---- desmarcar um episódio ----
     if (acao === 'desmarcarEp') {
       const ep = eps.find(e => e.id === dados.id);
@@ -496,14 +520,19 @@ export default async function handler(req, res) {
       if (!obra) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
       const temporada = inteiro(dados.temporada) || 1;
       const ate = inteiro(dados.episodio);
-      if (ate <= 0) return res.status(400).json({ status: 'error', message: 'Informe o episódio.' });
+      const temLista = Array.isArray(dados.episodios) && dados.episodios.length;
+      if (!temLista && ate <= 0) return res.status(400).json({ status: 'error', message: 'Informe o episódio.' });
 
       const meus = eps.filter(e => e.obraId === obra.id);
       const jaVistos = new Set(meus.filter(e => e.temporada === temporada).map(e => e.episodio));
       const dataBase = dataISO(dados.data) || hojeISO();
       const duracao = inteiro(dados.duracaoMin) || 0;
+      // lista explícita de episódios (opcional) ou "de 1 até X"
+      const lista = Array.isArray(dados.episodios) && dados.episodios.length
+        ? dados.episodios.map(n => inteiro(n)).filter(n => n > 0)
+        : Array.from({ length: ate }, (_, i) => i + 1);
       const novas = [];
-      for (let n = 1; n <= ate; n++) {
+      for (const n of lista) {
         if (jaVistos.has(n)) continue;
         novas.push({
           id: novoIdEpisodio([...eps, ...novas]),

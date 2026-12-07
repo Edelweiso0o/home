@@ -406,6 +406,15 @@
         return item.tipo !== 'filme' && item.tipo !== 'documentario';
     }
 
+    // Episódios únicos (T+E), ignorando reassistidas: é o que conta como progresso.
+    function epsUnicos(item) {
+        var vistos = {};
+        (item.episodios || []).forEach(function (e) {
+            vistos['T' + e.temporada + 'E' + e.episodio] = true;
+        });
+        return Object.keys(vistos).length;
+    }
+
     function minutosObra(item) {
         var soma = 0;
         (item.episodios || []).forEach(function (e) {
@@ -416,7 +425,7 @@
 
     function pctObra(item) {
         var total = parseInt(item.epTotal, 10) || 0;
-        var vistos = (item.episodios || []).length;
+        var vistos = epsUnicos(item);
         if (total > 0) return Math.min(100, Math.round((vistos / total) * 100));
         return 0;
     }
@@ -456,7 +465,7 @@
     function proximoEpisodio(item) {
         var eps = item.episodios || [];
         var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
-        if (total > 0 && eps.length >= total) return null;
+        if (total > 0 && epsUnicos(item) >= total) return null;
         if (!eps.length) return { temporada: parseInt(item.temporada, 10) || 1, episodio: 1 };
         var maior = eps.slice().sort(function (a, b) {
             return (b.temporada - a.temporada) || (b.episodio - a.episodio);
@@ -477,7 +486,7 @@
 
     var itens = [];
     var filtros = { busca: '', tipo: '', status: '', mes: '', ordem: 'recentes' };
-    var filtrosAgora = { busca: '', tipo: '', plataforma: '', ordem: 'recentes' };
+    var filtrosAgora = { busca: '', tipo: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
     var episodiosAbertos = null;
 
     var elAgora = document.getElementById('telaAgora');
@@ -495,6 +504,7 @@
     var elFiltroAgoraTipo = document.getElementById('filtroAgoraTipo');
     var elFiltroAgoraPlataforma = document.getElementById('filtroAgoraPlataforma');
     var elFiltroAgoraOrdem = document.getElementById('filtroAgoraOrdem');
+    var elFiltroAgoraMes = document.getElementById('filtroAgoraMes');
 
     function acharItem(id) {
         for (var i = 0; i < itens.length; i++) if (itens[i].id === id) return itens[i];
@@ -503,10 +513,15 @@
 
     // ---- tela 1: assistindo agora ----
     function obrasDoMes() {
-        var mes = mesAtual();
+        var mes = filtrosAgora.mes;   // '' = qualquer mês
         return itens.filter(function (item) {
-            var temNoMes = (item.episodios || []).some(function (e) { return String(e.data || '').slice(0, 7) === mes; });
-            if (!(temNoMes || item.status === 'assistindo')) return false;
+            if (mes) {
+                // mês escolhido: só obras com ALGUM episódio assistido nesse mês
+                var temNoMes = (item.episodios || []).some(function (e) { return String(e.data || '').slice(0, 7) === mes; });
+                if (!temNoMes) return false;
+            } else if (item.status !== 'assistindo') {
+                return false;
+            }
             if (filtrosAgora.tipo && item.tipo !== filtrosAgora.tipo) return false;
             if (filtrosAgora.plataforma && normalizar(item.onde) !== normalizar(filtrosAgora.plataforma)) return false;
             if (filtrosAgora.busca) {
@@ -540,14 +555,17 @@
             '<span class="ep-min mono">' + escaparHTML(duracaoSegEp(e, t.obra) ? segParaHMS(duracaoSegEp(e, t.obra)) : '—') + '</span>' +
             '<span class="ep-plat">' + escaparHTML(e.plataforma || '—') + '</span>' +
             (comObra ? '<span class="ep-ano mono">' + escaparHTML(ano || '—') + '</span>' : '') +
-            '<button type="button" class="btn-perigo" data-acao="desmarcarEp" data-ep="' + escaparHTML(e.id) + '" title="Desmarcar">' +
-                '<i class="fa-solid fa-rotate-left"></i></button>' +
+            '<span class="ep-acoes">' +
+                (comObra ? '' : '<input type="checkbox" class="ep-sel" data-ep="' + escaparHTML(e.id) + '" aria-label="Selecionar">') +
+                '<button type="button" class="btn-perigo" data-acao="desmarcarEp" data-ep="' + escaparHTML(e.id) + '" title="Desmarcar (apagar este registro)">' +
+                    '<i class="fa-solid fa-rotate-left"></i></button>' +
+            '</span>' +
         '</div>';
     }
 
     function cardAgoraHTML(item) {
         var eps = item.episodios || [];
-        var vistos = eps.length;
+        var vistos = epsUnicos(item);
         var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
         var pct = pctObra(item);
         var prox = proximoEpisodio(item);
@@ -570,12 +588,17 @@
         }
 
         var ultimoHTML = ult
-            ? '<p class="ultimo-ep"><i class="fa-solid fa-check"></i> ' +
-                '<b>T' + escaparHTML(ult.temporada) + 'E' + escaparHTML(ult.episodio) + '</b> ' +
-                (ult.nome ? escaparHTML(ult.nome) : '<span class="fraco">sem título</span>') +
-                ' <span class="fraco">· ' + escaparHTML(dataBR(ult.data)) + ' · ' + escaparHTML(duracaoSegEp(ult, item) ? segParaHMS(duracaoSegEp(ult, item)) : '—') + '</span>' +
-              '</p>'
-            : '<p class="ultimo-ep fraco">nenhum episódio anotado ainda</p>';
+            ? '<div class="ultimo-ep">' +
+                '<span class="ultimo-ep-titulo">' +
+                    '<i class="fa-solid fa-check"></i> ' +
+                    '<b>T' + escaparHTML(ult.temporada) + 'E' + escaparHTML(ult.episodio) + '</b> ' +
+                    (ult.nome ? escaparHTML(ult.nome) : '<span class="fraco">sem título</span>') +
+                '</span>' +
+                '<span class="ultimo-ep-data fraco">' + escaparHTML(dataBR(ult.data)) +
+                    (duracaoSegEp(ult, item) ? ' · ' + escaparHTML(segParaHMS(duracaoSegEp(ult, item))) : '') +
+                '</span>' +
+              '</div>'
+            : '<div class="ultimo-ep fraco">nenhum episódio anotado ainda</div>';
 
         var botaoPrincipal = prox
             ? '<button type="button" class="btn btn-check btn-grande" data-acao="anotar" data-id="' + escaparHTML(item.id) + '">' +
@@ -601,6 +624,10 @@
                     '<button type="button" class="btn btn-ghost btn-mini" data-acao="abrirEps" data-id="' + escaparHTML(item.id) + '">' +
                         '<i class="fa-solid fa-list-ol"></i> episódios (' + vistos + ')' +
                     '</button>' +
+                    '<button type="button" class="btn btn-ghost btn-mini" data-acao="editarUltimo" data-id="' + escaparHTML(item.id) + '"' +
+                        (ult ? '' : ' disabled') + ' title="Editar o último episódio anotado">' +
+                        '<i class="fa-solid fa-pen"></i> editar' +
+                    '</button>' +
                 '</div>' +
             '</article>';
     }
@@ -624,17 +651,29 @@
                     }).join('');
         }
 
-        var mes = mesAtual();
+        // seletor de meses (default = mês atual)
+        if (elFiltroAgoraMes) {
+            var meses = mesesComRegistro();
+            var atual = filtrosAgora.mes;
+            if (atual && meses.indexOf(atual) === -1) meses.unshift(atual);
+            elFiltroAgoraMes.innerHTML = '<option value="">Qualquer mês</option>' +
+                meses.map(function (m) {
+                    return '<option value="' + m + '"' + (m === atual ? ' selected' : '') + '>' + escaparHTML(nomeMes(m)) + '</option>';
+                }).join('');
+        }
+
+        var mes = filtrosAgora.mes;
         var epsMes = 0, minMes = 0;
         itens.forEach(function (i) {
             (i.episodios || []).forEach(function (e) {
-                if (String(e.data || '').slice(0, 7) !== mes) return;
+                if (mes && String(e.data || '').slice(0, 7) !== mes) return;
                 epsMes++;
-                minMes += parseInt(e.minutos, 10) || parseInt(i.epDuracaoMin, 10) || 0;
+                minMes += Math.round(duracaoSegEp(e, i) / 60);
             });
         });
         document.getElementById('agoraSub').textContent =
-            nomeMes(mes) + ' · ' + epsMes + (epsMes === 1 ? ' episódio' : ' episódios') + ' · ' + fmtHoras(minMes);
+            (mes ? nomeMes(mes) : 'todos os meses') + ' · ' + epsMes +
+            (epsMes === 1 ? ' episódio' : ' episódios') + ' · ' + fmtHoras(minMes);
 
         var todos = [];
         itens.forEach(function (i) {
@@ -873,6 +912,8 @@
     var elFormAnotar = document.getElementById('formAnotar');
     var elErroAnotar = document.getElementById('erroAnotar');
 
+    var epEmEdicao = null;   // id do registro sendo editado (null = anotando novo)
+
     var anotar = {
         obra: document.getElementById('anotarObra'),
         temp: document.getElementById('anotarTemp'),
@@ -891,7 +932,8 @@
     var btnAplicarColarTudo = document.getElementById('btnAplicarColarTudo');
     var btnCancelarColarTudo = document.getElementById('btnCancelarColarTudo');
 
-    function abrirAnotar(obraId) {
+    function abrirAnotar(obraId, epParaEditar) {
+        epEmEdicao = epParaEditar || null;
         var candidatas = itens.filter(function (i) { return ehSerie(i) && i.status !== 'completo'; });
         if (!candidatas.length) candidatas = itens.filter(ehSerie);
         if (!candidatas.length) {
@@ -910,10 +952,42 @@
         anotar.nome.value = '';
         if (elErroAnotar) elErroAnotar.hidden = true;
 
-        preencherAnotarPelaObra();
+        var tituloModal = document.getElementById('anotarTitulo');
+        var botaoSalvar = elFormAnotar.querySelector('button[type="submit"]');
+
+        if (epEmEdicao) {
+            // ---- modo edição: carrega o registro escolhido ----
+            anotar.obra.value = epEmEdicao.obraId;
+            if (tituloModal) tituloModal.innerHTML = '<i class="fa-solid fa-pen"></i> Editar episódio';
+            anotar.temp.value = epEmEdicao.temporada;
+            anotar.ep.value = epEmEdicao.episodio;
+            anotar.nome.value = epEmEdicao.nome || '';
+            anotar.duracao.value = duracaoSegEp(epEmEdicao, acharItem(epEmEdicao.obraId))
+                ? segParaHMS(duracaoSegEp(epEmEdicao, acharItem(epEmEdicao.obraId))) : '';
+            anotar.data.value = epEmEdicao.data || hojeISO();
+            anotar.plataforma.value = epEmEdicao.plataforma || '';
+            anotar.obra.disabled = true;
+            if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
+            if (btnColarTudo) btnColarTudo.hidden = true;
+        } else {
+            if (tituloModal) tituloModal.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Anotar episódio';
+            anotar.obra.disabled = false;
+            if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar episódio';
+            if (btnColarTudo) btnColarTudo.hidden = false;
+            preencherAnotarPelaObra();
+        }
+
         fecharColarTudo();
         elModalAnotar.hidden = false;
         setTimeout(function () { anotar.ep.focus(); anotar.ep.select(); }, 30);
+    }
+
+    function editarUltimoEpisodio(obraId) {
+        var item = acharItem(obraId);
+        if (!item) return;
+        var ult = ultimoEpisodio(item);
+        if (!ult) { avisar('Essa série ainda não tem episódio anotado.'); return; }
+        abrirAnotar(obraId, ult);
     }
 
     function preencherAnotarPelaObra() {
@@ -926,7 +1000,12 @@
         anotar.plataforma.value = item.onde || '';
     }
 
-    function fecharAnotar() { elModalAnotar.hidden = true; }
+    function fecharAnotar() {
+        elModalAnotar.hidden = true;
+        epEmEdicao = null;
+        if (anotar.obra) anotar.obra.disabled = false;
+        if (btnColarTudo) btnColarTudo.hidden = false;
+    }
 
     function mostrarErroAnotar(msg) {
         if (!elErroAnotar) return;
@@ -949,6 +1028,30 @@
         if (!episodio || episodio < 1) { mostrarErroAnotar('Informe o número do episódio.'); return; }
         if (!duracaoSeg || duracaoSeg < 1) { mostrarErroAnotar('Informe a duração exata no formato hh:mm:ss (ex: 00:47:00).'); return; }
         if (!data) { mostrarErroAnotar('Informe a data em que assistiu.'); return; }
+
+        if (epEmEdicao) {
+            var corpoEdit = {
+                acao: 'editarEp',
+                id: epEmEdicao.id,
+                temporada: temporada,
+                episodio: episodio,
+                nome: anotar.nome.value.trim(),
+                segundos: duracaoSeg,
+                data: data,
+                plataforma: anotar.plataforma.value.trim()
+            };
+            var btnEd = elFormAnotar.querySelector('button[type="submit"]');
+            if (btnEd) btnEd.disabled = true;
+            reqAPI('POST', corpoEdit)
+                .then(function () { return recarregar(); })
+                .then(function () {
+                    fecharAnotar();
+                    avisar('T' + temporada + 'E' + episodio + ' atualizado.');
+                })
+                .catch(function (e) { mostrarErroAnotar(e.message); })
+                .then(function () { if (btnEd) btnEd.disabled = false; });
+            return;
+        }
 
         var corpo = {
             acao: 'marcarEp',
@@ -1017,10 +1120,18 @@
             '<button type="button" class="btn btn-check" data-acao="anotar" data-id="' + escaparHTML(item.id) + '">' +
                 '<i class="fa-solid fa-circle-plus"></i> Anotar episódio' +
             '</button>' +
-            '<button type="button" class="btn btn-ghost btn-mini" data-acao="marcarAte" data-id="' + escaparHTML(item.id) + '">' +
-                '<i class="fa-solid fa-forward"></i> marcar 1 até o episódio X' +
+            '<button type="button" class="btn btn-ghost btn-mini" data-acao="marcarSelecionados" data-id="' + escaparHTML(item.id) + '">' +
+                '<i class="fa-solid fa-check-double"></i> marcar selecionados' +
             '</button>' +
-        '</div>';
+            '<button type="button" class="btn btn-ghost btn-mini" data-acao="marcarAte" data-id="' + escaparHTML(item.id) + '">' +
+                '<i class="fa-solid fa-forward"></i> marcar até o episódio X' +
+            '</button>' +
+        '</div>' +
+        '<p class="dica-modal fraco">' +
+            '<b>marcar até o episódio X</b>: registra de uma vez todos os episódios da temporada do 1 até o X ' +
+            '(para quem já viu vários de uma vez). <b>desmarcar</b> (o ↺ de cada linha) apaga só aquele registro, ' +
+            'para quando você anotou errado.' +
+        '</p>';
 
         var listaHTML = eps.length
             ? '<div class="linha-ep linha-ep-cab"><span>T/E</span><span>Episódio</span><span>Data</span><span>Duração</span><span>Plataforma</span><span></span></div>' +
@@ -1044,6 +1155,37 @@
         }).then(function () { return recarregar(); })
           .then(function () { desenharEps(); avisar('Episódios marcados até T' + p.temporada + 'E' + ate + '.'); })
           .catch(function (e) { alert('Não foi possível marcar: ' + e.message); });
+    }
+
+    function marcarSelecionados(obraId) {
+        var item = acharItem(obraId);
+        if (!item) return;
+        var marcados = elModalEps.querySelectorAll('.ep-sel:checked');
+        if (!marcados.length) { avisar('Marque pelo menos um episódio na lista.'); return; }
+        var porTemp = {};
+        Array.prototype.forEach.call(marcados, function (cx) {
+            var id = cx.getAttribute('data-ep');
+            var ep = null;
+            (item.episodios || []).forEach(function (e) { if (e.id === id) ep = e; });
+            if (!ep) return;
+            if (!porTemp[ep.temporada]) porTemp[ep.temporada] = [];
+            porTemp[ep.temporada].push(ep.episodio);
+        });
+        var temps = Object.keys(porTemp);
+        if (!temps.length) return;
+        // por enquanto envia temporada a temporada
+        var seq = Promise.resolve();
+        temps.forEach(function (t) {
+            seq = seq.then(function () {
+                return reqAPI('POST', {
+                    acao: 'marcarAte', obraId: obraId, temporada: parseInt(t, 10),
+                    episodios: porTemp[t], data: hojeISO(), duracaoMin: item.epDuracaoMin || 0
+                });
+            });
+        });
+        seq.then(function () { return recarregar(); })
+           .then(function () { desenharEps(); avisar('Episódios selecionados marcados de novo.'); })
+           .catch(function (e) { alert('Não foi possível marcar: ' + e.message); });
     }
 
     function desmarcarEp(epId) {
@@ -1181,8 +1323,10 @@
         if (acao === 'editar') abrirModalObra(acharItem(id));
         else if (acao === 'remover') removerItem(id);
         else if (acao === 'abrirEps') abrirEps(id);
+        else if (acao === 'editarUltimo') editarUltimoEpisodio(id);
         else if (acao === 'anotar') { fecharModalEps(); abrirAnotar(id); }
         else if (acao === 'marcarAte') marcarAte(id);
+        else if (acao === 'marcarSelecionados') marcarSelecionados(id);
         else if (acao === 'desmarcarEp') desmarcarEp(botao.getAttribute('data-ep'));
     }
 
@@ -1196,10 +1340,12 @@
     if (elFiltroAgoraTipo) elFiltroAgoraTipo.addEventListener('change', function () { filtrosAgora.tipo = elFiltroAgoraTipo.value; desenharAgora(); });
     if (elFiltroAgoraPlataforma) elFiltroAgoraPlataforma.addEventListener('change', function () { filtrosAgora.plataforma = elFiltroAgoraPlataforma.value; desenharAgora(); });
     if (elFiltroAgoraOrdem) elFiltroAgoraOrdem.addEventListener('change', function () { filtrosAgora.ordem = elFiltroAgoraOrdem.value; desenharAgora(); });
+    if (elFiltroAgoraMes) elFiltroAgoraMes.addEventListener('change', function () { filtrosAgora.mes = elFiltroAgoraMes.value; desenharAgora(); });
     var btnLimparAgora = document.getElementById('btnLimparAgora');
     if (btnLimparAgora) btnLimparAgora.addEventListener('click', function () {
-        filtrosAgora = { busca: '', tipo: '', plataforma: '', ordem: 'recentes' };
+        filtrosAgora = { busca: '', tipo: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
         if (elBuscaAgora) elBuscaAgora.value = '';
+        if (elFiltroAgoraMes) elFiltroAgoraMes.value = mesAtual();
         if (elFiltroAgoraTipo) elFiltroAgoraTipo.value = '';
         if (elFiltroAgoraPlataforma) elFiltroAgoraPlataforma.value = '';
         if (elFiltroAgoraOrdem) elFiltroAgoraOrdem.value = 'recentes';

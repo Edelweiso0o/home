@@ -1202,3 +1202,78 @@ html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: no
     flex-wrap: wrap;
 }
 .colar-tudo-dica { font-size: .72rem; margin-left: auto; }
+
+/* ==================================================================
+   v3.1 — ajustes do card, ícone do calendário e colar discreto
+   ================================================================== */
+
+/* ícone do calendário visível no tema escuro */
+input[type="date"] {
+    color-scheme: dark;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) brightness(1.2);
+    opacity: .85;
+    cursor: pointer;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+/* último episódio: título numa linha, data/duração na de baixo */
+.card .ultimo-ep {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
+    font-size: .86rem;
+    margin: 8px 0 0;
+}
+.card .ultimo-ep-titulo {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.card .ultimo-ep-titulo i { color: #46b17b; margin-right: 2px; }
+.card .ultimo-ep-data { font-size: .78rem; }
+
+/* botão colar tudo: discreto, só o ícone até passar o mouse */
+#btnColarTudo {
+    opacity: .55;
+    border-color: transparent;
+    background: transparent;
+    padding: 4px 8px;
+    font-size: .72rem;
+}
+#btnColarTudo:hover { opacity: 1; border-color: var(--border); }
+
+/* caixa de colar tudo mais baixa e discreta */
+.colar-tudo-caixa {
+    padding: 8px 10px;
+    border-style: solid;
+    border-color: var(--border);
+    background: transparent;
+}
+.colar-tudo-caixa label { font-size: .7rem; opacity: .6; }
+.colar-tudo-caixa textarea {
+    min-height: 92px;
+    font-size: .78rem;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, .04);
+    color: var(--texto);
+    border-color: var(--border);
+}
+.colar-tudo-caixa textarea::placeholder { color: var(--texto-mudo); }
+
+/* marcar/desmarcar no modal de episódios */
+.dica-modal {
+    font-size: .74rem;
+    line-height: 1.5;
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    border-left: 2px solid var(--border-forte);
+    background: rgba(127, 127, 127, .05);
+    border-radius: 0 6px 6px 0;
+}
+.ep-acoes { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.ep-sel { width: 15px; height: 15px; accent-color: var(--acento); cursor: pointer; }
