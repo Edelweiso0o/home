@@ -1368,3 +1368,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 /* botões de ação da linha do modal de episódios: alvo de clique maior */
 #epsConteudo .ep-acoes { gap: 4px; }
 #epsConteudo .btn-icone-acao { width: 30px; height: 30px; }
+
+/* v3.6 — o modal de anotar/editar tem que ficar visível acima de tudo */
+#modalAnotar { z-index: 2000 !important; }
+#modalAnotar[hidden] { display: none !important; }
+#modalEps { z-index: 300 !important; }
+#modalObra { z-index: 300 !important; }
