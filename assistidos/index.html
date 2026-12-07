@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=3.6.0">
+    <link rel="stylesheet" href="css/styles.css?v=4.0.0">
 </head>
 <body>
 
@@ -30,9 +30,6 @@
                 </div>
             </div>
             <div class="header-right">
-                <button type="button" class="btn btn-check" id="btnAnotar">
-                    <i class="fa-solid fa-circle-plus"></i> Anotar episódio
-                </button>
                 <button type="button" class="btn btn-primary" id="btnNovaSerie">
                     <i class="fa-solid fa-plus"></i> Nova série
                 </button>
@@ -257,24 +254,27 @@
                 </button>
             </div>
             <form id="formAnotar" class="modal-body" novalidate>
-                <div class="colar-tudo-linha">
-                    <button type="button" class="btn btn-ghost btn-mini" id="btnToggleColar" title="Colar série, temporada, episódio, título e duração">
-                        <i class="fa-solid fa-paste"></i> colar tudo
-                        <i class="fa-solid fa-chevron-down" id="icoToggleColar"></i>
+                <div class="colar-tudo-campo">
+                    <input type="text" id="colarTudoTexto" autocomplete="off" spellcheck="false" aria-label="Colar dados do episódio">
+                    <button type="button" class="btn-icone-colar" id="btnToggleColar" title="Colar da área de transferência">
+                        <i class="fa-solid fa-paste"></i>
                     </button>
-                    <button type="button" class="btn btn-ghost btn-mini" id="btnAplicarColarTudo" hidden>
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> preencher campos
+                    <button type="button" class="btn-icone-colar" id="btnAplicarColarTudo" title="Preencher os campos">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
                     </button>
-                    <button type="button" class="btn btn-ghost btn-mini" id="btnCancelarColarTudo" hidden>cancelar</button>
-                </div>
-                <div class="colar-tudo-caixa" id="caixaColarTudo" hidden>
-                    <textarea id="colarTudoTexto" rows="5" spellcheck="false"
-                        placeholder="The Office&#10;1&#10;2&#10;Diversity Day&#10;00:21:53"></textarea>
                 </div>
 
-                <div class="campo campo-full">
+                <div class="campo">
+                    <label for="anotarData">Data em que assisti *</label>
+                    <input type="date" id="anotarData" required>
+                </div>
+                <div class="campo">
                     <label for="anotarObra">Série / anime *</label>
                     <select id="anotarObra" required></select>
+                </div>
+                <div class="campo">
+                    <label for="anotarAno">Ano</label>
+                    <input type="number" id="anotarAno" min="1900" max="2100" step="1" placeholder="Ex: 2004">
                 </div>
                 <div class="campo">
                     <label for="anotarTemp">Temporada *</label>
@@ -298,16 +298,15 @@
                     <input type="text" id="anotarDuracao" inputmode="numeric" maxlength="8" placeholder="00:47:00" autocomplete="off" required>
                 </div>
                 <div class="campo">
-                    <label for="anotarData">Data em que assisti *</label>
-                    <input type="date" id="anotarData" required>
-                </div>
-                <div class="campo">
                     <label for="anotarPlataforma">Plataforma</label>
                     <input type="text" id="anotarPlataforma" maxlength="40" placeholder="Ex: Disney+">
                 </div>
                 <p class="erro" id="erroAnotar" hidden></p>
                 <div class="campo-full acoes-modal">
-                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Salvar episódio</button>
+                    <button type="submit" class="btn btn-primary" id="btnSalvarAnotar">
+                        <i class="fa-solid fa-check"></i> <span class="rotulo-btn">Salvar episódio</span>
+                        <i class="fa-solid fa-circle-notch girando" hidden></i>
+                    </button>
                 </div>
             </form>
         </div>
@@ -331,6 +330,10 @@
         </div>
     </div>
 
+    <footer class="app-rodape">
+        <span id="versaoApp" class="versao" title=""></span>
+    </footer>
+
     <div class="toast" id="toast" hidden role="status" aria-live="polite">
         <span id="toastTexto"></span>
         <button type="button" id="toastDesfazer"><i class="fa-solid fa-rotate-left"></i> Desfazer</button>
@@ -348,6 +351,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=3.6.0"></script>
+    <script src="js/main.js?v=4.0.0"></script>
 </body>
 </html>

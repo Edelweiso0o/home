@@ -214,44 +214,90 @@
     }
 
     // ---- colar tudo: série / temporada / episódio / título / duração ----
+    var RE_DURACAO_LINHA = /^(\d{1,2}:\d{2}(:\d{2})?|\d{1,2}\s*h(\s*\d{1,2}\s*m?)?(\s*\d{1,2}\s*s)?|\d{1,2}\s*(h|hs|hora|horas|m|min|mins|minuto|minutos|s|seg|segundos?)|\d{1,2}\s*m\s*\d{1,2}\s*s?|\d{1,2}\s*min\s*\d{1,2}\s*s?)$/i;
+    var RE_DATA = /^(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}-\d{1,2}-\d{1,2})$/;
+
+    // aceita 07/12/2026, 7/12/2026, 2026-12-07, 07-12-2026 e devolve ISO (YYYY-MM-DD)
+    function dataDaLinha(l) {
+        var m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/.exec(l);
+        if (m) {
+            var d = parseInt(m[1], 10), mo = parseInt(m[2], 10), a = parseInt(m[3], 10);
+            if (a < 100) a += 2000;
+            return a + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2);
+        }
+        m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(l);
+        if (m) return m[1] + '-' + ('0' + parseInt(m[2], 10)).slice(-2) + '-' + ('0' + parseInt(m[3], 10)).slice(-2);
+        return '';
+    }
+
+    // Lê o texto colado. Ordem preferida das linhas:
+    // data > série > ano > temporada > episódio > título > duração > plataforma
+    // (a 1ª linha também pode vir com tudo junto: "07/12/2026 · House · 2004 · T1E2 · Paternidade · 00:43:16 · HBO Max")
     function interpretarColarTudo(txt) {
-        var linhas = String(txt || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l !== ''; });
-        var out = { titulo: '', temporada: null, episodio: null, nome: '', duracao: '' };
-        if (!linhas.length) return out;
+        var bruto = String(txt || '').trim();
+        var out = { titulo: '', ano: null, temporada: null, episodio: null, nome: '', duracao: '', data: '', plataforma: '' };
+        if (!bruto) return out;
 
-        // 1ª linha que não for número nem duração = nome da série
-        var resto = [];
-        linhas.forEach(function (l, i) {
-            if (i === 0) { out.titulo = l; return; }
-            resto.push(l);
-        });
+        var linhas = bruto.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l !== ''; });
 
-        // procura padrões conhecidos em qualquer ordem depois do título
-        resto.forEach(function (l) {
-            var mDur = /^(\d{1,2}:\d{2}(:\d{2})?|\d{1,2}h\s*\d{1,2}m?(\s*\d{1,2}s)?|\d{1,2}\s*(min|m|h|s|hora|minuto|segundo)[a-z]*)$/i;
-            if (mDur.test(l)) {
-                if (!out.duracao) { out.duracao = l; return; }
-            }
-            // "T2E5" ou "2x05"
+        // várias infos numa linha só: quebra por · | ; ou tabulação
+        if (linhas.length === 1 && /[·|;\t]/.test(bruto)) {
+            linhas = bruto.split(/\s*[·|;\t]\s*/).map(function (l) { return l.trim(); }).filter(Boolean);
+        }
+
+        var restantes = [];
+        linhas.forEach(function (l) {
+            if (!out.data) { var dt = dataDaLinha(l); if (dt) { out.data = dt; return; } }
+            if (!out.duracao && RE_DURACAO_LINHA.test(l)) { out.duracao = l; return; }
             var mTE = /^t?(\d{1,2})\s*[ex]\s*(\d{1,3})$/i.exec(l);
             if (mTE) { out.temporada = parseInt(mTE[1], 10); out.episodio = parseInt(mTE[2], 10); return; }
             var mX = /^(\d{1,2})\s*x\s*(\d{1,3})$/i.exec(l);
             if (mX) { out.temporada = parseInt(mX[1], 10); out.episodio = parseInt(mX[2], 10); return; }
-            // temporada / episódio em "Temporada 2", "Episódio 5", "S2", "E5"
             var mTemp = /^(temporada|season|temp\.?|t)\s*(\d{1,2})$/i.exec(l);
             if (mTemp) { out.temporada = parseInt(mTemp[2], 10); return; }
             var mEp = /^(epis[oó]dio|episode|ep\.?|e)\s*(\d{1,3})$/i.exec(l);
             if (mEp) { out.episodio = parseInt(mEp[2], 10); return; }
-            // número puro: o primeiro é temporada, o segundo é episódio
-            if (/^\d{1,3}$/.test(l)) {
+            if (/^\d{1,4}$/.test(l)) {
                 var n = parseInt(l, 10);
+                if (n >= 1900 && n <= 2100) {
+                    // primeiro número de 4 dígitos é o ano; um segundo número nessa faixa é episódio
+                    if (out.ano === null) { out.ano = n; return; }
+                    if (out.episodio === null) { out.episodio = n; return; }
+                }
                 if (out.temporada === null) { out.temporada = n; return; }
                 if (out.episodio === null) { out.episodio = n; return; }
             }
-            // o que sobrar é o título do episódio
-            if (!out.nome) { out.nome = l; return; }
-            out.nome += ' ' + l;
+            restantes.push(l);
         });
+
+        // a 1ª sobra é a série; depois disso, o que vier é título; a última sobra pode ser a plataforma
+        if (restantes.length) out.titulo = restantes.shift();
+        if (restantes.length) out.nome = restantes.join(' ');
+
+        // a plataforma vem depois do título: se a última palavra for um serviço conhecido, separa
+        var servicos = ['netflix', 'hbo max', 'max', 'disney+', 'disney plus', 'prime video', 'amazon prime',
+            'apple tv+', 'apple tv', 'paramount+', 'globoplay', 'star+', 'star plus', 'crunchyroll', 'spotify',
+            'youtube', 'pluto tv', 'plex', 'starz', 'hulu', 'peacock', 'mubi', 'looke', 'claro tv', 'sky'];
+        if (out.nome) {
+            var partes = out.nome.split(' ');
+            var ultima = partes[partes.length - 1];
+            var penultima = partes.length > 1 ? normalizar(partes[partes.length - 2]) : '';
+            if (partes.length > 2 && (penultima === 'hbo' || penultima === 'disney' || penultima === 'apple' ||
+                penultima === 'prime' || penultima === 'paramount' || penultima === 'pluto' || penultima === 'amazon')) {
+                // "HBO Max", "Disney Plus"…
+                var duas = partes[partes.length - 2] + ' ' + ultima;
+                if (servicos.indexOf(normalizar(duas)) !== -1) {
+                    partes.pop(); partes.pop();
+                    out.plataforma = duas;
+                    out.nome = partes.join(' ');
+                    return out;
+                }
+            }
+            if (partes.length > 1 && servicos.indexOf(normalizar(ultima)) !== -1) {
+                out.plataforma = partes.pop();
+                out.nome = partes.join(' ');
+            }
+        }
         return out;
     }
 
@@ -286,9 +332,12 @@
             avisar('"' + d.titulo + '" não está cadastrada. Cadastre em Nova série e cole de novo.');
         }
 
+        if (d.ano) anotar.ano.value = d.ano;
+        if (d.data) anotar.data.value = d.data;
         if (d.temporada) anotar.temp.value = d.temporada;
         if (d.episodio) anotar.ep.value = d.episodio;
         if (d.nome) anotar.nome.value = d.nome;
+        if (d.plataforma) anotar.plataforma.value = d.plataforma;
         if (d.duracao) anotar.duracao.value = segParaHMS(lerDuracao(d.duracao));
         else if (achada) preencherDuracaoPelaObra(achada);
 
@@ -305,45 +354,31 @@
         if (item && item.epDuracaoMin) anotar.duracao.value = segParaHMS(item.epDuracaoMin * 60);
     }
 
-    function abrirColarTudo() {
-        if (!caixaColarTudo) return;
-        caixaColarTudo.hidden = false;
-        if (btnAplicarColarTudo) btnAplicarColarTudo.hidden = false;
-        if (btnCancelarColarTudo) btnCancelarColarTudo.hidden = false;
-        if (icoToggleColar) icoToggleColar.className = 'fa-solid fa-chevron-up';
-        colarTudoTexto.value = '';
-        colarTudoTexto.focus();
-    }
-
-    // "preencher campos": usa o texto da caixa; se estiver vazia, tenta a área de transferência
-    function preencherColarTudo() {
-        var texto = colarTudoTexto ? colarTudoTexto.value : '';
-        if (texto && texto.trim()) { aplicarColarTudo(texto); return; }
-
+    // ícone de colar: lê a área de transferência e joga no campo
+    function colarNoCampo() {
+        if (!colarTudoTexto) return;
         if (navigator.clipboard && navigator.clipboard.readText) {
             navigator.clipboard.readText().then(function (t) {
-                if (!t || !t.trim()) { avisar('Cole o texto na caixa primeiro.'); return; }
-                colarTudoTexto.value = t.trim();
-                aplicarColarTudo(t);
+                if (t && t.trim()) {
+                    colarTudoTexto.value = t.trim().replace(/\s*\n\s*/g, ' · ');
+                    avisar('Colado. Clique na varinha para preencher os campos.');
+                } else {
+                    avisar('A área de transferência está vazia.');
+                }
             }).catch(function () {
-                var t = window.prompt('Cole aqui (série, temporada, episódio, título, duração):', '');
-                if (t) { colarTudoTexto.value = t; aplicarColarTudo(t); }
+                colarTudoTexto.focus();
+                avisar('O navegador não liberou a colagem. Use Ctrl+V no campo.');
             });
             return;
         }
-        avisar('Cole o texto na caixa primeiro.');
+        colarTudoTexto.focus();
     }
 
-    function fecharColarTudo() {
-        if (caixaColarTudo) caixaColarTudo.hidden = true;
-        if (btnAplicarColarTudo) btnAplicarColarTudo.hidden = true;
-        if (btnCancelarColarTudo) btnCancelarColarTudo.hidden = true;
-        if (icoToggleColar) icoToggleColar.className = 'fa-solid fa-chevron-down';
-    }
-
-    function alternarColarTudo() {
-        if (caixaColarTudo && !caixaColarTudo.hidden) fecharColarTudo();
-        else abrirColarTudo();
+    // varinha: interpreta o texto do campo e preenche tudo
+    function preencherColarTudo() {
+        var texto = colarTudoTexto ? colarTudoTexto.value : '';
+        if (!texto || !texto.trim()) { avisar('Cole os dados no campo primeiro.'); return; }
+        aplicarColarTudo(texto);
     }
 
     // Duração exata: a planilha guarda em segundos (coluna duracao_seg).
@@ -563,6 +598,39 @@
         });
     }
 
+    var CAB_EP = '<div class="linha-ep linha-ep-cab">' +
+        '<span>Data</span><span>Série</span><span>Ano</span><span>T/Ep</span><span>Título</span>' +
+        '<span>Duração</span><span>Plataforma</span><span>Ações</span></div>';
+
+    // agrupa as linhas por série: as séries pela data do episódio mais recente,
+    // e dentro de cada série do mais recente para o mais antigo
+    function agruparLinhasEp(lista) {
+        var recenteDaSerie = {};
+        lista.forEach(function (t) {
+            var d = String(t.ep.data || '');
+            if (!recenteDaSerie[t.obra.id] || d > recenteDaSerie[t.obra.id]) recenteDaSerie[t.obra.id] = d;
+        });
+        var ordenada = lista.slice().sort(function (a, b) {
+            if (a.obra.id !== b.obra.id) {
+                var ra = recenteDaSerie[a.obra.id] || '', rb = recenteDaSerie[b.obra.id] || '';
+                if (ra !== rb) return rb.localeCompare(ra);
+                return String(a.obra.titulo).localeCompare(String(b.obra.titulo), 'pt-BR');
+            }
+            var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
+            if (d) return d;
+            return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
+        });
+        var html = '', anterior = null;
+        ordenada.forEach(function (t) {
+            if (anterior && t.obra.id !== anterior) {
+                html += '<div class="sep-serie"><span>' + escaparHTML(t.obra.titulo) + '</span></div>';
+            }
+            anterior = t.obra.id;
+            html += linhaEpHTML(t, true);
+        });
+        return html;
+    }
+
     function linhaEpHTML(t, comObra) {
         var e = t.ep;
         var obraTitulo = t.obra && t.obra.titulo ? t.obra.titulo : (e.obraTitulo || '');
@@ -716,10 +784,10 @@
             if (d) return d;
             return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
         });
-        todos = todos.slice(0, 5);
+        todos = todos.slice(0, 8);
 
         elUltimos.innerHTML = todos.length
-            ? todos.map(function (t) { return linhaEpHTML(t, true); }).join('')
+            ? CAB_EP + agruparLinhasEp(todos)
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
     }
 
@@ -819,42 +887,10 @@
             if (filtros.status && t.obra.status !== filtros.status) return false;
             return true;
         });
-        // agrupa por série; as séries aparecem pela data do episódio mais recente,
-        // e dentro de cada série os episódios vão do mais recente para o mais antigo
-        var recenteDaSerie = {};
-        eps.forEach(function (t) {
-            var d = String(t.ep.data || '');
-            if (!recenteDaSerie[t.obra.id] || d > recenteDaSerie[t.obra.id]) recenteDaSerie[t.obra.id] = d;
-        });
-        eps.sort(function (a, b) {
-            var sa = a.obra.id, sb = b.obra.id;
-            if (sa !== sb) {
-                var ra = recenteDaSerie[sa] || '', rb = recenteDaSerie[sb] || '';
-                if (ra !== rb) return rb.localeCompare(ra);
-                return String(a.obra.titulo).localeCompare(String(b.obra.titulo), 'pt-BR');
-            }
-            var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
-            if (d) return d;
-            return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
-        });
-
         document.getElementById('contadorEps').textContent = eps.length + (eps.length === 1 ? ' episódio' : ' episódios');
 
         elTabela.innerHTML = eps.length
-            ? '<div class="linha-ep linha-ep-cab">' +
-                '<span>Data</span><span>Série</span><span>Ano</span><span>T/Ep</span><span>Título</span><span>Duração</span><span>Plataforma</span><span>Ações</span>' +
-              '</div>' +
-              (function () {
-                  var html = '', anterior = null;
-                  eps.forEach(function (t) {
-                      if (anterior && t.obra.id !== anterior) {
-                          html += '<div class="sep-serie"><span>' + escaparHTML(t.obra.titulo) + '</span></div>';
-                      }
-                      anterior = t.obra.id;
-                      html += linhaEpHTML(t, true);
-                  });
-                  return html;
-              })()
+            ? CAB_EP + agruparLinhasEp(eps)
             : '<p class="vazio-mini">Nenhum episódio encontrado.</p>';
     }
 
@@ -971,6 +1007,7 @@
 
     var anotar = {
         obra: document.getElementById('anotarObra'),
+        ano: document.getElementById('anotarAno'),
         temp: document.getElementById('anotarTemp'),
         ep: document.getElementById('anotarEp'),
         nome: document.getElementById('anotarNome'),
@@ -982,11 +1019,8 @@
     // duração: um campo único (aceita 00:47:05, 47:05, 47m05s, 47 min, 47)
     var btnColarDuracao = document.getElementById('btnColarDuracao');
     var btnToggleColar = document.getElementById('btnToggleColar');
-    var icoToggleColar = document.getElementById('icoToggleColar');
-    var caixaColarTudo = document.getElementById('caixaColarTudo');
     var colarTudoTexto = document.getElementById('colarTudoTexto');
     var btnAplicarColarTudo = document.getElementById('btnAplicarColarTudo');
-    var btnCancelarColarTudo = document.getElementById('btnCancelarColarTudo');
 
     function abrirAnotar(obraId, epParaEditar) {
         epEmEdicao = epParaEditar || null;
@@ -1024,16 +1058,13 @@
             anotar.plataforma.value = epEmEdicao.plataforma || '';
             anotar.obra.disabled = true;
             if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
-            if (btnToggleColar) btnToggleColar.hidden = true;
-        } else {
+            } else {
             if (tituloModal) tituloModal.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Anotar episódio';
             anotar.obra.disabled = false;
             if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar episódio';
-            if (btnToggleColar) btnToggleColar.hidden = false;
-            preencherAnotarPelaObra();
+                preencherAnotarPelaObra();
         }
 
-        fecharColarTudo();
         elModalAnotar.hidden = false;
         elModalAnotar.style.zIndex = '1300';
         setTimeout(function () { anotar.ep.focus(); anotar.ep.select(); }, 30);
@@ -1053,7 +1084,6 @@
         elModalAnotar.hidden = true;
         epEmEdicao = null;
         if (anotar.obra) anotar.obra.disabled = false;
-        if (btnToggleColar) btnToggleColar.hidden = false;
     }
 
     function mostrarErroAnotar(msg) {
@@ -1089,8 +1119,8 @@
                 data: data,
                 plataforma: anotar.plataforma.value.trim()
             };
-            var btnEd = elFormAnotar.querySelector('button[type="submit"]');
-            if (btnEd) btnEd.disabled = true;
+            var btnEd = document.getElementById('btnSalvarAnotar');
+            ocupadoBotao(btnEd, true);
             reqAPI('POST', corpoEdit)
                 .then(function () { return recarregar(); })
                 .then(function () {
@@ -1098,7 +1128,7 @@
                     avisar('T' + temporada + 'E' + episodio + ' atualizado.');
                 })
                 .catch(function (e) { mostrarErroAnotar(e.message); })
-                .then(function () { if (btnEd) btnEd.disabled = false; });
+                .then(function () { ocupadoBotao(btnEd, false); });
             return;
         }
 
@@ -1114,8 +1144,8 @@
             plataforma: anotar.plataforma.value.trim()
         };
 
-        var botao = elFormAnotar.querySelector('button[type="submit"]');
-        if (botao) botao.disabled = true;
+        var botao = document.getElementById('btnSalvarAnotar');
+        ocupadoBotao(botao, true);
 
         function enviar(permitirRepetir) {
             var payload = Object.assign({}, corpo, permitirRepetir ? { permitirRepetir: true } : {});
@@ -1130,15 +1160,15 @@
         }).catch(function (e) {
             if (e && e.jaMarcado) {
                 var resp = window.confirm('T' + temporada + 'E' + episodio + ' já foi anotado hoje.\n\nAnotar de novo como um novo episódio assistido?');
-                if (!resp) { if (botao) botao.disabled = false; return; }
+                if (!resp) { ocupadoBotao(botao, false); return; }
                 return enviar(true).then(function () { return recarregar(); }).then(function () {
                     fecharAnotar();
                     avisar('T' + temporada + 'E' + episodio + ' anotado de novo (2ª exibição).');
                 }).catch(function (err) { mostrarErroAnotar(err.message); })
-                  .then(function () { if (botao) botao.disabled = false; });
+                  .then(function () { ocupadoBotao(botao, false); });
             }
             mostrarErroAnotar(e.message);
-            if (botao) botao.disabled = false;
+            ocupadoBotao(botao, false);
         });
     }
 
@@ -1247,7 +1277,9 @@
 
     // ---- eventos ----
     document.getElementById('btnNovaSerie').addEventListener('click', function () { abrirModalObra(null); });
-    document.getElementById('btnAnotar').addEventListener('click', function () { abrirAnotar(null); });
+    var btnAnotar = document.getElementById('btnAnotar');
+    if (btnAnotar) btnAnotar.addEventListener('click', function () { abrirAnotar(null); });
+    mostrarVersao();
     document.getElementById('btnFecharObra').addEventListener('click', fecharModalObra);
     document.getElementById('btnCancelarObra').addEventListener('click', fecharModalObra);
     document.getElementById('btnFecharAnotar').addEventListener('click', fecharAnotar);
@@ -1282,13 +1314,10 @@
 
     // botão COLAR TUDO (série, temporada, episódio, título, duração)
     if (btnToggleColar) {
-        btnToggleColar.addEventListener('click', alternarColarTudo);
+        btnToggleColar.addEventListener('click', colarNoCampo);
     }
     if (btnAplicarColarTudo) {
         btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
-    }
-    if (btnCancelarColarTudo) {
-        btnCancelarColarTudo.addEventListener('click', fecharColarTudo);
     }
     if (colarTudoTexto) {
         colarTudoTexto.addEventListener('keydown', function (e) {
