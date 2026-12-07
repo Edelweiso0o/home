@@ -1029,14 +1029,6 @@
         setTimeout(function () { anotar.ep.focus(); anotar.ep.select(); }, 30);
     }
 
-    function editarUltimoEpisodio(obraId) {
-        var item = acharItem(obraId);
-        if (!item) return;
-        var ult = ultimoEpisodio(item);
-        if (!ult) { avisar('Essa série ainda não tem episódio anotado.'); return; }
-        abrirAnotar(obraId, ult);
-    }
-
     function preencherAnotarPelaObra() {
         var item = acharItem(anotar.obra.value);
         if (!item) return;
@@ -1312,7 +1304,6 @@
         if (acao === 'editar') abrirModalObra(acharItem(id));
         else if (acao === 'remover') removerItem(id);
         else if (acao === 'abrirEps') abrirEps(id);
-        else if (acao === 'editarUltimo') editarUltimoEpisodio(id);
         else if (acao === 'anotar') { fecharModalEps(); abrirAnotar(id); }
         else if (acao === 'editarEp') editarEp(botao.getAttribute('data-ep'));
         else if (acao === 'excluirEp') excluirEp(botao.getAttribute('data-ep'));
