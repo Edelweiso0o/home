@@ -1959,3 +1959,7 @@ body { overflow: hidden; }
     font-size: .8rem;
 }
 .sep-serie:first-of-type { margin-top: 12px !important; }
+
+/* v7.1.0 — filtros avançados colapsáveis (Etapa 1, item A3) */
+.filtros-topo .filtros-avancados { display: contents; }
+.filtros-topo .filtros-avancados[hidden] { display: none; }

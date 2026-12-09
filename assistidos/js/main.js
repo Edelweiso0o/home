@@ -148,11 +148,24 @@
         };
     }
 
+    function desenharResumo(resumo) {
+        var el = document.getElementById('resumoTopo');
+        if (!el) return;
+        function num(v) { return (v === null || v === undefined || v === '') ? '—' : v; }
+        var horas = (resumo && resumo.horas !== null && resumo.horas !== undefined && resumo.horas !== '') ? resumo.horas + ' h' : '—';
+        el.innerHTML = '<span><i class="fa-solid fa-tv"></i> <b>' + escaparHTML(num(resumo && resumo.assistindo)) + '</b> assistindo</span>' +
+            '<span><i class="fa-solid fa-circle-play"></i> <b>' + escaparHTML(num(resumo && resumo.esteMes)) + '</b> episódios este mês</span>' +
+            '<span><i class="fa-solid fa-clock"></i> <b>' + escaparHTML(horas) + '</b> este mês</span>' +
+            '<span><i class="fa-solid fa-list"></i> <b>' + escaparHTML(num(resumo && resumo.episodios)) + '</b> episódios no total</span>';
+        el.hidden = false;
+    }
+
     function aplicarDados(dados) {
         try {
             itens = (dados.obras || []).map(obraParaItem);
             cacheLocal(itens);
             render();
+            desenharResumo(dados.resumo);
         } catch (e) {
             console.error('[assistidos] falha ao desenhar a lista:', e);
             var av = document.getElementById('avisoOffline');
@@ -718,7 +731,6 @@
                     '<h3 class="card-titulo">' + escaparHTML(item.titulo || 'Sem título') + '</h3>' +
                     '<div class="card-acoes">' +
                         '<button type="button" class="btn-icon btn-mini" data-acao="editar" data-id="' + escaparHTML(item.id) + '" title="Editar série"><i class="fa-solid fa-pen"></i></button>' +
-                        '<button type="button" class="btn-perigo btn-mini" data-acao="remover" data-id="' + escaparHTML(item.id) + '" title="Excluir série"><i class="fa-solid fa-trash"></i></button>' +
                     '</div>' +
                 '</div>' +
                 '<div class="card-meta">' +
@@ -850,7 +862,6 @@
         tipo: document.getElementById('obraTipo'),
         plataforma: document.getElementById('obraPlataforma'),
         ano: document.getElementById('obraAno'),
-        duracao: document.getElementById('obraDuracao'),
         temporadas: document.getElementById('obraTemporadas'),
         epPorTemporada: document.getElementById('obraEpPorTemporada'),
         epTotal: document.getElementById('obraEpTotal'),
@@ -865,7 +876,8 @@
         obra.tipo.value = 'serie';
         obra.plataforma.value = '';
         obra.ano.value = '';
-        obra.duracao.value = '';
+        var elDuracaoMedia = document.getElementById('obraDuracaoMedia');
+        if (elDuracaoMedia) elDuracaoMedia.textContent = 'Duração média: — (nenhum episódio anotado ainda)';
         obra.temporadas.value = '';
         obra.epPorTemporada.value = '';
         obra.epTotal.value = '';
@@ -882,7 +894,7 @@
             obra.tipo.value = item.tipo || 'serie';
             obra.plataforma.value = item.onde || '';
             obra.ano.value = item.ano || '';
-            obra.duracao.value = item.epDuracaoMin || '';
+            if (elDuracaoMedia) elDuracaoMedia.textContent = item.epDuracaoMin ? ('Duração média: ' + item.epDuracaoMin + ' min — calculada dos episódios anotados.') : 'Duração média: — (nenhum episódio anotado ainda)';
             obra.temporadas.value = item.temporadas == null ? '' : item.temporadas;
             obra.epPorTemporada.value = item.epPorTemporada == null ? '' : item.epPorTemporada;
             obra.epTotal.value = item.epTotal == null ? '' : item.epTotal;
@@ -926,7 +938,6 @@
                 tipo: obra.tipo.value,
                 plataforma: obra.plataforma.value.trim(),
                 ano: obra.ano.value === '' ? '' : parseInt(obra.ano.value, 10),
-                epDuracaoMin: obra.duracao.value === '' ? 0 : parseInt(obra.duracao.value, 10),
                 epTotal: obra.epTotal.value === '' ? null : parseInt(obra.epTotal.value, 10),
                 temporadas: obra.temporadas.value === '' ? null : parseInt(obra.temporadas.value, 10),
                 epPorTemporada: obra.epPorTemporada.value === '' ? null : parseInt(obra.epPorTemporada.value, 10),
@@ -1199,20 +1210,9 @@
             .catch(function (e) { alert('Não foi possível desmarcar: ' + e.message); });
     }
 
-    function removerItem(id) {
-        var item = acharItem(id);
-        if (!item) return;
-        if (!window.confirm('Remover "' + item.titulo + '" e todo o histórico de episódios dela?')) return;
-        reqAPI('POST', { acao: 'removerObra', id: id })
-            .then(function () { return recarregar(); })
-            .then(function () { avisar('"' + item.titulo + '" removida.'); })
-            .catch(function (e) { alert('Não foi possível remover: ' + e.message); });
-    }
-
     // ---- toast ----
     var elToast = document.getElementById('toast');
     var elToastTexto = document.getElementById('toastTexto');
-    var elToastDesfazer = document.getElementById('toastDesfazer');
     var tempoToast = null;
 
     function fecharToast() {
@@ -1221,8 +1221,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.0.0';
-    var VERSAO_DATA = '2026-12-09T00:24:10-03:00';
+    var VERSAO = '7.1.0';
+    var VERSAO_DATA = '2026-12-09T01:24:40-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
@@ -1258,7 +1258,6 @@
     function avisar(mensagem) {
         if (!elToast) return;
         elToastTexto.textContent = mensagem;
-        if (elToastDesfazer) elToastDesfazer.hidden = true;
         elToast.hidden = false;
         if (tempoToast) clearTimeout(tempoToast);
         tempoToast = setTimeout(fecharToast, 4000);
@@ -1362,222 +1361,6 @@
         });
     }
 
-    // digitação: formata sozinho enquanto digita (apenas números viram hh:mm:ss)
-    if (anotar.duracao) {
-        anotar.duracao.addEventListener('input', function () {
-            var pos = anotar.duracao.selectionStart;
-            var antes = anotar.duracao.value;
-            var digitos = antes.replace(/\D/g, '');
-            if (!digitos) { anotar.duracao.value = ''; return; }
-            // se já tem dois-pontos digitado, respeita
-            if (/:/.test(antes)) {
-                anotar.duracao.value = antes.replace(/[^\d:]/g, '').slice(0, 8);
-                return;
-            }
-            anotar.duracao.value = mascararDuracao(digitos);
-            if (pos > antes.length) {
-                try { anotar.duracao.setSelectionRange(anotar.duracao.value.length, anotar.duracao.value.length); } catch (e) {}
-            }
-        });
-        anotar.duracao.addEventListener('blur', function () {
-            if (anotar.duracao.value.trim()) anotar.duracao.value = segParaHMS(lerDuracao(anotar.duracao.value));
-        });
-    }
-
-    // botão COLAR TUDO (série, temporada, episódio, título, duração)
-    if (btnToggleColar) {
-        btnToggleColar.addEventListener('click', colarNoCampo);
-    }
-
-    // ---- ícone de colar em CADA campo do modal anotar ----
-    function colarEmCampo(campoId) {
-        var campo = document.getElementById(campoId);
-        if (!campo) return;
-        function aplicar(texto) {
-            var limpo = String(texto == null ? '' : texto).trim();
-            if (!limpo) return;
-            if (campo.type === 'number') {
-                var m = limpo.match(/\d+/);
-                campo.value = m ? m[0] : campo.value;
-            } else if (campo.type === 'date') {
-                var so = limpo.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-                var br = limpo.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
-                if (so) campo.value = limpo;
-                else if (br) campo.value = br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
-            } else if (campo.id === 'anotarDuracao') {
-                campo.value = segParaHMS(lerDuracao(limpo));
-            } else {
-                campo.value = limpo.split(/\r?\n/)[0].slice(0, parseInt(campo.getAttribute('maxlength'), 10) || 200);
-            }
-            campo.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        if (navigator.clipboard && navigator.clipboard.readText) {
-            navigator.clipboard.readText().then(aplicar).catch(function () {
-                avisarNoModal('O navegador não deixou ler a área de transferência. Use Ctrl+V no campo.', 'erro');
-                campo.focus();
-            });
-        } else {
-            campo.focus();
-            avisarNoModal('Use Ctrl+V para colar neste campo.', 'aviso');
-        }
-    }
-
-    document.querySelectorAll('.btn-colar-campo').forEach(function (b) {
-        b.addEventListener('click', function () { colarEmCampo(b.getAttribute('data-campo')); });
-    });
-    if (btnAplicarColarTudo) {
-        btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
-    }
-    if (colarTudoTexto) {
-        colarTudoTexto.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preencherColarTudo(); }
-        });
-    }
-
-    // digitação: formata sozinho enquanto digita (apenas números viram hh:mm:ss)
-    if (anotar.duracao) {
-        anotar.duracao.addEventListener('input', function () {
-            var pos = anotar.duracao.selectionStart;
-            var antes = anotar.duracao.value;
-            var digitos = antes.replace(/\D/g, '');
-            if (!digitos) { anotar.duracao.value = ''; return; }
-            // se já tem dois-pontos digitado, respeita
-            if (/:/.test(antes)) {
-                anotar.duracao.value = antes.replace(/[^\d:]/g, '').slice(0, 8);
-                return;
-            }
-            anotar.duracao.value = mascararDuracao(digitos);
-            if (pos > antes.length) {
-                try { anotar.duracao.setSelectionRange(anotar.duracao.value.length, anotar.duracao.value.length); } catch (e) {}
-            }
-        });
-        anotar.duracao.addEventListener('blur', function () {
-            if (anotar.duracao.value.trim()) anotar.duracao.value = segParaHMS(lerDuracao(anotar.duracao.value));
-        });
-    }
-
-    // botão COLAR TUDO (série, temporada, episódio, título, duração)
-    if (btnToggleColar) {
-        btnToggleColar.addEventListener('click', colarNoCampo);
-    }
-
-    // ---- ícone de colar em CADA campo do modal anotar ----
-    function colarEmCampo(campoId) {
-        var campo = document.getElementById(campoId);
-        if (!campo) return;
-        function aplicar(texto) {
-            var limpo = String(texto == null ? '' : texto).trim();
-            if (!limpo) return;
-            if (campo.type === 'number') {
-                var m = limpo.match(/\d+/);
-                campo.value = m ? m[0] : campo.value;
-            } else if (campo.type === 'date') {
-                var so = limpo.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-                var br = limpo.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
-                if (so) campo.value = limpo;
-                else if (br) campo.value = br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
-            } else if (campo.id === 'anotarDuracao') {
-                campo.value = segParaHMS(lerDuracao(limpo));
-            } else {
-                campo.value = limpo.split(/\r?\n/)[0].slice(0, parseInt(campo.getAttribute('maxlength'), 10) || 200);
-            }
-            campo.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        if (navigator.clipboard && navigator.clipboard.readText) {
-            navigator.clipboard.readText().then(aplicar).catch(function () {
-                avisarNoModal('O navegador não deixou ler a área de transferência. Use Ctrl+V no campo.', 'erro');
-                campo.focus();
-            });
-        } else {
-            campo.focus();
-            avisarNoModal('Use Ctrl+V para colar neste campo.', 'aviso');
-        }
-    }
-
-    document.querySelectorAll('.btn-colar-campo').forEach(function (b) {
-        b.addEventListener('click', function () { colarEmCampo(b.getAttribute('data-campo')); });
-    });
-    if (btnAplicarColarTudo) {
-        btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
-    }
-    if (colarTudoTexto) {
-        colarTudoTexto.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preencherColarTudo(); }
-        });
-    }
-
-    // digitação: formata sozinho enquanto digita (apenas números viram hh:mm:ss)
-    if (anotar.duracao) {
-        anotar.duracao.addEventListener('input', function () {
-            var pos = anotar.duracao.selectionStart;
-            var antes = anotar.duracao.value;
-            var digitos = antes.replace(/\D/g, '');
-            if (!digitos) { anotar.duracao.value = ''; return; }
-            // se já tem dois-pontos digitado, respeita
-            if (/:/.test(antes)) {
-                anotar.duracao.value = antes.replace(/[^\d:]/g, '').slice(0, 8);
-                return;
-            }
-            anotar.duracao.value = mascararDuracao(digitos);
-            if (pos > antes.length) {
-                try { anotar.duracao.setSelectionRange(anotar.duracao.value.length, anotar.duracao.value.length); } catch (e) {}
-            }
-        });
-        anotar.duracao.addEventListener('blur', function () {
-            if (anotar.duracao.value.trim()) anotar.duracao.value = segParaHMS(lerDuracao(anotar.duracao.value));
-        });
-    }
-
-    // botão COLAR TUDO (série, temporada, episódio, título, duração)
-    if (btnToggleColar) {
-        btnToggleColar.addEventListener('click', colarNoCampo);
-    }
-
-    // ---- ícone de colar em CADA campo do modal anotar ----
-    function colarEmCampo(campoId) {
-        var campo = document.getElementById(campoId);
-        if (!campo) return;
-        function aplicar(texto) {
-            var limpo = String(texto == null ? '' : texto).trim();
-            if (!limpo) return;
-            if (campo.type === 'number') {
-                var m = limpo.match(/\d+/);
-                campo.value = m ? m[0] : campo.value;
-            } else if (campo.type === 'date') {
-                var so = limpo.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-                var br = limpo.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
-                if (so) campo.value = limpo;
-                else if (br) campo.value = br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
-            } else if (campo.id === 'anotarDuracao') {
-                campo.value = segParaHMS(lerDuracao(limpo));
-            } else {
-                campo.value = limpo.split(/\r?\n/)[0].slice(0, parseInt(campo.getAttribute('maxlength'), 10) || 200);
-            }
-            campo.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        if (navigator.clipboard && navigator.clipboard.readText) {
-            navigator.clipboard.readText().then(aplicar).catch(function () {
-                avisarNoModal('O navegador não deixou ler a área de transferência. Use Ctrl+V no campo.', 'erro');
-                campo.focus();
-            });
-        } else {
-            campo.focus();
-            avisarNoModal('Use Ctrl+V para colar neste campo.', 'aviso');
-        }
-    }
-
-    document.querySelectorAll('.btn-colar-campo').forEach(function (b) {
-        b.addEventListener('click', function () { colarEmCampo(b.getAttribute('data-campo')); });
-    });
-    if (btnAplicarColarTudo) {
-        btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
-    }
-    if (colarTudoTexto) {
-        colarTudoTexto.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preencherColarTudo(); }
-        });
-    }
-
     // clicar fora NÃO fecha o modal: só o X, Cancelar ou Esc.
     // (o mousedown no overlay também é ignorado, para não perder o que foi digitado)
     [elModalObra, elModalAnotar, elModalEps].forEach(function (m) {
@@ -1597,7 +1380,6 @@
         var acao = botao.getAttribute('data-acao');
         var id = botao.getAttribute('data-id');
         if (acao === 'editar') abrirModalObra(acharItem(id));
-        else if (acao === 'remover') removerItem(id);
         else if (acao === 'abrirEps') abrirEps(id);
         else if (acao === 'anotar') { fecharModalEps(); abrirAnotar(id); }
         else if (acao === 'editarEp') editarEp(botao.getAttribute('data-ep'));
@@ -1609,7 +1391,12 @@
     elTabela.addEventListener('click', tratarCliqueAcao);
     elModalEps.addEventListener('click', tratarCliqueAcao);
 
-    if (elBuscaAgora) elBuscaAgora.addEventListener('input', function () { filtrosAgora.busca = elBuscaAgora.value; desenharAgora(); });
+    var tempoBusca = null;
+    if (elBuscaAgora) elBuscaAgora.addEventListener('input', function () {
+        filtrosAgora.busca = elBuscaAgora.value;
+        if (tempoBusca) clearTimeout(tempoBusca);
+        tempoBusca = setTimeout(desenharAgora, 200);
+    });
     var elFiltroAgoraStatus = document.getElementById('filtroAgoraStatus');
     if (elFiltroAgoraStatus) elFiltroAgoraStatus.addEventListener('change', function () { filtrosAgora.status = elFiltroAgoraStatus.value; desenharAgora(); });
     if (elFiltroAgoraTipo) elFiltroAgoraTipo.addEventListener('change', function () { filtrosAgora.tipo = elFiltroAgoraTipo.value; desenharAgora(); });
@@ -1629,10 +1416,21 @@
     });
 
 
+    var btnFiltrosAvancados = document.getElementById('btnFiltrosAvancados');
+    var filtrosAvancados = document.getElementById('filtrosAvancados');
+    if (btnFiltrosAvancados && filtrosAvancados) {
+        btnFiltrosAvancados.addEventListener('click', function () {
+            var aberto = filtrosAvancados.hidden;
+            filtrosAvancados.hidden = !aberto;
+            btnFiltrosAvancados.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+        });
+    }
+
     window.confirmarChaveAcesso = confirmarChaveAcesso;
 
     itens = lerCache();
     render();
+    desenharResumo(null);
     abrirModalChave();
     if (obterChaveAPI()) carregar();
 })();

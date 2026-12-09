@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=7.0.0">
+    <link rel="stylesheet" href="css/styles.css?v=7.1.0">
 </head>
 <body>
 
@@ -41,6 +41,8 @@
     <div id="avisoOffline" class="aviso-offline" hidden></div>
 
     <main class="app-main">
+
+        <div id="resumoTopo" class="resumo" hidden></div>
 
         <!-- ===== Uma coluna só: cards em cima, histórico embaixo ===== -->
         <section id="telaAgora" class="tela">
@@ -72,6 +74,8 @@
                     <option value="documentario">Documentário</option>
                     <option value="filme">Filme</option>
                 </select>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnFiltrosAvancados" aria-expanded="false" aria-controls="filtrosAvancados">Filtros</button>
+                <div class="filtros-avancados" id="filtrosAvancados" hidden>
                 <select id="filtroAgoraPlataforma" aria-label="Plataforma">
                     <option value="">Todas as plataformas</option>
                 </select>
@@ -84,6 +88,7 @@
                     <option value="progresso">Progresso</option>
                     <option value="episodios">Mais episódios vistos</option>
                 </select>
+                </div>
                 <button type="button" class="btn btn-ghost btn-mini" id="btnLimparAgora">
                     <i class="fa-solid fa-xmark"></i> limpar
                 </button>
@@ -153,9 +158,8 @@
                     <input type="number" id="obraAno" min="1900" max="2100" placeholder="Ex: 2011">
                 </div>
 
-                <div class="campo">
-                    <label for="obraDuracao">Duração de cada episódio (min)</label>
-                    <input type="number" id="obraDuracao" min="1" max="600" placeholder="Ex: 45">
+                <div class="campo campo-full">
+                    <p class="dica-campo" id="obraDuracaoMedia">Duração média: — (nenhum episódio anotado ainda)</p>
                 </div>
 
                 <div class="campo">
@@ -290,7 +294,6 @@
 
     <div class="toast" id="toast" hidden role="status" aria-live="polite">
         <span id="toastTexto"></span>
-        <button type="button" id="toastDesfazer"><i class="fa-solid fa-rotate-left"></i> Desfazer</button>
     </div>
 
     <!-- Modal da senha de acesso (mesmo esquema do modulo limpeza) -->
@@ -305,6 +308,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=7.0.0"></script>
+    <script src="js/main.js?v=7.1.0"></script>
 </body>
 </html>

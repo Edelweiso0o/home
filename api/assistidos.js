@@ -577,16 +577,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: 'success', inseridos: novas.length, obra: obraLimpa });
     }
 
-    // ---- remover obra (e o histórico dela) ----
-    if (acao === 'removerObra') {
-      const obra = obras.find(o => o.id === dados.id);
-      if (!obra) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
-      const meus = eps.filter(e => e.obraId === obra.id);
-      await apagarLinhas(sheets, spreadsheetId, ABA_EPS, meus.map(e => e._linha));
-      await apagarLinhas(sheets, spreadsheetId, ABA_OBRAS, [obra._linha]);
-      return res.status(200).json({ status: 'success', episodiosRemovidos: meus.length });
-    }
-
     return res.status(400).json({ status: 'error', message: 'Ação desconhecida.' });
   } catch (e) {
     console.error('[assistidos]', e);
