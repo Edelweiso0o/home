@@ -1109,12 +1109,23 @@
             // a série de um registro já salvo não muda: o progresso depende dela
             anotar.obra.disabled = true;
             anotar.obra.title = 'A série não pode ser trocada em um episódio já salvo.';
-            if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
+            // v7.5.1 — NÃO trocar o innerHTML do botão aqui: isso apagava
+            // os spans .spinner e .rotulo-btn que o ocupadoBotao() usa, e o
+            // botão ficava sem o estado de "salvando" correto. Só muda o texto.
+            if (botaoSalvar) {
+                botaoSalvar.innerHTML = '<span class="spinner" hidden></span><span class="rotulo-btn">Salvar alterações</span>';
+                botaoSalvar.disabled = false;
+                botaoSalvar.classList.remove('salvando');
+            }
             } else {
             if (tituloModal) tituloModal.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Anotar episódio';
             anotar.obra.disabled = false;
             anotar.obra.title = '';
-            if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar episódio';
+            if (botaoSalvar) {
+                botaoSalvar.innerHTML = '<span class="spinner" hidden></span><span class="rotulo-btn">Salvar episódio</span>';
+                botaoSalvar.disabled = false;
+                botaoSalvar.classList.remove('salvando');
+            }
                 preencherAnotarPelaObra();
         }
 
@@ -1137,6 +1148,12 @@
         elModalAnotar.hidden = true;
         epEmEdicao = null;
         if (anotar.obra) anotar.obra.disabled = false;
+        // v7.5.1 — o botão "Salvar episódio" era desabilitado ao salvar e
+        // nunca reabilitado: ficava travado com o cursor de "carregando"
+        // (cursor: progress) e o clique não fazia nada. Ao fechar o modal,
+        // o botão volta ao estado normal.
+        var btnSalvar = document.getElementById('btnSalvarAnotar');
+        ocupadoBotao(btnSalvar, false);
     }
 
     function mostrarErroAnotar(msg) {
@@ -1307,8 +1324,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.5.0';
-    var VERSAO_DATA = '2026-12-09T11:06:08-03:00';
+    var VERSAO = '7.5.1';
+    var VERSAO_DATA = '2026-12-09T14:32:00-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
