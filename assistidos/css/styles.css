@@ -2085,6 +2085,17 @@ body {
 }
 
 }
+/* v7.6.0 — campos de episódios por temporada (T1, T2, ...) no modal da obra */
+.lista-eps-temporada {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.lista-eps-temporada:empty {
+    display: none;
+}
+
 .faixa-aviso {
     grid-column: 1 / -1;
     min-height: 0;

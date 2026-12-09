@@ -124,6 +124,9 @@
             epTotal: o.epTotal == null ? null : o.epTotal,
             temporadas: o.temporadas == null ? null : o.temporadas,
             epPorTemporada: o.epPorTemporada == null ? null : o.epPorTemporada,
+            // v7.6.0 — totais por temporada { "1": 10, "2": 8 } ou null
+            // (obra antiga sem linhas na aba `temporadas`)
+            epsPorTemporada: o.epsPorTemporada || null,
             epDuracaoMin: o.epDuracaoMin || 0,
             nota: o.nota,
             onde: o.plataforma || '',
@@ -562,6 +565,15 @@
         var maior = eps.slice().sort(function (a, b) {
             return (b.temporada - a.temporada) || (b.episodio - a.episodio);
         })[0];
+        // v7.6.0 — se a temporada do último visto já acabou (total por
+        // temporada conhecido), o próximo é o 1º da temporada seguinte
+        // (ex.: T1 tem 10 eps e o último foi T1E10 -> sugere T2E1).
+        // Sem totais por temporada, mantém o comportamento de antes.
+        var mapa = item.epsPorTemporada || null;
+        if (mapa && mapa[String(maior.temporada)] != null &&
+            maior.episodio >= parseInt(mapa[String(maior.temporada)], 10)) {
+            return { temporada: maior.temporada + 1, episodio: 1 };
+        }
         return { temporada: maior.temporada, episodio: maior.episodio + 1 };
     }
 
@@ -944,12 +956,17 @@
         plataforma: document.getElementById('obraPlataforma'),
         ano: document.getElementById('obraAno'),
         temporadas: document.getElementById('obraTemporadas'),
-        epPorTemporada: document.getElementById('obraEpPorTemporada'),
+        // v7.6.0 — não existe mais input único "ep por temporada": são os
+        // campos por temporada gerados em #listaEpsPorTemporada.
         epTotal: document.getElementById('obraEpTotal'),
         status: document.getElementById('obraStatus'),
         nota: document.getElementById('obraNota'),
         comentario: document.getElementById('obraComentario')
     };
+
+    // v7.6.0 — valor único antigo de "ep por temporada", só para
+    // pré-preencher os campos por temporada de obras antigas sem mapa.
+    var epsPorTemporadaAntigo = null;
 
     function abrirModalObra(item) {
         obra.id.value = '';
@@ -960,7 +977,8 @@
         var elDuracaoMedia = document.getElementById('obraDuracaoMedia');
         if (elDuracaoMedia) elDuracaoMedia.textContent = 'Duração média: — (nenhum episódio anotado ainda)';
         obra.temporadas.value = '';
-        obra.epPorTemporada.value = '';
+        epsPorTemporadaAntigo = null;
+        gerarCamposPorTemporada(null);
         obra.epTotal.value = '';
         obra.status.value = 'assistindo';
         obra.nota.value = '';
@@ -981,14 +999,20 @@
             obra.ano.value = item.ano || '';
             if (elDuracaoMedia) elDuracaoMedia.textContent = item.epDuracaoMin ? ('Duração média: ' + item.epDuracaoMin + ' min — calculada dos episódios anotados.') : 'Duração média: — (nenhum episódio anotado ainda)';
             obra.temporadas.value = item.temporadas == null ? '' : item.temporadas;
-            obra.epPorTemporada.value = item.epPorTemporada == null ? '' : item.epPorTemporada;
+            // v7.6.0 — pré-preenche os campos por temporada com o mapa salvo;
+            // obra antiga sem mapa usa o valor único antigo em todas as
+            // temporadas (para o usuário ajustar, sem apagar nada).
+            epsPorTemporadaAntigo = item.epPorTemporada == null ? null : item.epPorTemporada;
+            var mapaSalvo = (item.epsPorTemporada && Object.keys(item.epsPorTemporada).length)
+                ? item.epsPorTemporada : null;
+            gerarCamposPorTemporada(mapaSalvo);
             obra.epTotal.value = item.epTotal == null ? '' : item.epTotal;
             obra.status.value = item.status || 'assistindo';
             obra.nota.value = (item.nota === null || item.nota === undefined) ? '' : String(item.nota);
             obra.comentario.value = item.comentario || '';
             // obra com meta ou com nota/comentário: abre a seção sozinha,
             // para o dado não ficar escondido sem o usuário saber
-            if (secaoMeta) secaoMeta.open = item.temporadas != null || item.epPorTemporada != null || item.epTotal != null;
+            if (secaoMeta) secaoMeta.open = item.temporadas != null || item.epPorTemporada != null || item.epTotal != null || !!mapaSalvo;
             if (secaoDetalhes) secaoDetalhes.open = (item.nota !== null && item.nota !== undefined && item.nota !== '') || !!(item.comentario && item.comentario.trim());
         }
         elModalObra.hidden = false;
@@ -997,17 +1021,64 @@
 
     function fecharModalObra() { elModalObra.hidden = true; }
 
-    // meta = temporadas × episódios por temporada
-    function recalcularMeta() {
+    // v7.6.0 — meta = SOMA dos episódios de cada temporada.
+    // Lê os campos por temporada ({ "1": 10, "2": 8 }); campos vazios
+    // são ignorados (temporada sem total informado).
+    function lerEpsPorTemporada() {
+        var mapa = {};
+        var lista = document.getElementById('listaEpsPorTemporada');
+        if (!lista) return mapa;
+        var inputs = lista.querySelectorAll('input[data-temporada]');
+        for (var i = 0; i < inputs.length; i++) {
+            var v = inputs[i].value;
+            if (v === '' || v == null) continue;
+            var n = parseInt(v, 10);
+            if (Number.isFinite(n) && n >= 0) mapa[inputs[i].getAttribute('data-temporada')] = n;
+        }
+        return mapa;
+    }
+
+    // Gera um campo numérico por temporada (T1, T2, ...), conforme o nº
+    // digitado em Temporadas. `valores` pré-preenche (mapa salvo); sem
+    // ele, preserva o que já foi digitado e, se não houver nada, usa o
+    // valor único antigo em todas as temporadas.
+    function gerarCamposPorTemporada(valores) {
+        var lista = document.getElementById('listaEpsPorTemporada');
+        if (!lista) return;
         var t = parseInt(obra.temporadas.value, 10) || 0;
-        var e = parseInt(obra.epPorTemporada.value, 10) || 0;
+        if (t < 0) t = 0;
+        if (t > 99) t = 99;
+        var atuais = lerEpsPorTemporada();
+        var html = '';
+        for (var i = 1; i <= t; i++) {
+            var v = '';
+            if (valores && valores[String(i)] != null) v = valores[String(i)];
+            else if (atuais[String(i)] != null) v = atuais[String(i)];
+            else if (epsPorTemporadaAntigo != null) v = epsPorTemporadaAntigo;
+            html += '<div class="campo"><label for="epsTemp' + i + '">T' + i + '</label>' +
+                '<input type="number" id="epsTemp' + i + '" data-temporada="' + i + '" min="0" max="999" placeholder="Ex: 10"' +
+                (v === '' || v == null ? '' : ' value="' + v + '"') + '></div>';
+        }
+        lista.innerHTML = html;
+        recalcularMeta();
+    }
+
+    function recalcularMeta() {
+        var mapa = lerEpsPorTemporada();
+        var chaves = Object.keys(mapa).sort(function (a, b) { return a - b; });
         var dica = document.getElementById('dicaMeta');
-        if (t > 0 && e > 0) {
-            obra.epTotal.value = t * e;
-            if (dica) dica.textContent = t + ' temporada(s) × ' + e + ' episódio(s) = meta de ' + (t * e) + ' episódios.';
+        if (chaves.length) {
+            var soma = 0;
+            var partes = [];
+            chaves.forEach(function (k) {
+                soma += mapa[k];
+                partes.push('T' + k + ': ' + mapa[k]);
+            });
+            obra.epTotal.value = soma;
+            if (dica) dica.textContent = partes.join(' + ') + ' = meta de ' + soma + ' episódios.';
         } else {
             obra.epTotal.value = '';
-            if (dica) dica.textContent = 'Preencha temporadas e episódios por temporada para a meta ser calculada.';
+            if (dica) dica.textContent = 'Preencha as temporadas e os episódios de cada uma para a meta ser calculada.';
         }
     }
 
@@ -1029,7 +1100,11 @@
                 plataforma: obra.plataforma.value.trim(),
                 ano: obra.ano.value === '' ? '' : parseInt(obra.ano.value, 10),
                 temporadas: obra.temporadas.value === '' ? null : parseInt(obra.temporadas.value, 10),
-                epPorTemporada: obra.epPorTemporada.value === '' ? null : parseInt(obra.epPorTemporada.value, 10),
+                // v7.6.0 — totais por temporada { "1": 10, "2": 8 }; a API
+                // ignora o epTotal enviado e deriva a soma. O valor único
+                // antigo de epPorTemporada não é mais enviado (a API mantém
+                // o que já existe na coluna, sem zerar).
+                epsPorTemporada: lerEpsPorTemporada(),
                 status: obra.status.value,
                 nota: obra.nota.value === '' ? null : parseInt(obra.nota.value, 10),
                 comentario: obra.comentario.value.trim()
@@ -1324,8 +1399,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.5.1';
-    var VERSAO_DATA = '2026-12-09T14:32:00-03:00';
+    var VERSAO = '7.6.0';
+    var VERSAO_DATA = '2026-12-09T14:41:00-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
@@ -1381,9 +1456,12 @@
 
     anotar.obra.addEventListener('change', preencherAnotarPelaObra);
 
-    // meta = temporadas × episódios por temporada
-    if (obra.temporadas) obra.temporadas.addEventListener('input', recalcularMeta);
-    if (obra.epPorTemporada) obra.epPorTemporada.addEventListener('input', recalcularMeta);
+    // v7.6.0 — meta por temporada: mudar o nº de temporadas regenera os
+    // campos por temporada (preservando o já digitado); digitar num campo
+    // por temporada recalcula a soma.
+    if (obra.temporadas) obra.temporadas.addEventListener('input', function () { gerarCamposPorTemporada(null); });
+    var listaEpsPorTemporada = document.getElementById('listaEpsPorTemporada');
+    if (listaEpsPorTemporada) listaEpsPorTemporada.addEventListener('input', recalcularMeta);
 
     var btnCancelarAnotar = document.getElementById('btnCancelarAnotar');
     if (btnCancelarAnotar) btnCancelarAnotar.addEventListener('click', fecharAnotar);

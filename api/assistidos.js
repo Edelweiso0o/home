@@ -15,6 +15,12 @@ import { google } from 'googleapis';
 //   episodios:  id | obra_id | obra_titulo | data_assistido | data_original |
 //               temporada | episodio | nome_episodio | duracao_min | plataforma
 //
+//   temporadas: obra_id | temporada | total_episodios
+//               (v7.6.0 — uma linha por temporada de cada obra; a meta da
+//               obra é a SOMA desses totais. A aba é criada pela API na
+//               primeira escrita, com autorização do dono em 2026-12-09,
+//               Etapa 6 item 1 — é a ÚNICA exceção à regra de não criar aba.)
+//
 // O progresso NÃO fica numa coluna: ele é contado pelos registros de
 // "episodios" de cada obra. Nada aqui apaga ou reescreve dados que não
 // sejam a linha que a própria ação pediu para mudar.
@@ -22,6 +28,7 @@ import { google } from 'googleapis';
 
 const ABA_OBRAS = 'obras';
 const ABA_EPS = 'episodios';
+const ABA_TEMPORADAS = 'temporadas'; // v7.6.0 — totais de episódios por temporada
 
 // Colunas reais das abas (1-based, na ordem da planilha)
 const OBRAS_COLS = [
@@ -34,6 +41,8 @@ const EPS_COLS = [
   'temporada', 'episodio', 'nome_episodio', 'duracao_min', 'plataforma',
   'duracao_seg', // coluna K (11ª) — o id é a 1ª
 ];
+// v7.6.0 — aba `temporadas`: obra_id | temporada | total_episodios
+const TEMPORADAS_COLS = ['obra_id', 'temporada', 'total_episodios'];
 
 const TIPOS = ['filme', 'serie', 'anime', 'desenho', 'novela', 'documentario'];
 const STATUS = ['assistindo', 'completo', 'pausado', 'largado', 'quero_ver'];
@@ -65,8 +74,10 @@ function getAuth() {
 // #  certo em 17/11/2026 e foi trocado por engano numa reescrita.      #
 // #                                                                    #
 // #  Também NUNCA crie aba nova em planilha existente sem pedir ao     #
-// #  dono. Se a variável faltar, a API falha com erro claro — nunca    #
-// #  cai em outra planilha.                                            #
+// #  dono. ÚNICA exceção autorizada (2026-12-09, Etapa 6 item 1): a    #
+// #  aba `temporadas`, criada pela API na primeira escrita de meta    #
+// #  por temporada. Se a variável faltar, a API falha com erro claro  #
+// #  — nunca cai em outra planilha.                                    #
 // #####################################################################
 function idPlanilha() {
   const id = process.env.SPREADSHEET_ID_ASSISTIDOS;
@@ -172,6 +183,113 @@ async function lerEpisodios(sheets, spreadsheetId) {
     plataforma: texto(row[9]),
     duracaoSeg: inteiro(row[10]),
   })).filter(e => e.id && e.obraId);
+}
+
+// ------------------------------------------------------------ temporadas (v7.6.0)
+//
+// Mapa obraId -> { "1": total, "2": total, ... } com os totais de
+// episódios de cada temporada. A aba pode ainda não existir (planilhas
+// criadas antes da v7.6.0): nesse caso a leitura devolve mapa vazio e
+// NUNCA quebra o GET — a aba só é criada na primeira escrita.
+
+// Normaliza o que o front envia (objeto { "1": 10 } ou array [10, 8])
+// para o mapa { "1": 10, "2": 8 }. Lança Error (400) se inválido.
+// Formato documentado: objeto com chaves = nº da temporada (string) e
+// valores = total de episódios (inteiro >= 0); entradas vazias são
+// ignoradas (temporada sem total informado).
+function normalizarEpsPorTemporada(entrada) {
+  const mapa = {};
+  if (entrada === null || entrada === undefined || entrada === '') return mapa;
+  const pares = Array.isArray(entrada)
+    ? entrada.map((v, i) => [i + 1, v])
+    : Object.entries(entrada);
+  for (const [tempRaw, totalRaw] of pares) {
+    if (totalRaw === '' || totalRaw === null || totalRaw === undefined) continue;
+    const temp = inteiro(tempRaw);
+    const total = inteiro(totalRaw);
+    if (!Number.isInteger(temp) || temp < 1) throw new Error('Temporada inválida na meta por temporada (deve ser maior que zero).');
+    if (!Number.isInteger(total) || total < 0) throw new Error('Total de episódios por temporada deve ser zero ou maior.');
+    if (String(totalRaw).trim() !== '' && !/^-?\d+$/.test(String(totalRaw).trim())) throw new Error('Total de episódios por temporada deve ser um número inteiro.');
+    mapa[String(temp)] = total;
+  }
+  return mapa;
+}
+
+function totalPorTemporadas(mapa) {
+  if (!mapa) return null;
+  const vals = Object.values(mapa);
+  if (!vals.length) return null;
+  return vals.reduce((s, v) => s + inteiro(v), 0);
+}
+
+// Meta da obra: soma dos totais por temporada quando a obra TEM entrada
+// no mapa (mesmo que vazia — mapa vazio explícito = sem meta, null);
+// sem entrada no mapa, o fallback antigo (temporadas × epPorTemporada).
+function totalMetaDe(obra, mapaTemporadas) {
+  const mapa = mapaTemporadas ? mapaTemporadas[obra.id] : null;
+  if (mapa != null) return totalPorTemporadas(mapa);
+  return totalDerivado(obra.temporadas, obra.epPorTemporada);
+}
+
+async function lerTemporadas(sheets, spreadsheetId) {
+  try {
+    const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_TEMPORADAS}!A2:C` });
+    const mapa = {};
+    for (const row of (r.data.values || [])) {
+      const obraId = texto(row[0]);
+      const temp = inteiro(row[1]);
+      const total = inteiro(row[2]);
+      if (!obraId || temp < 1 || total < 0) continue;
+      if (!mapa[obraId]) mapa[obraId] = {};
+      mapa[obraId][String(temp)] = total;
+    }
+    return mapa;
+  } catch (e) {
+    // Aba ainda não existe (ou sem acesso de leitura): GET continua com
+    // mapa vazio e a meta cai no fallback temporadas × epPorTemporada.
+    return {};
+  }
+}
+
+// Garante que a aba `temporadas` existe (cria + cabeçalho se preciso).
+// Lança erro claro se a criação falhar — nunca falha em silêncio.
+async function garantirAbaTemporadas(sheets, spreadsheetId) {
+  const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties' });
+  const existe = (meta.data.sheets || []).some(s => s.properties && s.properties.title === ABA_TEMPORADAS);
+  if (existe) return;
+  try {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: { requests: [{ addSheet: { properties: { title: ABA_TEMPORADAS } } }] },
+    });
+    await sheets.spreadsheets.values.update({
+      spreadsheetId, range: `${ABA_TEMPORADAS}!A1:C1`, valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [TEMPORADAS_COLS] },
+    });
+  } catch (e) {
+    throw new Error('A aba "temporadas" não existe na planilha e não foi possível criá-la automaticamente. Crie manualmente uma aba chamada "temporadas" com o cabeçalho obra_id | temporada | total_episodios e tente de novo.');
+  }
+}
+
+// Substitui as linhas de UMA obra na aba `temporadas` pelo mapa novo
+// (apaga as existentes e grava as novas; mapa vazio = só apaga).
+async function substituirTemporadas(sheets, spreadsheetId, obraId, mapa) {
+  await garantirAbaTemporadas(sheets, spreadsheetId);
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_TEMPORADAS}!A2:C` });
+  const linhas = [];
+  (r.data.values || []).forEach((row, i) => {
+    if (texto(row[0]) === String(obraId)) linhas.push(i + 2);
+  });
+  if (linhas.length) await apagarLinhas(sheets, spreadsheetId, ABA_TEMPORADAS, linhas);
+  const novas = Object.entries(mapa || {})
+    .map(([t, total]) => [String(obraId), String(t), String(total)])
+    .sort((a, b) => parseInt(a[1], 10) - parseInt(b[1], 10));
+  if (novas.length) {
+    await sheets.spreadsheets.values.append({
+      spreadsheetId, range: `${ABA_TEMPORADAS}!A1`, valueInputOption: 'USER_ENTERED',
+      insertDataOption: 'INSERT_ROWS', requestBody: { values: novas },
+    });
+  }
 }
 
 function linhaObra(o) {
@@ -333,10 +451,13 @@ function resumoDe(obras, eps) {
 }
 
 // Obra no formato que a tela consome (o mesmo de antes).
-function obraParaTela(o, eps) {
+// v7.6.0 — recebe o mapa de temporadas; a meta é a soma por temporada
+// (ou o fallback temporadas × epPorTemporada) e a obra carrega o mapa.
+function obraParaTela(o, eps, mapaTemporadas) {
   const meus = eps.filter(e => e.obraId === o.id)
     .sort((a, b) => (a.temporada - b.temporada) || (a.episodio - b.episodio) || String(a.data).localeCompare(String(b.data)));
-  const total = totalDerivado(o.temporadas, o.epPorTemporada);
+  const mapaDaObra = (mapaTemporadas && mapaTemporadas[o.id]) ? mapaTemporadas[o.id] : null;
+  const total = totalMetaDe(o, mapaTemporadas);
   const prog = progressoDaObra({ ...o, totalEpisodios: total }, meus);
   const ultimaTemp = meus.length ? meus[meus.length - 1].temporada : 0;
   const segs = meus.map(segDe).filter(s => s > 0);
@@ -360,6 +481,7 @@ function obraParaTela(o, eps) {
     epTotal: total,
     temporadas: limpa.temporadas,
     epPorTemporada: limpa.epPorTemporada,
+    epsPorTemporada: mapaDaObra, // v7.6.0 — { "1": 10, "2": 8 } ou null (sem linhas na aba `temporadas`)
     temporada: ultimaTemp || 1,
     epAtual: prog.epAtual,
     epDuracaoMin: Number.isFinite(duracaoMedia) ? duracaoMedia : 0,
@@ -417,9 +539,10 @@ export default async function handler(req, res) {
     const spreadsheetId = idPlanilha();
 
     if (req.method === 'GET') {
-      const [obras, eps] = await Promise.all([
+      const [obras, eps, mapaTemporadas] = await Promise.all([
         lerObras(sheets, spreadsheetId),
         lerEpisodios(sheets, spreadsheetId),
+        lerTemporadas(sheets, spreadsheetId),
       ]);
       // v7.3.0 — filtros opcionais: ?mes=YYYY-MM, ?obra=<id>, ?limite=<n>.
       // Sem query, comportamento igual ao de antes (tudo).
@@ -441,7 +564,8 @@ export default async function handler(req, res) {
       else if (mes || limite) obrasF = obras.filter(o => epsF.some(e => e.obraId === o.id));
       return res.status(200).json({
         status: 'success',
-        obras: obrasF.map(o => obraParaTela(o, epsF)),
+        obras: obrasF.map(o => obraParaTela(o, epsF, mapaTemporadas)),
+        temporadas: mapaTemporadas,
         resumo: resumoDe(obrasF, epsF),
       });
     }
@@ -453,9 +577,10 @@ export default async function handler(req, res) {
     const dados = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const acao = dados.acao;
 
-    const [obras, eps] = await Promise.all([
+    const [obras, eps, mapaTemporadas] = await Promise.all([
       lerObras(sheets, spreadsheetId),
       lerEpisodios(sheets, spreadsheetId),
+      lerTemporadas(sheets, spreadsheetId),
     ]);
 
     // ---- salvar / editar obra ----
@@ -479,11 +604,27 @@ export default async function handler(req, res) {
       if (obras.some(o => o.id !== (existente ? existente.id : '') && normalizarTitulo(o.titulo) === normalizarTitulo(titulo))) {
         return res.status(409).json({ status: 'error', message: `Já existe uma obra com o título "${titulo}".` });
       }
-      // v7.3.0 — meta derivada (o front não envia mais epTotal).
+      // v7.6.0 — meta por temporada: o front envia epsPorTemporada
+      // { "1": 10, "2": 8 } e o total é a SOMA. Se não enviar o campo,
+      // vale o que já existe na aba `temporadas` (ou o fallback antigo).
+      // A coluna ep_por_temporada NÃO é zerada: mantém o valor antigo
+      // quando ele existir (só serve de fallback para obras sem linhas
+      // na aba `temporadas`).
+      let mapaNovo = null; // null = front não enviou o campo
+      if (entrada.epsPorTemporada !== undefined) {
+        try {
+          mapaNovo = normalizarEpsPorTemporada(entrada.epsPorTemporada);
+        } catch (e) {
+          return res.status(400).json({ status: 'error', message: e.message });
+        }
+      }
       const temporadasFinal = entrada.temporadas === null || entrada.temporadas === '' || entrada.temporadas === undefined
         ? (existente ? existente.temporadas : null) : inteiro(entrada.temporadas);
       const epPorTemporadaFinal = entrada.epPorTemporada === null || entrada.epPorTemporada === '' || entrada.epPorTemporada === undefined
         ? (existente ? existente.epPorTemporada : null) : inteiro(entrada.epPorTemporada);
+      const totalFinal = mapaNovo !== null
+        ? totalPorTemporadas(mapaNovo)
+        : totalMetaDe({ id: existente ? existente.id : '', temporadas: temporadasFinal, epPorTemporada: epPorTemporadaFinal }, mapaTemporadas);
 
       const obra = {
         id: existente ? existente.id : novoIdUnico('o', obras),
@@ -492,7 +633,7 @@ export default async function handler(req, res) {
         tituloOriginal: entrada.tituloOriginal !== undefined ? texto(entrada.tituloOriginal) : (existente ? existente.tituloOriginal : ''),
         ano: entrada.ano !== undefined ? texto(entrada.ano) : (existente ? existente.ano : ''),
         plataforma: entrada.plataforma !== undefined ? texto(entrada.plataforma) : (existente ? existente.plataforma : ''),
-        totalEpisodios: totalDerivado(temporadasFinal, epPorTemporadaFinal),
+        totalEpisodios: totalFinal,
         temporadas: temporadasFinal,
         epPorTemporada: epPorTemporadaFinal,
         status: STATUS.includes(entrada.status) ? entrada.status : (existente ? existente.status : 'assistindo'),
@@ -508,6 +649,12 @@ export default async function handler(req, res) {
         obra.status = 'completo';
       }
 
+      // v7.6.0 — a aba `temporadas` é escrita ANTES da obra: se a criação
+      // da aba falhar, o salvamento é bloqueado com erro claro e nada
+      // muda na planilha.
+      if (mapaNovo !== null) {
+        await substituirTemporadas(sheets, spreadsheetId, obra.id, mapaNovo);
+      }
       if (existente) {
         await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
       } else {
@@ -518,8 +665,13 @@ export default async function handler(req, res) {
       }
       // v7.3.0 — devolve a obra já no formato da tela (+ resumo) para o
       // front fundir no estado local sem baixar a planilha inteira.
+      const mapaDepois = { ...mapaTemporadas };
+      if (mapaNovo !== null) {
+        if (Object.keys(mapaNovo).length) mapaDepois[obra.id] = mapaNovo;
+        else mapaDepois[obra.id] = {}; // sem meta por temporada (não cair no fallback)
+      }
       const obrasFinais = existente ? obras.map(o => (o.id === obra.id ? obra : o)) : [...obras, obra];
-      return res.status(200).json({ status: 'success', obra: obraParaTela(obra, eps), resumo: resumoDe(obrasFinais, eps) });
+      return res.status(200).json({ status: 'success', obra: obraParaTela(obra, eps, mapaDepois), resumo: resumoDe(obrasFinais, eps) });
     }
 
     // ---- marcar um episódio como assistido ----
@@ -572,7 +724,7 @@ export default async function handler(req, res) {
 
       // status acompanha o progresso (episódios ÚNICOS; reassistidas não contam)
       const todos = [...meus, ep];
-      const totalMeta = totalDerivado(obra.temporadas, obra.epPorTemporada);
+      const totalMeta = totalMetaDe(obra, mapaTemporadas);
       let novoStatus = obra.status;
       if (totalMeta != null && totalMeta > 0 && unicos(todos) >= totalMeta) novoStatus = 'completo';
       else if (obra.status === 'quero_ver') novoStatus = 'assistindo';
@@ -584,7 +736,7 @@ export default async function handler(req, res) {
 
       const epsDepois = [...eps, ep];
       const obrasFinais = obras.map(o => (o.id === obra.id ? obra : o));
-      return res.status(200).json({ status: 'success', episodio: ep, obra: obraParaTela(obra, epsDepois), resumo: resumoDe(obrasFinais, epsDepois) });
+      return res.status(200).json({ status: 'success', episodio: ep, obra: obraParaTela(obra, epsDepois, mapaTemporadas), resumo: resumoDe(obrasFinais, epsDepois) });
     }
 
     // ---- editar um episódio já anotado ----
@@ -621,7 +773,7 @@ export default async function handler(req, res) {
       const epsDepois = eps.map(e => (e.id === ep.id ? ep : e));
       const obra = obras.find(o => o.id === ep.obraId);
       const { _linha: _le, ...epLimpo } = ep;
-      return res.status(200).json({ status: 'success', episodio: epLimpo, obra: obra ? obraParaTela(obra, epsDepois) : null, resumo: resumoDe(obras, epsDepois) });
+      return res.status(200).json({ status: 'success', episodio: epLimpo, obra: obra ? obraParaTela(obra, epsDepois, mapaTemporadas) : null, resumo: resumoDe(obras, epsDepois) });
     }
 
     // ---- desmarcar um episódio ----
@@ -633,7 +785,7 @@ export default async function handler(req, res) {
       const obra = obras.find(o => o.id === ep.obraId);
       if (obra) {
         const restantes = eps.filter(e => e.obraId === obra.id && e.id !== ep.id);
-        const totalMeta = totalDerivado(obra.temporadas, obra.epPorTemporada);
+        const totalMeta = totalMetaDe(obra, mapaTemporadas);
         if (obra.status === 'completo' && (totalMeta == null || unicos(restantes) < totalMeta)) {
           obra.status = 'assistindo';
           obra.atualizadoEm = agoraISO();
@@ -642,7 +794,7 @@ export default async function handler(req, res) {
       }
       const epsDepois = eps.filter(e => e.id !== ep.id);
       const obrasFinais = obra ? obras.map(o => (o.id === obra.id ? obra : o)) : obras;
-      return res.status(200).json({ status: 'success', obra: obra ? obraParaTela(obra, epsDepois) : null, resumo: resumoDe(obrasFinais, epsDepois) });
+      return res.status(200).json({ status: 'success', obra: obra ? obraParaTela(obra, epsDepois, mapaTemporadas) : null, resumo: resumoDe(obrasFinais, epsDepois) });
     }
 
     return res.status(400).json({ status: 'error', message: 'Ação desconhecida.' });

@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=7.5.1">
+    <link rel="stylesheet" href="css/styles.css?v=7.6.0">
 </head>
 <body>
 
@@ -206,15 +206,16 @@
                             <input type="number" id="obraTemporadas" min="0" max="99" placeholder="Ex: 3">
                         </div>
 
-                        <div class="campo">
-                            <label for="obraEpPorTemporada">Episódios por temporada</label>
-                            <input type="number" id="obraEpPorTemporada" min="0" max="999" placeholder="Ex: 10">
+                        <div class="campo campo-full">
+                            <label>Episódios por temporada</label>
+                            <div id="listaEpsPorTemporada" class="lista-eps-temporada"></div>
+                            <p class="dica-campo">Informe quantos episódios tem cada temporada.</p>
                         </div>
 
                         <div class="campo campo-full">
                             <label for="obraEpTotal">Total de episódios (meta)</label>
-                            <input type="number" id="obraEpTotal" min="0" readonly placeholder="calculado pelas temporadas">
-                            <p class="dica-campo" id="dicaMeta">Preencha temporadas e episódios por temporada para a meta ser calculada.</p>
+                            <input type="number" id="obraEpTotal" min="0" readonly placeholder="soma das temporadas">
+                            <p class="dica-campo" id="dicaMeta">Preencha as temporadas e os episódios de cada uma para a meta ser calculada.</p>
                         </div>
                     </div>
                 </details>
@@ -351,6 +352,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=7.5.1"></script>
+    <script src="js/main.js?v=7.6.0"></script>
 </body>
 </html>
