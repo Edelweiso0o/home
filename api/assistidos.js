@@ -292,6 +292,8 @@ function obraParaTela(o, eps) {
     atualizadoEm: limpa.atualizadoEm,
     totalEpisodios: limpa.totalEpisodios,
     epTotal: limpa.totalEpisodios,
+    temporadas: limpa.temporadas,
+    epPorTemporada: limpa.epPorTemporada,
     temporada: ultimaTemp || 1,
     epAtual: prog.epAtual,
     epDuracaoMin: Number.isFinite(duracaoMedia) ? duracaoMedia : 0,
