@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=6.0.2">
+    <link rel="stylesheet" href="css/styles.css?v=7.0.0">
 </head>
 <body>
 
@@ -42,18 +42,9 @@
 
     <main class="app-main">
 
-        <!-- ===================== Abas: muda de tela ===================== -->
-        <nav class="abas" role="tablist">
-            <button type="button" class="aba ativa" id="btnIrAgora" role="tab" aria-selected="true">
-                <i class="fa-solid fa-tv"></i> Assistindo agora
-            </button>
-            <button type="button" class="aba" id="btnIrHistorico" role="tab" aria-selected="false">
-                <i class="fa-solid fa-clock-rotate-left"></i> Histórico
-            </button>
-        </nav>
+        <!-- ===== Uma coluna só: cards em cima, histórico embaixo ===== -->
+        <section id="telaAgora" class="tela">
 
-        <!-- ===================== ABA 1: ASSISTINDO AGORA ===================== -->
-        <section id="telaAgora" class="tela" role="tabpanel">
             <div class="linha-topo">
                 <h2 class="titulo-secao"><i class="fa-solid fa-tv"></i> Assistindo agora</h2>
                 <span class="mono fraco" id="agoraSub"></span>
@@ -81,13 +72,13 @@
                     <option value="documentario">Documentário</option>
                     <option value="filme">Filme</option>
                 </select>
-                <select id="filtroAgoraPlataforma">
+                <select id="filtroAgoraPlataforma" aria-label="Plataforma">
                     <option value="">Todas as plataformas</option>
                 </select>
                 <select id="filtroAgoraMes" aria-label="Mês">
                     <option value="">Qualquer mês</option>
                 </select>
-                <select id="filtroAgoraOrdem">
+                <select id="filtroAgoraOrdem" aria-label="Ordem">
                     <option value="recentes">Último episódio assistido</option>
                     <option value="titulo">Título (A-Z)</option>
                     <option value="progresso">Progresso</option>
@@ -102,7 +93,7 @@
                 <button type="button" class="carrossel-seta esquerda" id="btnCarrosselEsq" aria-label="Anterior" hidden>
                     <i class="fa-solid fa-chevron-left"></i>
                 </button>
-                <div id="cardsAgora" class="cards-grid cards-carrossel"></div>
+                <div id="cardsAgora" class="cards-carrossel"></div>
                 <button type="button" class="carrossel-seta direita" id="btnCarrosselDir" aria-label="Próximo" hidden>
                     <i class="fa-solid fa-chevron-right"></i>
                 </button>
@@ -112,15 +103,13 @@
                 <i class="fa-regular fa-circle-play"></i>
                 Nada encontrado. Clique em <b>limpar</b> ou em <b>Nova série</b>.
             </p>
-        </section>
 
-        <!-- ===================== ABA 2: HISTÓRICO (com rolagem própria) ===================== -->
-        <section id="telaHistorico" class="tela" role="tabpanel" hidden>
-            <div class="linha-topo">
+            <!-- histórico, na mesma coluna, embaixo dos cards -->
+            <div class="linha-topo linha-topo-historico">
                 <h2 class="titulo-secao"><i class="fa-solid fa-clock-rotate-left"></i> Histórico</h2>
                 <span class="mono fraco" id="contadorEps"></span>
             </div>
-            <div id="tabelaEps" class="tabela-eps rolagem-propria"></div>
+            <div id="tabelaEps" class="tabela-eps"></div>
         </section>
 
     </main>
@@ -250,34 +239,22 @@
                 </div>
 
                 <div class="linha-campos linha-3">
-                    <div class="campo">
-                        <label for="anotarData">Data</label>
-                        <input type="date" id="anotarData" required>
-                    </div>
-                    <div class="campo">
-                        <label for="anotarTemp">Temporada</label>
-                        <input type="number" id="anotarTemp" min="1" max="99" step="1" value="1" required>
-                    </div>
-                    <div class="campo">
-                        <label for="anotarEp">Episódio</label>
-                        <input type="number" id="anotarEp" min="1" max="999" step="1" value="1" required>
-                    </div>
+                    <div class="campo"><label for="anotarData">Data</label><div class="campo-com-colar"><input type="date" id="anotarData" required><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarData" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
+                    <div class="campo"><label for="anotarTemp">Temporada</label><div class="campo-com-colar"><input type="number" id="anotarTemp" min="1" max="99" step="1" value="1" required><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarTemp" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
+                    <div class="campo"><label for="anotarEp">Episódio</label><div class="campo-com-colar"><input type="number" id="anotarEp" min="1" max="999" step="1" required><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarEp" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
                 </div>
 
                 <div class="campo campo-full">
                     <label for="anotarNome">Título do episódio</label>
-                    <input type="text" id="anotarNome" maxlength="120" placeholder="Ex: O piloto">
+                    <div class="campo-com-colar">
+                        <input type="text" id="anotarNome" maxlength="120" placeholder="Ex: O piloto">
+                        <button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarNome" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button>
+                    </div>
                 </div>
 
                 <div class="linha-campos linha-2">
-                    <div class="campo">
-                        <label for="anotarDuracao">Duração</label>
-                        <input type="text" id="anotarDuracao" inputmode="numeric" maxlength="8" placeholder="00:47:00" autocomplete="off" required>
-                    </div>
-                    <div class="campo">
-                        <label for="anotarPlataforma">Plataforma</label>
-                        <input type="text" id="anotarPlataforma" maxlength="40" placeholder="Ex: Disney+">
-                    </div>
+                    <div class="campo"><label for="anotarDuracao">Duração</label><div class="campo-com-colar"><input type="text" id="anotarDuracao" inputmode="numeric" maxlength="8" placeholder="00:47:00" autocomplete="off" required><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarDuracao" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
+                    <div class="campo"><label for="anotarPlataforma">Plataforma</label><div class="campo-com-colar"><input type="text" id="anotarPlataforma" maxlength="40" placeholder="Ex: Disney+"><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarPlataforma" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
                 </div>
 
                 <p class="erro" id="erroAnotar" hidden></p>
@@ -328,6 +305,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=6.0.2"></script>
+    <script src="js/main.js?v=7.0.0"></script>
 </body>
 </html>

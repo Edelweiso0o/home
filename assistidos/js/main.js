@@ -545,8 +545,6 @@
     var filtrosAgora = { busca: '', tipo: '', status: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
     var episodiosAbertos = null;
 
-    var elAgora = document.getElementById('telaAgora');
-    var elHistorico = document.getElementById('telaHistorico');
     var elCardsAgora = document.getElementById('cardsAgora');
     var elTabela = document.getElementById('tabelaEps');
     var elBuscaAgora = document.getElementById('buscaAgora');
@@ -718,9 +716,13 @@
             '<article class="card status-card-' + escaparHTML(item.status) + '" data-id="' + escaparHTML(item.id) + '">' +
                 '<div class="card-top">' +
                     '<h3 class="card-titulo">' + escaparHTML(item.titulo || 'Sem título') + '</h3>' +
-                    '<span class="tag status-' + escaparHTML(item.status) + '">' + escaparHTML(ROTULOS_STATUS[item.status] || item.status) + '</span>' +
+                    '<div class="card-acoes">' +
+                        '<button type="button" class="btn-icon btn-mini" data-acao="editar" data-id="' + escaparHTML(item.id) + '" title="Editar série"><i class="fa-solid fa-pen"></i></button>' +
+                        '<button type="button" class="btn-perigo btn-mini" data-acao="remover" data-id="' + escaparHTML(item.id) + '" title="Excluir série"><i class="fa-solid fa-trash"></i></button>' +
+                    '</div>' +
                 '</div>' +
                 '<div class="card-meta">' +
+                    '<span class="tag status-' + escaparHTML(item.status) + '">' + escaparHTML(ROTULOS_STATUS[item.status] || item.status) + '</span>' +
                     '<span class="tag">' + escaparHTML(ROTULOS_TIPO[item.tipo] || item.tipo) + '</span>' +
                     (item.onde ? '<span class="tag"><i class="fa-solid fa-tv"></i> ' + escaparHTML(item.onde) + '</span>' : '') +
                     (item.ano ? '<span class="tag">' + escaparHTML(item.ano) + '</span>' : '') +
@@ -739,43 +741,39 @@
     // ---- carrossel dos cards ----
     var indiceCarrossel = 0;
 
+    // 3 posições fixas no desktop, 1 no celular
     function porPagina() { return window.innerWidth <= 700 ? 1 : 3; }
 
-    function atualizarCarrossel(total) {
-        var esq = document.getElementById('btnCarrosselEsq');
-        var dir = document.getElementById('btnCarrosselDir');
-        if (!esq || !dir) return;
-        var pag = porPagina();
-        var paginas = Math.max(1, Math.ceil(total / pag));
-        if (indiceCarrossel > paginas - 1) indiceCarrossel = paginas - 1;
-        if (indiceCarrossel < 0) indiceCarrossel = 0;
-        elCardsAgora.style.transform = 'translateX(' + (-indiceCarrossel * 100) + '%)';
-        var temNav = paginas > 1;
-        esq.hidden = !temNav;
-        dir.hidden = !temNav;
-        esq.disabled = indiceCarrossel <= 0;
-        dir.disabled = indiceCarrossel >= paginas - 1;
-    }
+    function paginasDoCarrossel(total) { return Math.max(1, Math.ceil(total / porPagina())); }
 
     function moverCarrossel(passo, total) {
-        var pag = porPagina();
-        var paginas = Math.max(1, Math.ceil(total / pag));
+        var paginas = paginasDoCarrossel(total);
         indiceCarrossel = Math.min(Math.max(0, indiceCarrossel + passo), paginas - 1);
-        atualizarCarrossel(total);
+        desenharAgora();
     }
 
     function desenharAgora() {
         var lista = obrasDoMes();
         var pag = porPagina();
-        // monta as páginas de N cards (3 no desktop, 1 no celular)
-        var html = '';
-        for (var i = 0; i < lista.length; i += pag) {
-            html += '<div class="pagina-carrossel">' +
-                lista.slice(i, i + pag).map(cardAgoraHTML).join('') +
-                '</div>';
+        var paginas = Math.max(1, Math.ceil(lista.length / pag));
+        if (indiceCarrossel > paginas - 1) indiceCarrossel = paginas - 1;
+        if (indiceCarrossel < 0) indiceCarrossel = 0;
+
+        // só os cards da página atual; as posições (3 ou 1) ficam sempre no lugar
+        var fatia = lista.slice(indiceCarrossel * pag, indiceCarrossel * pag + pag);
+        elCardsAgora.innerHTML = fatia.map(cardAgoraHTML).join('');
+        elCardsAgora.setAttribute('data-posicoes', String(pag));
+
+        var esq = document.getElementById('btnCarrosselEsq');
+        var dir = document.getElementById('btnCarrosselDir');
+        if (esq && dir) {
+            var temNav = paginas > 1;
+            esq.hidden = !temNav;
+            dir.hidden = !temNav;
+            esq.disabled = indiceCarrossel <= 0;
+            dir.disabled = indiceCarrossel >= paginas - 1;
         }
-        elCardsAgora.innerHTML = html;
-        atualizarCarrossel(lista.length);
+
         var vazio = document.getElementById('vazioAgora');
         vazio.hidden = lista.length > 0;
         vazio.innerHTML = 'Nada encontrado com esses filtros. Clique em <b>limpar</b> para ver tudo.';
@@ -839,18 +837,6 @@
     function render() {
         desenharAgora();
         desenharHistorico();
-    }
-
-    function mostrarTela(qual) {
-        var historico = qual === 'historico';
-        if (historico) desenharHistorico();
-        elAgora.hidden = historico;
-        elHistorico.hidden = !historico;
-        var bAgora = document.getElementById('btnIrAgora');
-        var bHist = document.getElementById('btnIrHistorico');
-        if (bAgora) { bAgora.classList.toggle('ativa', !historico); bAgora.setAttribute('aria-selected', String(!historico)); }
-        if (bHist) { bHist.classList.toggle('ativa', historico); bHist.setAttribute('aria-selected', String(historico)); }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // ---- modal de obra (nova série / editar) ----
@@ -1003,6 +989,8 @@
         anotar.data.value = hojeISO();
         anotar.nome.value = '';
         if (elErroAnotar) elErroAnotar.hidden = true;
+        var avisoInicial = document.getElementById('avisoAnotar');
+        if (avisoInicial) { avisoInicial.textContent = ''; avisoInicial.hidden = true; }
 
         var tituloModal = document.getElementById('anotarTitulo');
         var botaoSalvar = elFormAnotar.querySelector('button[type="submit"]');
@@ -1018,11 +1006,14 @@
                 ? segParaHMS(duracaoSegEp(epEmEdicao, acharItem(epEmEdicao.obraId))) : '';
             anotar.data.value = epEmEdicao.data || hojeISO();
             anotar.plataforma.value = epEmEdicao.plataforma || '';
+            // a série de um registro já salvo não muda: o progresso depende dela
             anotar.obra.disabled = true;
+            anotar.obra.title = 'A série não pode ser trocada em um episódio já salvo.';
             if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
             } else {
             if (tituloModal) tituloModal.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Anotar episódio';
             anotar.obra.disabled = false;
+            anotar.obra.title = '';
             if (botaoSalvar) botaoSalvar.innerHTML = '<i class="fa-solid fa-check"></i> Salvar episódio';
                 preencherAnotarPelaObra();
         }
@@ -1230,8 +1221,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '6.0.1';
-    var VERSAO_DATA = '2026-12-08T23:17:35-03:00';
+    var VERSAO = '7.0.0';
+    var VERSAO_DATA = '2026-12-09T00:22:41-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
@@ -1261,7 +1252,7 @@
         caixa.className = 'aviso-no-modal' + (tipo === 'erro' ? ' erro' : '');
         caixa.hidden = false;
         clearTimeout(caixa._t);
-        caixa._t = setTimeout(function () { caixa.hidden = true; }, 4000);
+        caixa._t = setTimeout(function () { caixa.hidden = true; caixa.textContent = ''; }, 4000);
     }
 
     function avisar(mensagem) {
@@ -1291,15 +1282,11 @@
     var btnCancelarAnotar = document.getElementById('btnCancelarAnotar');
     if (btnCancelarAnotar) btnCancelarAnotar.addEventListener('click', fecharAnotar);
 
-    var btnAnotar = document.getElementById('btnAnotar');
-    if (btnAnotar) btnAnotar.addEventListener('click', function () { abrirAnotar(null); });
     mostrarVersao();
     document.getElementById('btnFecharObra').addEventListener('click', fecharModalObra);
     document.getElementById('btnCancelarObra').addEventListener('click', fecharModalObra);
     document.getElementById('btnFecharAnotar').addEventListener('click', fecharAnotar);
     document.getElementById('btnFecharEps').addEventListener('click', fecharModalEps);
-    document.getElementById('btnIrHistorico').addEventListener('click', function () { mostrarTela('historico'); });
-    document.getElementById('btnIrAgora').addEventListener('click', function () { mostrarTela('agora'); });
 
     elFormObra.addEventListener('submit', salvarObra);
     elFormAnotar.addEventListener('submit', salvarAnotar);
@@ -1329,6 +1316,43 @@
     if (btnToggleColar) {
         btnToggleColar.addEventListener('click', colarNoCampo);
     }
+
+    // ---- ícone de colar em CADA campo do modal anotar ----
+    function colarEmCampo(campoId) {
+        var campo = document.getElementById(campoId);
+        if (!campo) return;
+        function aplicar(texto) {
+            var limpo = String(texto == null ? '' : texto).trim();
+            if (!limpo) return;
+            if (campo.type === 'number') {
+                var m = limpo.match(/\d+/);
+                campo.value = m ? m[0] : campo.value;
+            } else if (campo.type === 'date') {
+                var so = limpo.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                var br = limpo.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+                if (so) campo.value = limpo;
+                else if (br) campo.value = br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
+            } else if (campo.id === 'anotarDuracao') {
+                campo.value = segParaHMS(lerDuracao(limpo));
+            } else {
+                campo.value = limpo.split(/\r?\n/)[0].slice(0, parseInt(campo.getAttribute('maxlength'), 10) || 200);
+            }
+            campo.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(aplicar).catch(function () {
+                avisarNoModal('O navegador não deixou ler a área de transferência. Use Ctrl+V no campo.', 'erro');
+                campo.focus();
+            });
+        } else {
+            campo.focus();
+            avisarNoModal('Use Ctrl+V para colar neste campo.', 'aviso');
+        }
+    }
+
+    document.querySelectorAll('.btn-colar-campo').forEach(function (b) {
+        b.addEventListener('click', function () { colarEmCampo(b.getAttribute('data-campo')); });
+    });
     if (btnAplicarColarTudo) {
         btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
     }
@@ -1364,6 +1388,43 @@
     if (btnToggleColar) {
         btnToggleColar.addEventListener('click', colarNoCampo);
     }
+
+    // ---- ícone de colar em CADA campo do modal anotar ----
+    function colarEmCampo(campoId) {
+        var campo = document.getElementById(campoId);
+        if (!campo) return;
+        function aplicar(texto) {
+            var limpo = String(texto == null ? '' : texto).trim();
+            if (!limpo) return;
+            if (campo.type === 'number') {
+                var m = limpo.match(/\d+/);
+                campo.value = m ? m[0] : campo.value;
+            } else if (campo.type === 'date') {
+                var so = limpo.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                var br = limpo.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+                if (so) campo.value = limpo;
+                else if (br) campo.value = br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
+            } else if (campo.id === 'anotarDuracao') {
+                campo.value = segParaHMS(lerDuracao(limpo));
+            } else {
+                campo.value = limpo.split(/\r?\n/)[0].slice(0, parseInt(campo.getAttribute('maxlength'), 10) || 200);
+            }
+            campo.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(aplicar).catch(function () {
+                avisarNoModal('O navegador não deixou ler a área de transferência. Use Ctrl+V no campo.', 'erro');
+                campo.focus();
+            });
+        } else {
+            campo.focus();
+            avisarNoModal('Use Ctrl+V para colar neste campo.', 'aviso');
+        }
+    }
+
+    document.querySelectorAll('.btn-colar-campo').forEach(function (b) {
+        b.addEventListener('click', function () { colarEmCampo(b.getAttribute('data-campo')); });
+    });
     if (btnAplicarColarTudo) {
         btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
     }
@@ -1399,6 +1460,43 @@
     if (btnToggleColar) {
         btnToggleColar.addEventListener('click', colarNoCampo);
     }
+
+    // ---- ícone de colar em CADA campo do modal anotar ----
+    function colarEmCampo(campoId) {
+        var campo = document.getElementById(campoId);
+        if (!campo) return;
+        function aplicar(texto) {
+            var limpo = String(texto == null ? '' : texto).trim();
+            if (!limpo) return;
+            if (campo.type === 'number') {
+                var m = limpo.match(/\d+/);
+                campo.value = m ? m[0] : campo.value;
+            } else if (campo.type === 'date') {
+                var so = limpo.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                var br = limpo.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+                if (so) campo.value = limpo;
+                else if (br) campo.value = br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
+            } else if (campo.id === 'anotarDuracao') {
+                campo.value = segParaHMS(lerDuracao(limpo));
+            } else {
+                campo.value = limpo.split(/\r?\n/)[0].slice(0, parseInt(campo.getAttribute('maxlength'), 10) || 200);
+            }
+            campo.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(aplicar).catch(function () {
+                avisarNoModal('O navegador não deixou ler a área de transferência. Use Ctrl+V no campo.', 'erro');
+                campo.focus();
+            });
+        } else {
+            campo.focus();
+            avisarNoModal('Use Ctrl+V para colar neste campo.', 'aviso');
+        }
+    }
+
+    document.querySelectorAll('.btn-colar-campo').forEach(function (b) {
+        b.addEventListener('click', function () { colarEmCampo(b.getAttribute('data-campo')); });
+    });
     if (btnAplicarColarTudo) {
         btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
     }
@@ -1434,6 +1532,43 @@
     if (btnToggleColar) {
         btnToggleColar.addEventListener('click', colarNoCampo);
     }
+
+    // ---- ícone de colar em CADA campo do modal anotar ----
+    function colarEmCampo(campoId) {
+        var campo = document.getElementById(campoId);
+        if (!campo) return;
+        function aplicar(texto) {
+            var limpo = String(texto == null ? '' : texto).trim();
+            if (!limpo) return;
+            if (campo.type === 'number') {
+                var m = limpo.match(/\d+/);
+                campo.value = m ? m[0] : campo.value;
+            } else if (campo.type === 'date') {
+                var so = limpo.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                var br = limpo.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+                if (so) campo.value = limpo;
+                else if (br) campo.value = br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
+            } else if (campo.id === 'anotarDuracao') {
+                campo.value = segParaHMS(lerDuracao(limpo));
+            } else {
+                campo.value = limpo.split(/\r?\n/)[0].slice(0, parseInt(campo.getAttribute('maxlength'), 10) || 200);
+            }
+            campo.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(aplicar).catch(function () {
+                avisarNoModal('O navegador não deixou ler a área de transferência. Use Ctrl+V no campo.', 'erro');
+                campo.focus();
+            });
+        } else {
+            campo.focus();
+            avisarNoModal('Use Ctrl+V para colar neste campo.', 'aviso');
+        }
+    }
+
+    document.querySelectorAll('.btn-colar-campo').forEach(function (b) {
+        b.addEventListener('click', function () { colarEmCampo(b.getAttribute('data-campo')); });
+    });
     if (btnAplicarColarTudo) {
         btnAplicarColarTudo.addEventListener('click', preencherColarTudo);
     }
