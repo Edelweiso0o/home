@@ -57,9 +57,10 @@ h4 {
 }
 
 .app-header-inner {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 12px 16px;
+    /* v7.5.0: header em largura total, acompanhando o layout com lateral. */
+    max-width: none;
+    margin: 0;
+    padding: 12px 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -245,6 +246,15 @@ h4 {
     color: #fff;
     line-height: 1.3;
     word-break: break-word;
+    /* v7.5.0: altura fixa de 2 linhas com "..." — o card não cresce
+       por causa do título. Fallback: max-height + overflow hidden
+       corta o texto mesmo sem suporte a line-clamp. */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: calc(14px * 1.3 * 2);
+    max-height: calc(14px * 1.3 * 2);
 }
 
 .card-meta {
@@ -677,10 +687,22 @@ from { opacity: 0; transform: translate(-50%, 10px); }
 }
 
 .card-acoes-rapidas {
+    /* v7.5.0: sem quebra de linha — os botões têm largura fixa e o
+       texto interno é cortado com ellipsis, nunca o botão. */
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+}
+
+/* v7.5.0: botão "episódios (N)" com largura fixa (cabe "episódios (999)"). */
+.card-acoes-rapidas .btn-ghost {
+    flex: 0 0 140px;
+    width: 140px;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .btn-check {
@@ -717,14 +739,21 @@ from { opacity: 0; transform: translate(-50%, 10px); }
 }
 
 .concluida {
+    /* v7.5.0: ocupa o mesmo lugar fixo do botão "Anotar" quando a obra
+       está completa, para a linha não mudar de tamanho. */
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    flex: 0 0 148px;
+    width: 148px;
     gap: 6px;
     font-size: 12px;
     color: #4ade80;
     font-family: 'Fira Code', monospace;
     text-transform: uppercase;
     letter-spacing: .04em;
+    white-space: nowrap;
+    overflow: hidden;
 }
 
 .card {
@@ -858,10 +887,16 @@ from { opacity: 0; transform: translate(-50%, 10px); }
 }
 
 .btn-grande {
-    flex: 1;
+    /* v7.5.0: largura fixa (cabe "Anotar T99E99") — sem crescer
+       conforme o texto, para o card não "flicar" no carrossel. */
+    flex: 0 0 148px;
+    width: 148px;
     justify-content: center;
     padding: 10px 14px;
     font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .linha-ep:hover {
@@ -1547,8 +1582,8 @@ to { transform: rotate(360deg); }
 }
 
 html {
-    overflow-y: scroll;
-    scrollbar-gutter: stable;
+    /* v7.5.0: nenhuma barra de rolagem na página — só #tabelaEps rola. */
+    overflow: hidden;
     margin: 0;
     padding: 0;
     background: var(--bg);
@@ -1565,40 +1600,129 @@ body {
     color: var(--texto);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     min-height: 100%;
-    height: 100%;
+    height: 100vh;
+    height: 100dvh;
     overflow: hidden;
+    /* v7.5.0: coluna flexível — o header fica no topo e o .app-main
+       ocupa o resto da altura, qualquer que seja a altura do header. */
+    display: flex;
+    flex-direction: column;
 }
 
 .app-main {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 22px 16px 60px;
-    display: block;
-    flex-direction: column;
-    gap: 18px;
-    height: calc(100vh - 64px);
+    /* v7.5.0: linha com a lateral de filtros + coluna de conteúdo, usando
+       a largura disponível (sem o teto de 1200px). Sem rolagem aqui:
+       só #tabelaEps rola. */
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: hidden;
-    padding-bottom: 28px;
+}
+
+/* v7.5.0: painel lateral de filtros, sempre visível no desktop. */
+.painel-filtros {
+    flex: 0 0 272px;
+    width: 272px;
+    border-right: 1px solid var(--border);
+    background: var(--bg-alt);
+    padding: 20px 16px;
     overflow-y: auto;
-    overflow-x: hidden;
     scrollbar-width: thin;
 }
 
-.app-main::-webkit-scrollbar {
+.painel-filtros::-webkit-scrollbar {
     width: 10px;
 }
 
-.app-main::-webkit-scrollbar-thumb {
+.painel-filtros::-webkit-scrollbar-thumb {
     background: rgba(127, 127, 127, .35);
     border-radius: 6px;
     border: 3px solid transparent;
     background-clip: content-box;
 }
 
+.painel-filtros-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+/* botão de fechar só existe no drawer do celular. */
+.painel-filtros-cab .btn-icon {
+    display: none;
+}
+
+/* botão que abre o drawer — só no celular (ver media query abaixo). */
+#btnAbrirFiltros {
+    display: none;
+}
+
+.painel-filtros .filtros-topo {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.painel-filtros .filtros-topo .filtro-busca {
+    flex: none;
+    width: 100%;
+}
+
+.painel-filtros .filtros-topo select {
+    flex: none;
+    width: 100%;
+}
+
+.painel-filtros .filtros-topo .btn-mini {
+    width: 100%;
+    justify-content: center;
+}
+
+.campo-filtro {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.campo-filtro > label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--texto-fraco);
+}
+
+/* v7.5.0: coluna de conteúdo (resumo + cards + histórico). */
+.conteudo {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 22px 20px 28px;
+    overflow: hidden;
+}
+
+.conteudo .resumo {
+    max-width: none;
+    margin: 0 0 16px;
+    padding: 0;
+}
+
 .tela {
+    flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
-    display: block;
+    display: flex;
 }
 
 .carrossel {
@@ -1626,6 +1750,39 @@ body {
 @media (max-width: 700px) {
 .carrossel .cards-carrossel {
     grid-template-columns: minmax(0, 1fr);
+}
+
+}
+
+/* v7.5.0: no celular a lateral vira drawer sobre o conteúdo — não
+   desloca nada, abre por botão e só fecha pelo botão de fechar ou Esc. */
+@media (max-width: 700px) {
+#btnAbrirFiltros {
+    display: inline-flex;
+}
+
+.painel-filtros {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 70;
+    width: min(300px, 85vw);
+    transform: translateX(-105%);
+    transition: transform .2s ease;
+    box-shadow: 0 0 40px rgba(0, 0, 0, .5);
+}
+
+.painel-filtros.aberto {
+    transform: translateX(0);
+}
+
+.painel-filtros-cab .btn-icon {
+    display: inline-flex;
+}
+
+.conteudo {
+    padding: 16px 12px 20px;
 }
 
 }
@@ -1675,12 +1832,27 @@ body {
 }
 
 .tabela-eps {
+    /* v7.5.0: única área com rolagem da página — o resto fica fixo. */
+    flex: 1 1 auto;
+    min-height: 150px;
     display: flex;
     flex-direction: column;
     width: 100%;
-    overflow: visible;
-    max-height: none;
-    padding-right: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    padding-right: 4px;
+}
+
+.tabela-eps::-webkit-scrollbar {
+    width: 10px;
+}
+
+.tabela-eps::-webkit-scrollbar-thumb {
+    background: rgba(127, 127, 127, .35);
+    border-radius: 6px;
+    border: 3px solid transparent;
+    background-clip: content-box;
 }
 
 #formAnotar .campo input:not([type="hidden"]) {
@@ -1860,14 +2032,6 @@ body {
 
 .sep-serie:first-of-type {
     margin-top: 12px;
-}
-
-.filtros-topo .filtros-avancados {
-    display: contents;
-}
-
-.filtros-topo .filtros-avancados[hidden] {
-    display: none;
 }
 
 .indicador-carrossel {

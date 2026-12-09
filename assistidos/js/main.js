@@ -1307,8 +1307,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.4.0';
-    var VERSAO_DATA = '2026-12-09T10:40:14-03:00';
+    var VERSAO = '7.5.0';
+    var VERSAO_DATA = '2026-12-09T11:06:08-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
@@ -1477,15 +1477,25 @@
     });
 
 
-    var btnFiltrosAvancados = document.getElementById('btnFiltrosAvancados');
-    var filtrosAvancados = document.getElementById('filtrosAvancados');
-    if (btnFiltrosAvancados && filtrosAvancados) {
-        btnFiltrosAvancados.addEventListener('click', function () {
-            var aberto = filtrosAvancados.hidden;
-            filtrosAvancados.hidden = !aberto;
-            btnFiltrosAvancados.setAttribute('aria-expanded', aberto ? 'true' : 'false');
-        });
+    // v7.5.0 — filtros no painel lateral: sem botão de avançados.
+    // No celular (<=700px) a lateral vira drawer: abre por botão, não fecha
+    // sozinha ao escolher um filtro (para ajustar vários de uma vez) e não
+    // desloca o conteúdo (drawer sobreposto, position: fixed).
+    var painelFiltros = document.getElementById('painelFiltros');
+    var btnAbrirFiltros = document.getElementById('btnAbrirFiltros');
+    var btnFecharFiltros = document.getElementById('btnFecharFiltros');
+    function abrirDrawerFiltros(abrir) {
+        if (!painelFiltros) return;
+        painelFiltros.classList.toggle('aberto', abrir);
+        if (btnAbrirFiltros) btnAbrirFiltros.setAttribute('aria-expanded', abrir ? 'true' : 'false');
     }
+    if (btnAbrirFiltros) btnAbrirFiltros.addEventListener('click', function () {
+        abrirDrawerFiltros(!(painelFiltros && painelFiltros.classList.contains('aberto')));
+    });
+    if (btnFecharFiltros) btnFecharFiltros.addEventListener('click', function () { abrirDrawerFiltros(false); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') abrirDrawerFiltros(false);
+    });
 
     window.confirmarChaveAcesso = confirmarChaveAcesso;
 

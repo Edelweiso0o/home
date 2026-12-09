@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=7.4.0">
+    <link rel="stylesheet" href="css/styles.css?v=7.5.0">
 </head>
 <body>
 
@@ -31,6 +31,9 @@
             </div>
             <div class="header-right">
                 <span id="versaoApp" class="versao-header" title=""></span>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnAbrirFiltros" aria-expanded="false" aria-controls="painelFiltros">
+                    <i class="fa-solid fa-filter"></i> Filtros
+                </button>
                 <button type="button" class="btn btn-primary" id="btnNovaSerie">
                     <i class="fa-solid fa-plus"></i> Nova série
                 </button>
@@ -42,56 +45,81 @@
 
     <main class="app-main">
 
+        <!-- ===== Painel lateral de filtros: sempre visível, sem colapsar ===== -->
+        <aside class="painel-filtros" id="painelFiltros" aria-label="Filtros">
+            <div class="painel-filtros-cab">
+                <h2 class="titulo-secao"><i class="fa-solid fa-filter"></i> Filtros</h2>
+                <button type="button" class="btn-icon" id="btnFecharFiltros" aria-label="Fechar filtros">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="filtros filtros-topo" id="filtrosAgora">
+                <div class="campo-filtro">
+                    <label for="buscaAgora">Buscar</label>
+                    <div class="filtro-busca">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="search" id="buscaAgora" placeholder="Buscar série..." autocomplete="off">
+                    </div>
+                </div>
+                <div class="campo-filtro">
+                    <label for="filtroAgoraStatus">Status</label>
+                    <select id="filtroAgoraStatus">
+                        <option value="">Todos os status</option>
+                        <option value="assistindo">Assistindo</option>
+                        <option value="quero_ver">Quero ver</option>
+                        <option value="pausado">Pausado</option>
+                        <option value="completo">Completo</option>
+                        <option value="largado">Largado</option>
+                    </select>
+                </div>
+                <div class="campo-filtro">
+                    <label for="filtroAgoraTipo">Tipo</label>
+                    <select id="filtroAgoraTipo">
+                        <option value="">Todos os tipos</option>
+                        <option value="serie">Série</option>
+                        <option value="anime">Anime</option>
+                        <option value="novela">Novela</option>
+                        <option value="desenho">Desenho</option>
+                        <option value="documentario">Documentário</option>
+                        <option value="filme">Filme</option>
+                    </select>
+                </div>
+                <div class="campo-filtro">
+                    <label for="filtroAgoraPlataforma">Plataforma</label>
+                    <select id="filtroAgoraPlataforma">
+                        <option value="">Todas as plataformas</option>
+                    </select>
+                </div>
+                <div class="campo-filtro">
+                    <label for="filtroAgoraMes">Mês</label>
+                    <select id="filtroAgoraMes">
+                        <option value="">Qualquer mês</option>
+                    </select>
+                </div>
+                <div class="campo-filtro">
+                    <label for="filtroAgoraOrdem">Ordem</label>
+                    <select id="filtroAgoraOrdem">
+                        <option value="recentes">Último episódio assistido</option>
+                        <option value="titulo">Título (A-Z)</option>
+                        <option value="progresso">Progresso</option>
+                        <option value="episodios">Mais episódios vistos</option>
+                    </select>
+                </div>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnLimparAgora">
+                    <i class="fa-solid fa-xmark"></i> limpar
+                </button>
+            </div>
+        </aside>
+
+        <!-- ===== Conteúdo: resumo e cards em cima, histórico com rolagem própria ===== -->
+        <div class="conteudo">
         <div id="resumoTopo" class="resumo" hidden></div>
 
-        <!-- ===== Uma coluna só: cards em cima, histórico embaixo ===== -->
         <section id="telaAgora" class="tela">
 
             <div class="linha-topo">
                 <h2 class="titulo-secao"><i class="fa-solid fa-tv"></i> Assistindo agora</h2>
                 <span class="mono fraco" id="agoraSub"></span>
-            </div>
-
-            <div class="filtros filtros-topo" id="filtrosAgora">
-                <div class="filtro-busca">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="search" id="buscaAgora" placeholder="Buscar série..." autocomplete="off">
-                </div>
-                <select id="filtroAgoraStatus" aria-label="Status">
-                    <option value="">Todos os status</option>
-                    <option value="assistindo">Assistindo</option>
-                    <option value="quero_ver">Quero ver</option>
-                    <option value="pausado">Pausado</option>
-                    <option value="completo">Completo</option>
-                    <option value="largado">Largado</option>
-                </select>
-                <select id="filtroAgoraTipo" aria-label="Tipo">
-                    <option value="">Todos os tipos</option>
-                    <option value="serie">Série</option>
-                    <option value="anime">Anime</option>
-                    <option value="novela">Novela</option>
-                    <option value="desenho">Desenho</option>
-                    <option value="documentario">Documentário</option>
-                    <option value="filme">Filme</option>
-                </select>
-                <button type="button" class="btn btn-ghost btn-mini" id="btnFiltrosAvancados" aria-expanded="false" aria-controls="filtrosAvancados">Filtros</button>
-                <div class="filtros-avancados" id="filtrosAvancados" hidden>
-                <select id="filtroAgoraPlataforma" aria-label="Plataforma">
-                    <option value="">Todas as plataformas</option>
-                </select>
-                <select id="filtroAgoraMes" aria-label="Mês">
-                    <option value="">Qualquer mês</option>
-                </select>
-                <select id="filtroAgoraOrdem" aria-label="Ordem">
-                    <option value="recentes">Último episódio assistido</option>
-                    <option value="titulo">Título (A-Z)</option>
-                    <option value="progresso">Progresso</option>
-                    <option value="episodios">Mais episódios vistos</option>
-                </select>
-                </div>
-                <button type="button" class="btn btn-ghost btn-mini" id="btnLimparAgora">
-                    <i class="fa-solid fa-xmark"></i> limpar
-                </button>
             </div>
 
             <div class="carrossel" id="carrosselAgora">
@@ -123,6 +151,7 @@
                 <button type="button" class="btn btn-ghost btn-mini" id="btnHistProximo">Próximo &rsaquo;</button>
             </div>
         </section>
+        </div>
 
     </main>
 
@@ -322,6 +351,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=7.4.0"></script>
+    <script src="js/main.js?v=7.5.0"></script>
 </body>
 </html>
