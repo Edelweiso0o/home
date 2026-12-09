@@ -106,23 +106,31 @@ function colLetra(n) {
   return s;
 }
 
-// Ids no formato já usado na planilha: o001, o014, e00001...
-function novoIdObra(existentes) {
-  let maior = 0;
-  existentes.forEach(o => {
-    const m = String(o.id).match(/^o(\d+)$/i);
-    if (m) maior = Math.max(maior, parseInt(m[1], 10));
-  });
-  return 'o' + String(maior + 1).padStart(3, '0');
+// v7.4.0 — IDs aleatórios com prefixo: o-xxxxxx / e-xxxxxx.
+// Alfabeto: 32 caracteres (letras minúsculas + dígitos), sem os ambíguos
+// 0, 1, i, l, o. IDs antigos (o001, e00001...) continuam valendo.
+// Aleatoriedade: crypto.getRandomValues quando disponível (Node/Vercel);
+// senão Math.random (só fallback; a unicidade é checada antes de gravar).
+const ALFABETO_ID = 'abcdefghjkmnpqrstuvwxyz23456789';
+function gerarId(prefixo) {
+  let s = '';
+  if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
+    const buf = new Uint8Array(6);
+    globalThis.crypto.getRandomValues(buf);
+    for (const b of buf) s += ALFABETO_ID[b % ALFABETO_ID.length];
+  } else {
+    for (let i = 0; i < 6; i++) s += ALFABETO_ID[Math.floor(Math.random() * ALFABETO_ID.length)];
+  }
+  return `${prefixo}-${s}`;
 }
-
-function novoIdEpisodio(existentes) {
-  let maior = 0;
-  existentes.forEach(e => {
-    const m = String(e.id).match(/^e(\d+)$/i);
-    if (m) maior = Math.max(maior, parseInt(m[1], 10));
-  });
-  return 'e' + String(maior + 1).padStart(5, '0');
+// Gera um id único contra os registros já lidos; até 10 tentativas.
+function novoIdUnico(prefixo, existentes) {
+  const ids = new Set((existentes || []).map(x => String(x.id)));
+  for (let t = 0; t < 10; t++) {
+    const id = gerarId(prefixo);
+    if (!ids.has(id)) return id;
+  }
+  throw new Error('Não foi possível gerar um id único.');
 }
 
 // ------------------------------------------------------------ leitura
@@ -193,7 +201,7 @@ function linhaEpisodio(e) {
     switch (c) {
       case 'id': return e.id;
       case 'obra_id': return e.obraId;
-      case 'obra_titulo': return e.obraTitulo;
+      case 'obra_titulo': return ''; // v7.4.0: obra_titulo não é mais gravado — o título é derivado da obra na leitura
       case 'data_assistido': return e.data;
       case 'data_original': return e.dataOriginal;
       case 'temporada': return String(e.temporada);
@@ -205,6 +213,37 @@ function linhaEpisodio(e) {
       default: return '';
     }
   });
+}
+
+// v7.4.0 — localiza a linha pelo id NA HORA de escrever/apagar: lê a
+// coluna A da aba e devolve o número da linha onde o id está agora
+// (ou null se não achar). Nada mais escreve/apaga pelo _linha guardado
+// na leitura inicial — a planilha pode ter sido reordenada no meio.
+async function localizarLinha(sheets, spreadsheetId, aba, id) {
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${aba}!A2:A` });
+  const valores = r.data.values || [];
+  for (let i = 0; i < valores.length; i++) {
+    if (texto(valores[i] && valores[i][0]) === String(id)) return i + 2;
+  }
+  return null;
+}
+
+function erroNaoEncontrado(aba, id) {
+  const e = new Error(`Registro não encontrado (${aba}: ${id}).`);
+  e.status = 404;
+  return e;
+}
+
+async function gravarLinhaPorId(sheets, spreadsheetId, aba, id, valores) {
+  const linha = await localizarLinha(sheets, spreadsheetId, aba, id);
+  if (linha == null) throw erroNaoEncontrado(aba, id);
+  await gravarLinha(sheets, spreadsheetId, aba, linha, valores);
+}
+
+async function apagarPorId(sheets, spreadsheetId, aba, id) {
+  const linha = await localizarLinha(sheets, spreadsheetId, aba, id);
+  if (linha == null) throw erroNaoEncontrado(aba, id);
+  await apagarLinhas(sheets, spreadsheetId, aba, [linha]);
 }
 
 async function gravarLinha(sheets, spreadsheetId, aba, linha, valores) {
@@ -329,7 +368,7 @@ function obraParaTela(o, eps) {
     episodios: meus.map(({ _linha: _l, ...e }) => ({
       id: e.id,
       obraId: e.obraId,
-      obraTitulo: e.obraTitulo,
+      obraTitulo: limpa.titulo || e.obraTitulo, // v7.4.0: título derivado da obra; o valor gravado só serve de fallback
       temporada: e.temporada,
       episodio: e.episodio,
       nome: e.nome,
@@ -447,7 +486,7 @@ export default async function handler(req, res) {
         ? (existente ? existente.epPorTemporada : null) : inteiro(entrada.epPorTemporada);
 
       const obra = {
-        id: existente ? existente.id : novoIdObra(obras),
+        id: existente ? existente.id : novoIdUnico('o', obras),
         tipo: TIPOS.includes(entrada.tipo) ? entrada.tipo : (existente ? existente.tipo : 'serie'),
         titulo,
         tituloOriginal: entrada.tituloOriginal !== undefined ? texto(entrada.tituloOriginal) : (existente ? existente.tituloOriginal : ''),
@@ -470,7 +509,7 @@ export default async function handler(req, res) {
       }
 
       if (existente) {
-        await gravarLinha(sheets, spreadsheetId, ABA_OBRAS, existente._linha, linhaObra(obra));
+        await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
       } else {
         await sheets.spreadsheets.values.append({
           spreadsheetId, range: `${ABA_OBRAS}!A1`, valueInputOption: 'USER_ENTERED',
@@ -508,7 +547,7 @@ export default async function handler(req, res) {
       }
 
       const ep = {
-        id: novoIdEpisodio(eps),
+        id: novoIdUnico('e', eps),
         obraId: obra.id,
         obraTitulo: obra.titulo,
         data: dataISO(dados.data) || hojeISO(),
@@ -540,7 +579,7 @@ export default async function handler(req, res) {
       if (novoStatus !== obra.status) {
         obra.status = novoStatus;
         obra.atualizadoEm = agoraISO();
-        await gravarLinha(sheets, spreadsheetId, ABA_OBRAS, obra._linha, linhaObra(obra));
+        await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
       }
 
       const epsDepois = [...eps, ep];
@@ -569,13 +608,16 @@ export default async function handler(req, res) {
 
       ep.temporada = temporada;
       ep.episodio = episodio;
+      // v7.4.0: título derivado da obra (o valor gravado em obra_titulo é ignorado).
+      const obraDoEp = obras.find(o => o.id === ep.obraId);
+      if (obraDoEp) ep.obraTitulo = obraDoEp.titulo;
       ep.data = dataFinal;
       ep.nome = dados.nome === undefined ? ep.nome : texto(dados.nome);
       ep.plataforma = dados.plataforma === undefined ? ep.plataforma : texto(dados.plataforma);
       ep.duracaoSeg = seg;
       // v7.3.0: duracaoMin não é mais gravado (linhaEpisodio escreve '').
 
-      await gravarLinha(sheets, spreadsheetId, ABA_EPS, ep._linha, linhaEpisodio(ep));
+      await gravarLinhaPorId(sheets, spreadsheetId, ABA_EPS, ep.id, linhaEpisodio(ep));
       const epsDepois = eps.map(e => (e.id === ep.id ? ep : e));
       const obra = obras.find(o => o.id === ep.obraId);
       const { _linha: _le, ...epLimpo } = ep;
@@ -586,7 +628,7 @@ export default async function handler(req, res) {
     if (acao === 'desmarcarEp') {
       const ep = eps.find(e => e.id === dados.id);
       if (!ep) return res.status(404).json({ status: 'error', message: 'Registro não encontrado.' });
-      await apagarLinhas(sheets, spreadsheetId, ABA_EPS, [ep._linha]);
+      await apagarPorId(sheets, spreadsheetId, ABA_EPS, ep.id);
 
       const obra = obras.find(o => o.id === ep.obraId);
       if (obra) {
@@ -595,7 +637,7 @@ export default async function handler(req, res) {
         if (obra.status === 'completo' && (totalMeta == null || unicos(restantes) < totalMeta)) {
           obra.status = 'assistindo';
           obra.atualizadoEm = agoraISO();
-          await gravarLinha(sheets, spreadsheetId, ABA_OBRAS, obra._linha, linhaObra(obra));
+          await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
         }
       }
       const epsDepois = eps.filter(e => e.id !== ep.id);
@@ -606,6 +648,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ status: 'error', message: 'Ação desconhecida.' });
   } catch (e) {
     console.error('[assistidos]', e);
-    return res.status(500).json({ status: 'error', message: e && e.message ? e.message : 'Erro interno.' });
+    const st = e && Number.isFinite(e.status) ? e.status : 500;
+    return res.status(st).json({ status: 'error', message: e && e.message ? e.message : 'Erro interno.' });
   }
 }

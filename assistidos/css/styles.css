@@ -1,7 +1,11 @@
 /* ============================================================
-   Assistidos - estilos
-   Tema escuro próprio (rose/âmbar), separado do painel principal.
+   Assistidos — estilos (v7.4.0)
+   Consolidado a partir do v7.3.0: uma definição por seletor,
+   CSS morto removido, !important removido salvo as exceções
+   documentadas no fim do arquivo. Nenhum valor foi alterado:
+   o visual é idêntico ao v7.3.0.
    ============================================================ */
+
 :root {
     --bg: #0d0f16;
     --bg-alt: #131722;
@@ -19,26 +23,30 @@
     --radius: 12px;
 }
 
-* { box-sizing: border-box; }
-
-html { overflow-y: scroll; scrollbar-gutter: stable; }
-
-html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--texto);
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    min-height: 100%;
+* {
+    box-sizing: border-box;
 }
 
 .mono {
     font-family: 'Fira Code', ui-monospace, monospace;
 }
 
-h1, h2, h3, h4 { margin: 0; }
+h1 {
+    margin: 0;
+}
 
-/* ---------- Cabeçalho ---------- */
+h2 {
+    margin: 0;
+}
+
+h3 {
+    margin: 0;
+}
+
+h4 {
+    margin: 0;
+}
+
 .app-header {
     position: sticky;
     top: 0;
@@ -59,7 +67,12 @@ h1, h2, h3, h4 { margin: 0; }
     flex-wrap: wrap;
 }
 
-.header-left,
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 .header-right {
     display: flex;
     align-items: center;
@@ -96,17 +109,6 @@ h1, h2, h3, h4 { margin: 0; }
     color: var(--texto-fraco);
 }
 
-.pill {
-    font-family: 'Fira Code', monospace;
-    font-size: 11px;
-    padding: 4px 9px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--texto-fraco);
-}
-
-/* ---------- Botões ---------- */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -121,7 +123,9 @@ h1, h2, h3, h4 { margin: 0; }
     font-family: inherit;
 }
 
-.btn:active { transform: translateY(1px); }
+.btn:active {
+    transform: translateY(1px);
+}
 
 .btn-primary {
     background: var(--acento);
@@ -129,7 +133,10 @@ h1, h2, h3, h4 { margin: 0; }
     border-color: var(--acento);
 }
 
-.btn-primary:hover { background: var(--acento-forte); border-color: var(--acento-forte); }
+.btn-primary:hover {
+    background: var(--acento-forte);
+    border-color: var(--acento-forte);
+}
 
 .btn-ghost {
     background: transparent;
@@ -137,7 +144,10 @@ h1, h2, h3, h4 { margin: 0; }
     color: var(--texto-fraco);
 }
 
-.btn-ghost:hover { color: #fff; border-color: var(--texto-mudo); }
+.btn-ghost:hover {
+    color: #fff;
+    border-color: var(--texto-mudo);
+}
 
 .btn-icon {
     width: 36px;
@@ -155,60 +165,11 @@ h1, h2, h3, h4 { margin: 0; }
     flex: 0 0 auto;
 }
 
-.btn-icon:hover { color: #fff; border-color: var(--acento); }
-
-.btn-perigo {
-    background: transparent;
-    border-color: transparent;
-    color: var(--texto-mudo);
-    cursor: pointer;
-    padding: 5px 7px;
-    border-radius: 7px;
-    font-size: 12px;
-    transition: color 0.15s, background 0.15s;
+.btn-icon:hover {
+    color: #fff;
+    border-color: var(--acento);
 }
 
-.btn-perigo:hover { color: #f87171; background: rgba(248, 113, 113, 0.1); }
-
-/* ---------- Main ---------- */
-.app-main {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 22px 16px 60px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-/* ---------- Aviso ---------- */
-.aviso {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 12px 14px;
-    border-radius: var(--radius);
-    background: rgba(251, 191, 36, 0.07);
-    border: 1px solid rgba(251, 191, 36, 0.25);
-    color: #fcd34d;
-    font-size: 12.5px;
-    line-height: 1.5;
-}
-
-.aviso i { margin-top: 2px; }
-
-.aviso > div { flex: 1; }
-
-.aviso .btn-icon {
-    width: 26px;
-    height: 26px;
-    background: transparent;
-    border-color: transparent;
-    color: #fcd34d;
-}
-
-.aviso[hidden] { display: none; }
-
-/* ---------- Filtros ---------- */
 .filtros {
     display: grid;
     grid-template-columns: 1fr repeat(3, minmax(130px, 165px));
@@ -216,10 +177,15 @@ h1, h2, h3, h4 { margin: 0; }
 }
 
 @media (max-width: 780px) {
-    .filtros { grid-template-columns: 1fr 1fr; }
-    .filtro-busca { grid-column: 1 / -1; }
+.filtros {
+    grid-template-columns: 1fr 1fr;
 }
 
+.filtro-busca {
+    grid-column: 1 / -1;
+}
+
+}
 .filtro-busca {
     display: flex;
     align-items: center;
@@ -231,12 +197,16 @@ h1, h2, h3, h4 { margin: 0; }
     transition: border-color 0.15s;
 }
 
-.filtro-busca:focus-within { border-color: var(--acento); }
+.filtro-busca:focus-within {
+    border-color: var(--acento);
+}
 
-.filtro-busca i { color: var(--texto-mudo); font-size: 12px; }
+.filtro-busca i {
+    color: var(--texto-mudo);
+    font-size: 12px;
+}
 
-.filtro-busca input,
-.filtros select {
+.filtro-busca input {
     background: transparent;
     border: none;
     outline: none;
@@ -250,57 +220,23 @@ h1, h2, h3, h4 { margin: 0; }
 .filtros select {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 9px;
+    outline: none;
+    color: var(--texto);
+    font-family: inherit;
+    font-size: 13px;
+    width: 100%;
     padding: 9px 10px;
+    border-radius: 9px;
     cursor: pointer;
 }
 
-.filtro-busca input::placeholder { color: var(--texto-mudo); }
-
-/* ---------- Lista ---------- */
-.lista-header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 8px;
-    margin-bottom: 14px;
+.filtro-busca input::placeholder {
+    color: var(--texto-mudo);
 }
 
-.lista-header h2 {
-    font-size: 13px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--texto-fraco);
-}
-
-.lista-header span { font-size: 11px; color: var(--texto-mudo); }
-
-.cards-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
-    gap: 12px;
-}
-
-/* ---------- Card ---------- */
-.card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: background 0.15s, border-color 0.15s;
-}
-
-.card:hover { background: var(--card-hover); border-color: var(--border-forte); }
-
-.card-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
+.card:hover {
+    background: var(--card-hover);
+    border-color: var(--border-forte);
 }
 
 .card-titulo {
@@ -331,25 +267,40 @@ h1, h2, h3, h4 { margin: 0; }
     letter-spacing: 0.04em;
 }
 
-.status-assistindo { color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.08); }
-.status-completo    { color: #4ade80; border-color: rgba(74, 222, 128, 0.35); background: rgba(74, 222, 128, 0.08); }
-.status-pausado     { color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
-.status-largado     { color: #f87171; border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.08); }
-.status-quero_ver   { color: #c084fc; border-color: rgba(192, 132, 252, 0.35); background: rgba(192, 132, 252, 0.08); }
+.status-assistindo {
+    color: #38bdf8;
+    border-color: rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.08);
+}
 
-/* Progresso de episódios */
+.status-completo {
+    color: #4ade80;
+    border-color: rgba(74, 222, 128, 0.35);
+    background: rgba(74, 222, 128, 0.08);
+}
+
+.status-pausado {
+    color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.35);
+    background: rgba(251, 191, 36, 0.08);
+}
+
+.status-largado {
+    color: #f87171;
+    border-color: rgba(248, 113, 113, 0.35);
+    background: rgba(248, 113, 113, 0.08);
+}
+
+.status-quero_ver {
+    color: #c084fc;
+    border-color: rgba(192, 132, 252, 0.35);
+    background: rgba(192, 132, 252, 0.08);
+}
+
 .progresso {
     display: flex;
     flex-direction: column;
     gap: 5px;
-}
-
-.progresso-texto {
-    display: flex;
-    justify-content: space-between;
-    font-family: 'Fira Code', monospace;
-    font-size: 10.5px;
-    color: var(--texto-mudo);
 }
 
 .barra {
@@ -367,46 +318,6 @@ h1, h2, h3, h4 { margin: 0; }
     transition: width 0.25s ease;
 }
 
-/* Nota */
-.nota {
-    font-size: 12px;
-    color: var(--estrela);
-    letter-spacing: 1px;
-}
-
-.nota .vazia { color: #3b4457; }
-
-/* Comentário */
-.card-comentario {
-    font-size: 12px;
-    color: var(--texto-fraco);
-    line-height: 1.5;
-    border-left: 2px solid var(--border-forte);
-    padding-left: 8px;
-    margin: 0;
-    font-style: italic;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
-/* Rodapé do card */
-.card-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-top: 1px solid var(--border);
-    padding-top: 8px;
-    margin-top: auto;
-    font-size: 11px;
-    color: var(--texto-mudo);
-    font-family: 'Fira Code', monospace;
-}
-
-.card-acoes { display: flex; gap: 2px; }
-
-/* ---------- Vazio ---------- */
 .vazio {
     text-align: center;
     color: var(--texto-mudo);
@@ -418,24 +329,18 @@ h1, h2, h3, h4 { margin: 0; }
     gap: 10px;
 }
 
-.vazio[hidden] { display: none; }
-
-.vazio i { font-size: 26px; opacity: 0.5; }
-
-/* ---------- Modal ---------- */
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(5, 7, 12, 0.75);
-    backdrop-filter: blur(3px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    z-index: 60;
+.vazio[hidden] {
+    display: none;
 }
 
-.modal-overlay[hidden] { display: none; }
+.vazio i {
+    font-size: 26px;
+    opacity: 0.5;
+}
+
+.modal-overlay[hidden] {
+    display: none;
+}
 
 .modal {
     background: var(--bg-alt);
@@ -460,7 +365,10 @@ h1, h2, h3, h4 { margin: 0; }
     z-index: 1;
 }
 
-.modal-header h2 { font-size: 14px; font-weight: 700; }
+.modal-header h2 {
+    font-size: 14px;
+    font-weight: 700;
+}
 
 .modal-body {
     padding: 16px;
@@ -470,12 +378,20 @@ h1, h2, h3, h4 { margin: 0; }
 }
 
 @media (max-width: 520px) {
-    .modal-body { grid-template-columns: 1fr; }
+.modal-body {
+    grid-template-columns: 1fr;
 }
 
-.campo { display: flex; flex-direction: column; gap: 5px; }
+}
+.campo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
 
-.campo-full { grid-column: 1 / -1; }
+.campo-full {
+    grid-column: 1 / -1;
+}
 
 .campo label {
     font-size: 11px;
@@ -485,8 +401,34 @@ h1, h2, h3, h4 { margin: 0; }
     letter-spacing: 0.05em;
 }
 
-.campo input,
-.campo select,
+.campo input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    color: var(--texto);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+    width: 100%;
+    resize: vertical;
+}
+
+.campo select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    color: var(--texto);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+    width: 100%;
+    resize: vertical;
+}
+
 .campo textarea {
     background: var(--bg);
     border: 1px solid var(--border);
@@ -501,14 +443,25 @@ h1, h2, h3, h4 { margin: 0; }
     resize: vertical;
 }
 
-.campo input:focus,
-.campo select:focus,
-.campo textarea:focus { border-color: var(--acento); }
+.campo input:focus {
+    border-color: var(--acento);
+}
 
-.campo input::placeholder,
-.campo textarea::placeholder { color: var(--texto-mudo); }
+.campo select:focus {
+    border-color: var(--acento);
+}
 
-.campo input.invalido { border-color: #f87171; }
+.campo textarea:focus {
+    border-color: var(--acento);
+}
+
+.campo input::placeholder {
+    color: var(--texto-mudo);
+}
+
+.campo textarea::placeholder {
+    color: var(--texto-mudo);
+}
 
 .erro {
     grid-column: 1 / -1;
@@ -517,30 +470,35 @@ h1, h2, h3, h4 { margin: 0; }
     color: #f87171;
 }
 
-.erro[hidden] { display: none; }
-
-.modal-footer {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    border-top: 1px solid var(--border);
-    padding-top: 14px;
-    margin-top: 2px;
+.erro[hidden] {
+    display: none;
 }
 
-/* ---------- Scrollbar ---------- */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--border-forte); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: var(--acento); }
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
 
-/* ---------- Acessibilidade ---------- */
+::-webkit-scrollbar-track {
+    background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border-forte);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--acento);
+}
+
 @media (prefers-reduced-motion: reduce) {
-    * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+* {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
 }
 
-/* ---------- Toast (aviso com desfazer) ---------- */
+}
 .toast {
     position: fixed;
     left: 50%;
@@ -561,7 +519,9 @@ h1, h2, h3, h4 { margin: 0; }
     animation: subir 0.18s ease-out;
 }
 
-.toast[hidden] { display: none; }
+.toast[hidden] {
+    display: none;
+}
 
 .toast button {
     display: inline-flex;
@@ -580,16 +540,20 @@ h1, h2, h3, h4 { margin: 0; }
     transition: background 0.15s, color 0.15s;
 }
 
-.toast button:hover { background: var(--acento); color: #fff; }
+.toast button:hover {
+    background: var(--acento);
+    color: #fff;
+}
 
-.toast button[hidden] { display: none; }
+.toast button[hidden] {
+    display: none;
+}
 
 @keyframes subir {
-    from { opacity: 0; transform: translate(-50%, 10px); }
+from { opacity: 0; transform: translate(-50%, 10px); }
     to   { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* ---- Estado da conexao com a planilha ---- */
 .aviso-offline {
     margin: 0 auto 12px;
     max-width: 1100px;
@@ -601,7 +565,6 @@ h1, h2, h3, h4 { margin: 0; }
     font-size: .9rem;
 }
 
-/* ---- Resumo (obras / registros / horas) ---- */
 .resumo {
     max-width: 1200px;
     margin: 18px auto 20px;
@@ -622,15 +585,10 @@ h1, h2, h3, h4 { margin: 0; }
     border-radius: 12px;
 }
 
-.resumo span i { color: var(--acento, #a855f7); }
-
-.dica-total {
-    opacity: .6;
-    font-size: .78rem;
-    font-style: italic;
+.resumo span i {
+    color: var(--acento, #a855f7);
 }
 
-/* ---- Modal da senha de acesso ---- */
 .modal-chave {
     position: fixed;
     inset: 0;
@@ -643,7 +601,9 @@ h1, h2, h3, h4 { margin: 0; }
     padding: 16px;
 }
 
-.modal-chave[hidden] { display: none; }
+.modal-chave[hidden] {
+    display: none;
+}
 
 .modal-chave form {
     background: #17112d;
@@ -665,7 +625,10 @@ h1, h2, h3, h4 { margin: 0; }
     letter-spacing: .05em;
 }
 
-.modal-chave h3 i { color: #a855f7; margin-right: 6px; }
+.modal-chave h3 i {
+    color: #a855f7;
+    margin-right: 6px;
+}
 
 .modal-chave p {
     margin: 0;
@@ -694,7 +657,9 @@ h1, h2, h3, h4 { margin: 0; }
     border-color: #a855f7;
 }
 
-.modal-chave #erroChave { color: #f87171; }
+.modal-chave #erroChave {
+    color: #f87171;
+}
 
 .modal-chave button {
     background: #7c3aed;
@@ -707,23 +672,10 @@ h1, h2, h3, h4 { margin: 0; }
     margin-top: 4px;
 }
 
-.modal-chave button:hover { background: #9333ea; }
-
-/* ============================================================
-   v1.0.0 — progresso episódio a episódio
-   ============================================================ */
-
-/* Nota com meia estrela */
-.nota .meia {
-    color: var(--estrela);
-    position: relative;
-    display: inline-block;
-    width: .62em;
-    overflow: hidden;
-    vertical-align: bottom;
+.modal-chave button:hover {
+    background: #9333ea;
 }
 
-/* Ações rápidas no card (+1, episódios, assisti) */
 .card-acoes-rapidas {
     display: flex;
     align-items: center;
@@ -747,9 +699,16 @@ h1, h2, h3, h4 { margin: 0; }
     transition: background .15s, color .15s, border-color .15s;
 }
 
-.btn-check:hover { background: var(--ok); color: #04120a; border-color: var(--ok); }
+.btn-check:hover {
+    background: var(--ok);
+    color: #04120a;
+    border-color: var(--ok);
+}
 
-.btn-check .mono { font-size: 10.5px; opacity: .85; }
+.btn-check .mono {
+    font-size: 10.5px;
+    opacity: .85;
+}
 
 .btn-mini {
     padding: 6px 10px;
@@ -768,26 +727,53 @@ h1, h2, h3, h4 { margin: 0; }
     letter-spacing: .04em;
 }
 
-/* Borda lateral pelo status, para achar "assistindo" de relance */
-.card { position: relative; overflow: hidden; }
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: background 0.15s, border-color 0.15s;
+    position: relative;
+    overflow: hidden;
+}
+
 .card::before {
     content: '';
     position: absolute;
-    left: 0; top: 0; bottom: 0;
+    left: 0;
+    top: 0;
+    bottom: 0;
     width: 3px;
     background: transparent;
 }
-.status-card-assistindo::before { background: #38bdf8; }
-.status-card-pausado::before    { background: #fbbf24; }
-.status-card-completo::before   { background: #4ade80; }
-.status-card-largado::before    { background: #f87171; }
-.status-card-quero_ver::before  { background: #c084fc; }
 
-/* ---- Resumo ---- */
-.resumo b { color: #fff; font-weight: 700; }
+.status-card-assistindo::before {
+    background: #38bdf8;
+}
 
-/* ---- Modal largo (episódios) ---- */
-.modal-larga { max-width: 720px; }
+.status-card-pausado::before {
+    background: #fbbf24;
+}
+
+.status-card-completo::before {
+    background: #4ade80;
+}
+
+.status-card-largado::before {
+    background: #f87171;
+}
+
+.status-card-quero_ver::before {
+    background: #c084fc;
+}
+
+.resumo b {
+    color: #fff;
+    font-weight: 700;
+}
 
 .modal-sub {
     margin: 3px 0 0;
@@ -801,117 +787,21 @@ h1, h2, h3, h4 { margin: 0; }
     display: block;
 }
 
-/* ---- Formulário de episódio ---- */
-.form-ep {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
-}
-
-.form-ep-linha {
-    display: flex;
-    align-items: flex-end;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.form-ep-linha label {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    font-size: 10.5px;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-    color: var(--texto-fraco);
-    font-weight: 600;
-}
-
-.form-ep-linha input {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 9px;
-    color: var(--texto);
-    font-family: inherit;
-    font-size: 13px;
-    width: 96px;
-    outline: none;
-}
-
-.form-ep-linha input[type="date"] { width: 150px; }
-
-.form-ep-linha input:focus { border-color: var(--acento); }
-
-.form-ep-linha .btn { height: 35px; }
-
-.dica {
-    margin: 0;
-    font-size: 11.5px;
-    color: var(--texto-mudo);
-    line-height: 1.5;
-}
-
-.btn-link {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--acento-forte);
-    font-family: inherit;
-    font-size: 11.5px;
-    cursor: pointer;
-    text-decoration: underline dotted;
-}
-
-.btn-link:hover { color: #fff; }
-
-/* ---- Lista de episódios ---- */
-.lista-eps {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    max-height: 46vh;
-    overflow-y: auto;
-}
-
-.lista-eps li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--border);
-    font-size: 12.5px;
-    color: var(--texto-fraco);
-}
-
-.lista-eps li:last-child { border-bottom: 0; }
-
 .ep-cod {
     color: #fff;
     font-size: 12px;
     min-width: 62px;
 }
 
-.ep-data { min-width: 82px; color: var(--texto-mudo); }
-
-.ep-min { min-width: 62px; color: var(--texto-mudo); }
-
-.ep-com {
-    flex: 1;
-    color: var(--texto-fraco);
-    font-style: italic;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.ep-data {
+    min-width: 82px;
+    color: var(--texto-mudo);
 }
 
-.nota-mini { font-size: 11px; }
-
-.lista-eps .btn-perigo { margin-left: auto; }
+.ep-min {
+    min-width: 62px;
+    color: var(--texto-mudo);
+}
 
 .vazio-mini {
     text-align: center;
@@ -921,49 +811,21 @@ h1, h2, h3, h4 { margin: 0; }
     margin: 0;
 }
 
-@media (max-width: 560px) {
-    .form-ep-linha { gap: 8px; }
-    .form-ep-linha input { width: 78px; }
-    .form-ep-linha input[type="date"] { width: 140px; }
-    .form-ep-linha .btn { width: 100%; justify-content: center; }
-    .ep-com { display: none; }
+#formAnotar .acoes-modal {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 4px;
 }
 
-/* ---- histórico de episódios: colunas de título, data, duração e plataforma ---- */
-.lista-eps-cab,
-.lista-eps li {
-    display: grid;
-    grid-template-columns: 62px minmax(0, 1fr) 96px 76px 110px auto;
-    gap: 8px;
-    align-items: center;
-}
-.lista-eps-cab {
-    font-size: .72rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    color: var(--texto-fraco, #8b8b8b);
-    padding: 0 8px 4px;
-    border-bottom: 1px solid var(--borda, #e6e6e6);
-    margin-bottom: 4px;
-}
-.lista-eps li .ep-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lista-eps li .ep-plat { font-size: .82rem; opacity: .85; }
-.lista-eps li .fraco { opacity: .5; font-style: italic; }
-.form-ep-linha label.largo { flex: 1 1 100%; min-width: 100%; }
-@media (max-width: 640px) {
-    .lista-eps-cab { display: none; }
-    .lista-eps li { grid-template-columns: 52px minmax(0, 1fr) auto; row-gap: 2px; }
-    .lista-eps li .ep-data, .lista-eps li .ep-min, .lista-eps li .ep-plat { grid-column: 2; font-size: .78rem; }
+#formAnotar .acoes-modal .btn {
+    min-width: 190px;
+    justify-content: center;
 }
 
-/* ---- modal "Anotar episódio" ---- */
-#formAnotar .acoes-modal { display: flex; justify-content: flex-end; margin-top: 4px; }
-#formAnotar .acoes-modal .btn { min-width: 190px; justify-content: center; }
-#anotarObra { width: 100%; }
+#anotarObra {
+    width: 100%;
+}
 
-/* ==================================================================
-   v2 — tela "Assistindo agora" enxuta + histórico/pesquisa
-   ================================================================== */
 .linha-topo {
     display: flex;
     align-items: center;
@@ -972,112 +834,91 @@ h1, h2, h3, h4 { margin: 0; }
     margin: 4px 0 14px;
     flex-wrap: wrap;
 }
-.linha-topo.linha-historico { margin-top: 34px; }
-.titulo-secao { font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 8px; margin: 0; }
-.titulo-secao i { opacity: .6; }
-.titulo-menor { font-size: .95rem; }
-.fraco { opacity: .55; font-weight: 400; }
 
-.cards-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
-.cards-grid-mini { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-
-.card .ultimo-ep {
-    font-size: .86rem;
-    margin: 8px 0 0;
+.titulo-secao {
+    font-size: 1.05rem;
+    font-weight: 600;
     display: flex;
-    gap: 6px;
-    align-items: baseline;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.titulo-secao i {
+    opacity: .6;
+}
+
+.fraco {
+    opacity: .55;
+    font-weight: 400;
+}
+
+.card .ultimo-ep i {
+    color: #46b17b;
+}
+
+.btn-grande {
+    flex: 1;
+    justify-content: center;
+    padding: 10px 14px;
+    font-weight: 600;
+}
+
+.linha-ep:hover {
+    background: rgba(127, 127, 127, .06);
+}
+
+#epsConteudo .linha-ep-cab span:nth-child(3) {
+    display: none;
+}
+
+#epsConteudo .linha-ep-cab span:nth-child(7) {
+    display: none;
+}
+
+.acoes-modal-linha {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
     flex-wrap: wrap;
 }
-.card .ultimo-ep i { color: #46b17b; }
 
-.btn-grande { flex: 1; justify-content: center; padding: 10px 14px; font-weight: 600; }
-
-.linha-ep {
-    display: grid;
-    grid-template-columns: 62px minmax(0, 1.4fr) minmax(0, 1fr) 96px 76px 110px 64px 34px;
-    gap: 8px;
-    align-items: center;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--borda, #e6e6e6);
-    font-size: .9rem;
+.acoes-modal {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
 }
-.linha-ep:hover { background: rgba(127, 127, 127, .06); }
-.linha-ep-cab {
-    font-size: .7rem;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-    opacity: .6;
-    border-bottom: 1px solid var(--borda, #e6e6e6);
-    padding-bottom: 6px;
-}
-.linha-ep .ep-nome,
-.linha-ep .ep-obra { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ultimos-eps, .tabela-eps { display: flex; flex-direction: column; }
-
-/* no modal de episódios não há coluna "Obra" nem "Ano" */
-#epsConteudo .linha-ep { grid-template-columns: 62px minmax(0, 1.4fr) 96px 76px 110px 34px; }
-#epsConteudo .linha-ep-cab span:nth-child(3),
-#epsConteudo .linha-ep-cab span:nth-child(7) { display: none; }
-
-.acoes-modal-linha { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-.acoes-modal { display: flex; gap: 10px; justify-content: flex-end; }
 
 @media (max-width: 720px) {
-    .cards-grid, .cards-grid-mini { grid-template-columns: 1fr; }
-    .linha-ep, #epsConteudo .linha-ep {
-        grid-template-columns: 54px minmax(0, 1fr) auto;
-        row-gap: 2px;
-    }
-    .linha-ep .ep-obra, .linha-ep .ep-plat, .linha-ep .ep-ano, .linha-ep .ep-min, .linha-ep .ep-data {
-        grid-column: 2;
-        font-size: .78rem;
-    }
-    .linha-ep-cab { display: none; }
+.linha-ep {
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    row-gap: 2px;
 }
 
-/* ==================================================================
-   v2.1 — abas no topo + filtros em cima do histórico
-   ================================================================== */
-.abas {
-    display: flex;
-    gap: 6px;
-    padding: 6px;
-    margin: 0 0 18px;
-    border: 1px solid var(--borda, #e6e6e6);
-    border-radius: 12px;
-    background: rgba(127, 127, 127, .05);
+.linha-ep .ep-plat {
+    grid-column: 2;
+    font-size: .78rem;
 }
-.abas .aba {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 14px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 600;
-    font-size: .92rem;
-    cursor: pointer;
-    opacity: .65;
-    transition: background .15s, opacity .15s;
-}
-.abas .aba:hover { opacity: .9; }
-.abas .aba.ativa {
-    opacity: 1;
-    background: var(--fundo-card, #fff);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
-}
-html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: none; }
 
-.tela[hidden] { display: none !important; }
+.linha-ep .ep-min {
+    grid-column: 2;
+    font-size: .78rem;
+}
 
-/* filtros sempre em cima, antes de qualquer lista */
-/* barra de filtros: uma linha só, discreta, sem ocupar a tela */
+.linha-ep .ep-data {
+    grid-column: 2;
+    font-size: .78rem;
+}
+
+.linha-ep-cab {
+    display: none;
+}
+
+}
+.tela[hidden] {
+    display: none !important;
+}
+
 .filtros-topo {
     display: flex;
     flex-wrap: wrap;
@@ -1089,7 +930,7 @@ html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: no
     border-radius: 10px;
     background: rgba(127, 127, 127, .03);
 }
-/* campos: fundo branco, letra cinza */
+
 .filtros-topo .filtro-busca {
     flex: 1 1 200px;
     display: flex;
@@ -1101,8 +942,16 @@ html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: no
     border-radius: 8px;
     background: #ffffff;
 }
-.filtros-topo .filtro-busca:focus-within { border-color: var(--acento); }
-.filtros-topo .filtro-busca i { color: #9ca3af; font-size: .85rem; }
+
+.filtros-topo .filtro-busca:focus-within {
+    border-color: var(--acento);
+}
+
+.filtros-topo .filtro-busca i {
+    color: #9ca3af;
+    font-size: .85rem;
+}
+
 .filtros-topo .filtro-busca input {
     flex: 1;
     border: 0;
@@ -1114,7 +963,11 @@ html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: no
     min-width: 0;
     height: 100%;
 }
-.filtros-topo .filtro-busca input::placeholder { color: #9ca3af; }
+
+.filtros-topo .filtro-busca input::placeholder {
+    color: #9ca3af;
+}
+
 .filtros-topo select {
     height: 36px;
     min-width: 0;
@@ -1129,104 +982,74 @@ html.dark .abas .aba.ativa { background: rgba(255, 255, 255, .1); box-shadow: no
     color: #6b7280;
     cursor: pointer;
 }
-.filtros-topo select:focus { outline: none; border-color: var(--acento); }
-.filtros-topo select option { background: #ffffff; color: #4b5563; }
-.filtros-topo .btn-mini { color: #9ca3af; }
-.filtros-topo .btn-mini:hover { color: var(--texto); }
-.filtros-topo .btn-mini { height: 36px; flex: 0 0 auto; }
 
-@media (max-width: 720px) {
-    .filtros-topo .filtro-busca { flex: 1 1 100%; }
-    .filtros-topo select { flex: 1 1 calc(50% - 4px); }
+.filtros-topo select:focus {
+    outline: none;
+    border-color: var(--acento);
 }
 
-/* duração em hh:mm:ss fica alinhada à direita na tabela */
-.linha-ep .ep-min { text-align: right; font-variant-numeric: tabular-nums; }
-
-/* ==================================================================
-   v2.9 — duração: campo único + botão colar acima
-   ================================================================== */
-.campo-duracao-topo {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 6px;
-}
-.campo-duracao-topo label { margin: 0; }
-.campo-duracao-topo .btn-mini { padding: 4px 10px; font-size: .74rem; }
-
-#anotarDuracao {
-    font-family: 'Fira Code', ui-monospace, monospace;
-    font-size: 1.05rem;
-    letter-spacing: .06em;
-    text-align: center;
-    height: 44px;
-}
-
-/* clicar fora não fecha: nada de overlay reagindo ao clique */
-.modal-overlay { overscroll-behavior: contain; }
-
-/* ==================================================================
-   v3.0 — botão "colar tudo" no modal de anotar
-   ================================================================== */
-.modal-header-acoes { display: flex; align-items: center; gap: 8px; }
-
-.colar-tudo-caixa {
-    padding: 12px;
-    border: 1px dashed var(--border-forte);
-    border-radius: 10px;
-    background: rgba(127, 127, 127, .05);
-    margin-bottom: 4px;
-}
-.colar-tudo-caixa label { margin-bottom: 6px; }
-.colar-tudo-caixa textarea {
-    width: 100%;
-    min-height: 118px;
-    resize: vertical;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+.filtros-topo select option {
     background: #ffffff;
     color: #4b5563;
-    font-family: 'Fira Code', ui-monospace, monospace;
-    font-size: .84rem;
-    line-height: 1.5;
 }
-.colar-tudo-caixa textarea:focus { outline: none; border-color: var(--acento); }
-.colar-tudo-acoes {
+
+.filtros-topo .btn-mini:hover {
+    color: var(--texto);
+}
+
+.filtros-topo .btn-mini {
+    color: #9ca3af;
+    height: 36px;
+    flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+.filtros-topo .filtro-busca {
+    flex: 1 1 100%;
+}
+
+.filtros-topo select {
+    flex: 1 1 calc(50% - 4px);
+}
+
+}
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 7, 12, 0.75);
+    backdrop-filter: blur(3px);
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-    flex-wrap: wrap;
+    justify-content: center;
+    padding: 16px;
+    z-index: 60;
+    overscroll-behavior: contain;
 }
-.colar-tudo-dica { font-size: .72rem; margin-left: auto; }
 
-/* ==================================================================
-   v3.1 — ajustes do card, ícone do calendário e colar discreto
-   ================================================================== */
-
-/* ícone do calendário visível no tema escuro */
 input[type="date"] {
     color-scheme: dark;
 }
+
 input[type="date"]::-webkit-calendar-picker-indicator {
     filter: invert(0.85) brightness(1.2);
     opacity: .85;
     cursor: pointer;
 }
-input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 
-/* último episódio: título numa linha, data/duração na de baixo */
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+}
+
 .card .ultimo-ep {
+    font-size: .86rem;
     display: flex;
-    flex-direction: column;
     gap: 2px;
     align-items: flex-start;
-    font-size: .86rem;
+    flex-wrap: wrap;
+    flex-direction: column;
     margin: 8px 0 0;
 }
+
 .card .ultimo-ep-titulo {
     display: block;
     width: 100%;
@@ -1234,84 +1057,31 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.card .ultimo-ep-titulo i { color: #46b17b; margin-right: 2px; }
-.card .ultimo-ep-data { font-size: .78rem; }
 
-/* botão colar tudo: discreto, só o ícone até passar o mouse */
-#btnColarTudo {
-    opacity: .55;
-    border-color: transparent;
-    background: transparent;
-    padding: 4px 8px;
-    font-size: .72rem;
+.card .ultimo-ep-titulo i {
+    color: #46b17b;
+    margin-right: 2px;
 }
-#btnColarTudo:hover { opacity: 1; border-color: var(--border); }
 
-/* caixa de colar tudo mais baixa e discreta */
-.colar-tudo-caixa {
-    padding: 8px 10px;
-    border-style: solid;
-    border-color: var(--border);
-    background: transparent;
-}
-.colar-tudo-caixa label { font-size: .7rem; opacity: .6; }
-.colar-tudo-caixa textarea {
-    min-height: 92px;
+.card .ultimo-ep-data {
     font-size: .78rem;
-    padding: 8px 10px;
-    background: rgba(255, 255, 255, .04);
-    color: var(--texto);
-    border-color: var(--border);
 }
-.colar-tudo-caixa textarea::placeholder { color: var(--texto-mudo); }
 
-/* marcar/desmarcar no modal de episódios */
-.dica-modal {
-    font-size: .74rem;
-    line-height: 1.5;
-    margin: 0 0 12px;
-    padding: 8px 10px;
-    border-left: 2px solid var(--border-forte);
-    background: rgba(127, 127, 127, .05);
-    border-radius: 0 6px 6px 0;
-}
-.ep-acoes { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
-.ep-sel { width: 15px; height: 15px; accent-color: var(--acento); cursor: pointer; }
-
-/* ==================================================================
-   v3.2 — histórico com novas colunas, separador por série, colar em 1 linha
-   ================================================================== */
-
-/* histórico: Data > Série > Ano > T/Ep > Título > Duração > Plataforma > Ações */
-#tabelaEps .linha-ep {
-    grid-template-columns: 92px minmax(0, 1.3fr) 56px 68px minmax(0, 1.6fr) 84px 108px 68px;
-}
-/* modal de episódios: T/E > Título > Data > Duração > Plataforma > Ações */
-#epsConteudo .linha-ep {
-    grid-template-columns: 68px minmax(0, 1.6fr) 92px 84px 108px 68px;
-}
-#epsConteudo .linha-ep-cab span:nth-child(2) { }
-
-/* separador entre séries no histórico */
-.sep-serie {
+.ep-acoes {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 16px 0 6px;
-    font-size: .74rem;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    color: var(--texto-fraco);
+    gap: 6px;
+    justify-content: flex-end;
 }
-.sep-serie::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border);
-}
-.sep-serie:first-child { margin-top: 4px; }
 
-/* botões de ação da linha (editar / excluir) */
+#epsConteudo .linha-ep-cab span:nth-child(2) {
+
+}
+
+.sep-serie:first-child {
+    margin-top: 4px;
+}
+
 .btn-icone-acao {
     width: 28px;
     height: 28px;
@@ -1326,131 +1096,45 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     font-size: .78rem;
     transition: color .15s, border-color .15s, background .15s;
 }
-.btn-icone-acao:hover { color: var(--texto); border-color: var(--border-forte); background: rgba(127, 127, 127, .08); }
-.btn-icone-perigo:hover { color: #f87171; border-color: #7f1d1d; background: rgba(248, 113, 113, .08); }
 
-/* colar tudo: uma linha, oculto por default */
-.colar-tudo-linha {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 2px;
+.btn-icone-acao:hover {
+    color: var(--texto);
+    border-color: var(--border-forte);
+    background: rgba(127, 127, 127, .08);
 }
-.colar-tudo-linha .btn-mini { padding: 4px 10px; font-size: .74rem; opacity: .7; }
-.colar-tudo-linha .btn-mini:hover { opacity: 1; }
-#icoToggleColar { font-size: .6rem; margin-left: 2px; opacity: .7; }
 
-.colar-tudo-caixa { padding: 0; border: 0; background: transparent; margin: 0 0 4px; }
-.colar-tudo-caixa textarea {
-    width: 100%;
-    min-height: 96px;
-    resize: vertical;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: #ffffff;
-    color: #4b5563;
-    font-family: 'Fira Code', ui-monospace, monospace;
-    font-size: .78rem;
-    line-height: 1.5;
+.btn-icone-perigo:hover {
+    color: #f87171;
+    border-color: #7f1d1d;
+    background: rgba(248, 113, 113, .08);
 }
-.colar-tudo-caixa textarea:focus { outline: none; border-color: var(--acento); }
-.colar-tudo-caixa textarea::placeholder { color: #9ca3af; }
 
-/* ==================================================================
-   v3.4 — modal de anotar/editar sempre por cima do modal de episódios
-   ================================================================== */
-#modalAnotar { z-index: 1300; }
-#modalEps { z-index: 200; }
-#modalObra { z-index: 210; }
-
-/* botões de ação da linha do modal de episódios: alvo de clique maior */
-#epsConteudo .ep-acoes { gap: 4px; }
-#epsConteudo .btn-icone-acao { width: 30px; height: 30px; }
-
-/* v3.6 — o modal de anotar/editar tem que ficar visível acima de tudo */
-#modalAnotar { z-index: 2000 !important; }
-#modalAnotar[hidden] { display: none !important; }
-#modalEps { z-index: 300 !important; }
-#modalObra { z-index: 300 !important; }
-
-/* ==================================================================
-   v4.0.0 — histórico do "assistindo agora" igual ao de pesquisa,
-   colar em campo normal, loading no salvar, versão no rodapé
-   ================================================================== */
-
-/* a área "Histórico" da tela inicial usa a mesma grade da tabela de episódios,
-   com folga maior para data e duração */
-#ultimosEps .linha-ep {
-    grid-template-columns: 112px minmax(0, 1.3fr) 56px 68px minmax(0, 1.6fr) 92px 108px 68px;
+#epsConteudo .btn-icone-acao {
+    width: 30px;
+    height: 30px;
 }
-#tabelaEps .linha-ep {
-    grid-template-columns: 112px minmax(0, 1.3fr) 56px 68px minmax(0, 1.6fr) 92px 108px 68px;
-}
-#tabelaEps .linha-ep-cab,
-#ultimosEps .linha-ep-cab {
-    color: var(--texto-fraco);
-    font-size: .7rem;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 8px;
-    margin-bottom: 2px;
-}
-#ultimosEps .sep-serie:first-of-type { margin-top: 2px; }
 
-/* colar: campo normal, com os dois ícones no fim */
-.colar-tudo-campo {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 10px;
+#modalAnotar {
+    z-index: 2000;
 }
-.colar-tudo-campo input {
-    flex: 1;
-    min-width: 0;
-    height: 36px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: #ffffff;
-    color: #4b5563;
-    font-size: .8rem;
-    font-family: 'Fira Code', ui-monospace, monospace;
-}
-.colar-tudo-campo input:focus { outline: none; border-color: var(--acento); }
 
-.btn-icone-colar {
-    width: 36px;
-    height: 36px;
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: transparent;
-    color: var(--texto-mudo);
-    cursor: pointer;
-    font-size: .82rem;
-    transition: color .15s, border-color .15s, background .15s;
+#modalAnotar[hidden] {
+    display: none !important;
 }
-.btn-icone-colar:hover { color: var(--texto); border-color: var(--border-forte); background: rgba(127, 127, 127, .1); }
 
-/* loading no botão salvar */
-.girando { animation: girar 1s linear infinite; margin-left: 6px; }
-@keyframes girar { to { transform: rotate(360deg); } }
-#btnSalvarAnotar[disabled] { opacity: .75; cursor: progress; }
-
-/* versão discreta no rodapé */
-.app-rodape {
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 0 20px 28px;
-    display: flex;
-    justify-content: flex-end;
+#modalEps {
+    z-index: 300;
 }
+
+#modalObra {
+    z-index: 300;
+}
+
+#btnSalvarAnotar[disabled] {
+    opacity: .75;
+    cursor: progress;
+}
+
 .versao {
     font-family: 'Fira Code', ui-monospace, monospace;
     font-size: .68rem;
@@ -1459,14 +1143,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     cursor: default;
     letter-spacing: .02em;
 }
-.versao:hover { opacity: .8; }
 
-/* ==================================================================
-   v5.0.0 — carrossel de cards, versão no header, histórico enxuto,
-   modal de anotar reorganizado e avisos dentro do modal
-   ================================================================== */
+.versao:hover {
+    opacity: .8;
+}
 
-/* ---- versão no header ---- */
 .versao-header {
     font-family: 'Fira Code', ui-monospace, monospace;
     font-size: .7rem;
@@ -1476,10 +1157,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     cursor: default;
     letter-spacing: .02em;
 }
-.versao-header:hover { opacity: .95; }
 
-/* ---- carrossel ---- */
-.carrossel { position: relative; display: flex; align-items: stretch; gap: 8px; }
+.versao-header:hover {
+    opacity: .95;
+}
+
 .carrossel .cards-carrossel {
     display: flex;
     flex: 1;
@@ -1487,16 +1169,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     transition: transform .35s ease;
     will-change: transform;
 }
-.pagina-carrossel {
-    flex: 0 0 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    align-content: start;
-}
-@media (max-width: 700px) {
-    .pagina-carrossel { grid-template-columns: minmax(0, 1fr); }
-}
+
 .carrossel-seta {
     align-self: center;
     width: 34px;
@@ -1513,41 +1186,51 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     font-size: .8rem;
     transition: background .15s, opacity .15s;
 }
-.carrossel-seta:hover:not(:disabled) { background: rgba(127, 127, 127, .18); }
-.carrossel-seta:disabled { opacity: .25; cursor: default; }
-.carrossel-seta[hidden] { display: none; }
 
-/* ---- progresso do card: mais legível ---- */
+.carrossel-seta:hover:not(:disabled) {
+    background: rgba(127, 127, 127, .18);
+}
+
+.carrossel-seta:disabled {
+    opacity: .25;
+    cursor: default;
+}
+
+.carrossel-seta[hidden] {
+    display: none;
+}
+
 .progresso-texto {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Fira Code', monospace;
     font-size: .84rem;
-    font-weight: 600;
     color: var(--texto);
+    font-weight: 600;
     letter-spacing: .01em;
 }
-.progresso-texto span:last-child { font-weight: 600; color: var(--acento, #a855f7); }
-.dica-total { opacity: .75; font-size: .8rem; font-style: normal; }
 
-/* ---- histórico enxuto: sem coluna Série, duração mais larga ---- */
-#tabelaEps .linha-ep,
-#ultimosEps .linha-ep {
-    grid-template-columns: 112px 56px 68px minmax(0, 1fr) 104px 116px 68px;
+.progresso-texto span:last-child {
+    font-weight: 600;
+    color: var(--acento, #a855f7);
 }
-#tabelaEps .linha-ep,
-#ultimosEps .linha-ep {
-    border-bottom: 1px solid rgba(127, 127, 127, .12);
-    padding: 7px 4px;
-}
-#tabelaEps .linha-ep:last-child,
-#ultimosEps .linha-ep:last-child { border-bottom: 0; }
-.sep-serie {
-    border-top: 1px solid var(--border-forte);
-    margin-top: 18px;
-    padding-top: 10px;
-}
-.sep-serie span { font-weight: 700; color: var(--texto); opacity: .9; }
-.sep-serie::after { display: none; }
 
-/* ---- modal de anotar: bloco de colar + grades ---- */
+.dica-total {
+    opacity: .75;
+    font-size: .8rem;
+    font-style: normal;
+}
+
+#tabelaEps .linha-ep:last-child {
+    border-bottom: 0;
+}
+
+.sep-serie span {
+    font-weight: 700;
+    color: var(--texto);
+    opacity: .9;
+}
+
 .bloco-colar {
     display: flex;
     align-items: center;
@@ -1559,6 +1242,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     background: rgba(127, 127, 127, .06);
     margin-bottom: 6px;
 }
+
 .bloco-colar input {
     flex: 1;
     min-width: 0;
@@ -1571,7 +1255,12 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     font-size: .8rem;
     font-family: 'Fira Code', ui-monospace, monospace;
 }
-.bloco-colar input:focus { outline: none; border-color: var(--acento); }
+
+.bloco-colar input:focus {
+    outline: none;
+    border-color: var(--acento);
+}
+
 .btn-icone-colar {
     width: 34px;
     height: 34px;
@@ -1587,19 +1276,50 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     font-size: .8rem;
     transition: color .15s, background .15s;
 }
-.btn-icone-colar:hover { color: var(--texto); background: rgba(127, 127, 127, .14); }
 
-.linha-campos { display: grid; gap: 12px; grid-column: 1 / -1; }
-.linha-campos.linha-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.linha-campos.linha-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.linha-campos .campo { margin: 0; }
-@media (max-width: 560px) {
-    .linha-campos.linha-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .linha-campos.linha-3 .campo:first-child { grid-column: 1 / -1; }
+.btn-icone-colar:hover {
+    color: var(--texto);
+    border-color: var(--border-forte);
+    background: rgba(127, 127, 127, .14);
 }
 
-/* ---- botão salvar com spinner ---- */
-.btn-salvar { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 170px; justify-content: center; }
+.linha-campos {
+    display: grid;
+    gap: 12px;
+    grid-column: 1 / -1;
+}
+
+.linha-campos.linha-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.linha-campos.linha-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.linha-campos .campo {
+    margin: 0;
+}
+
+@media (max-width: 560px) {
+.linha-campos.linha-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.linha-campos.linha-3 .campo:first-child {
+    grid-column: 1 / -1;
+}
+
+}
+.btn-salvar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 170px;
+    justify-content: center;
+}
+
 .btn-salvar .spinner {
     width: 14px;
     height: 14px;
@@ -1608,73 +1328,60 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     border-radius: 50%;
     animation: girar .7s linear infinite;
 }
-.btn-salvar .spinner[hidden] { display: none; }
-.btn-salvar.salvando { opacity: .85; cursor: progress; }
-@keyframes girar { to { transform: rotate(360deg); } }
 
-/* ---- avisos dentro do modal ---- */
-.aviso-no-modal {
-    grid-column: 1 / -1;
-    margin: 4px 0 0;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: rgba(34, 197, 94, .14);
-    border: 1px solid rgba(34, 197, 94, .35);
-    color: #86efac;
-    font-size: .8rem;
+.btn-salvar .spinner[hidden] {
+    display: none;
 }
+
+.btn-salvar.salvando {
+    opacity: .85;
+    cursor: progress;
+}
+
+@keyframes girar {
+to { transform: rotate(360deg); }
+}
+
 .aviso-no-modal.erro {
     background: rgba(248, 113, 113, .14);
     border-color: rgba(248, 113, 113, .35);
     color: #fca5a5;
 }
-.aviso-no-modal[hidden] { display: none; }
 
-/* ==================================================================
-   v6.0.0 — uma tela principal, histórico com rolagem própria,
-   colunas alinhadas, divisórias só entre episódios, avisos sem pular
-   ================================================================== */
-
-/* ---- a página não rola: cada área tem a sua própria barra ---- */
-html, body { height: 100%; }
-body { overflow: hidden; }
-.app-main {
-    height: calc(100vh - 64px);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding-bottom: 0;
+#telaAgora {
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 24px;
 }
-.tela { display: flex; flex-direction: column; min-height: 0; }
-#telaAgora { overflow-y: auto; overflow-x: hidden; padding-bottom: 24px; }
-#telaHistorico { flex: 1; min-height: 0; overflow: hidden; }
-#telaHistorico .linha-topo { flex: 0 0 auto; }
 
-/* barra de rolagem discreta dentro das áreas */
-#telaAgora::-webkit-scrollbar,
-.rolagem-propria::-webkit-scrollbar { width: 10px; }
-#telaAgora::-webkit-scrollbar-thumb,
-.rolagem-propria::-webkit-scrollbar-thumb {
+#telaAgora::-webkit-scrollbar {
+    width: 10px;
+}
+
+#telaAgora::-webkit-scrollbar-thumb {
     background: rgba(127, 127, 127, .35);
     border-radius: 6px;
     border: 3px solid transparent;
     background-clip: content-box;
 }
-#telaAgora::-webkit-scrollbar-track,
-.rolagem-propria::-webkit-scrollbar-track { background: transparent; }
 
-.rolagem-propria {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-right: 6px;
+#telaAgora::-webkit-scrollbar-track {
+    background: transparent;
 }
 
-/* ---- histórico: colunas alinhadas de verdade (header e linhas iguais) ---- */
-.tabela-eps { width: 100%; }
+.linha-ep {
+    display: grid;
+    grid-template-columns: 96px 54px 62px minmax(0, 1fr) 88px 108px 64px;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--borda, #e6e6e6);
+    font-size: .9rem;
+    column-gap: 14px;
+    width: 100%;
+    box-sizing: border-box;
+}
 
-.linha-ep,
 .linha-ep.linha-ep-cab {
     display: grid;
     grid-template-columns: 96px 54px 62px minmax(0, 1fr) 88px 108px 64px;
@@ -1684,55 +1391,76 @@ body { overflow: hidden; }
     box-sizing: border-box;
 }
 
-/* cabeçalho: mesmas colunas, rótulos alinhados aos dados */
 .linha-ep-cab {
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    opacity: .6;
     position: sticky;
     top: 0;
     z-index: 2;
     background: var(--bg);
     padding: 8px 0 8px 0;
     margin-bottom: 2px;
-    font-size: .68rem;
-    text-transform: uppercase;
-    letter-spacing: .07em;
     color: var(--texto-fraco);
     border-bottom: 1px solid var(--border-forte);
 }
-.linha-ep-cab span { white-space: nowrap; }
 
-/* linhas de episódio: só a divisória entre um episódio e outro */
+.linha-ep-cab span {
+    white-space: nowrap;
+}
+
 .linha-ep:not(.linha-ep-cab) {
     padding: 9px 0;
     border-bottom: 1px solid rgba(127, 127, 127, .14);
 }
-.linha-ep:not(.linha-ep-cab):last-child { border-bottom: 0; }
 
-/* duração: largura suficiente e sem quebra */
-.linha-ep .ep-min { width: 100%; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.linha-ep .ep-data { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.linha-ep .ep-ano { white-space: nowrap; }
-.linha-ep .ep-cod { white-space: nowrap; }
-.linha-ep .ep-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.linha-ep .ep-plat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.linha-ep .ep-acoes { display: flex; justify-content: flex-end; gap: 4px; }
-
-/* nome da série: linha mais grossa, com a contagem de episódios à direita */
-.sep-serie {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 22px 0 4px;
-    padding-top: 10px;
-    border-top: 2px solid var(--border-forte);
-    font-size: .76rem;
-    text-transform: uppercase;
-    letter-spacing: .07em;
-    color: var(--texto);
-    font-weight: 700;
+.linha-ep:not(.linha-ep-cab):last-child {
+    border-bottom: 0;
 }
-.sep-serie:first-of-type { margin-top: 10px; }
-.sep-serie::after { display: none; }
+
+.linha-ep .ep-min {
+    text-align: right;
+    width: 100%;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.linha-ep .ep-data {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.linha-ep .ep-cod {
+    white-space: nowrap;
+}
+
+.linha-ep .ep-nome {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.linha-ep .ep-plat {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.linha-ep .ep-acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.sep-serie::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    display: none;
+}
+
 .sep-serie-qtd {
     font-family: 'Fira Code', ui-monospace, monospace;
     font-size: .7rem;
@@ -1742,86 +1470,145 @@ body { overflow: hidden; }
     color: var(--texto-fraco);
 }
 
-/* ---- modal de anotar: altura do campo duração padronizada ---- */
-#anotarDuracao { height: 38px; }
-
-/* ---- avisos com espaço reservado (o modal não cresce nem encolhe) ---- */
-.faixa-aviso {
-    grid-column: 1 / -1;
-    min-height: 40px;
-    display: flex;
-    align-items: center;
-    margin: 2px 0;
+#anotarDuracao {
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 1.05rem;
+    letter-spacing: .06em;
+    text-align: center;
+    height: 38px;
 }
-.aviso-no-modal { margin: 0; width: 100%; }
-.aviso-no-modal[hidden] { display: block; visibility: hidden; }
 
-/* ---- botão cancelar no modal de anotar ---- */
-#btnCancelarAnotar { min-width: 110px; }
+.aviso-no-modal {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(34, 197, 94, .14);
+    border: 1px solid rgba(34, 197, 94, .35);
+    color: #86efac;
+    font-size: .8rem;
+    width: 100%;
+}
 
-/* ---- dica do campo meta ---- */
+#btnCancelarAnotar {
+    min-width: 110px;
+}
+
 .dica-campo {
     margin: 6px 0 0;
     font-size: .74rem;
     color: var(--texto-fraco);
 }
 
-
-/* v6.0.0 — garante o grid acima de qualquer regra antiga
-   (as regras antigas de 6 e 8 colunas deixavam a Duração fora do lugar) */
-/* v7.2.0 — histórico com 5 colunas: Ano e Plataforma saíram da linha
-   e passaram para o separador da série (Etapa 2, item A4) */
-#tabelaEps .linha-ep,
-#tabelaEps .linha-ep.linha-ep-cab {
-    display: grid !important;
-    grid-template-columns: 96px 62px minmax(0, 1fr) 88px 64px !important;
-    column-gap: 14px !important;
-    row-gap: 0 !important;
-    align-items: center !important;
-    padding: 9px 4px !important;
+#tabelaEps .linha-ep {
+    grid-template-columns: 96px 62px minmax(0, 1fr) 88px 64px;
+    border-bottom: 1px solid rgba(127, 127, 127, .12);
+    display: grid;
+    column-gap: 14px;
+    row-gap: 0;
+    align-items: center;
+    padding: 9px 4px;
 }
-#tabelaEps .linha-ep-cab { padding: 8px 4px !important; }
-/* nada de esconder colunas do histórico (era regra do modal de episódios) */
-#tabelaEps .linha-ep-cab span { display: inline !important; }
-#tabelaEps .linha-ep .ep-min { grid-column: auto !important; text-align: left !important; }
-#tabelaEps .linha-ep .ep-ano,
-#tabelaEps .linha-ep .ep-data,
-#tabelaEps .linha-ep .ep-plat,
-#tabelaEps .linha-ep .ep-obra { grid-column: auto !important; }
 
-/* ==================================================================
-   v7.0.0 — uma coluna só (cards em cima, histórico embaixo),
-   carrossel de 3 posições fixas, alturas iguais, colar por campo,
-   card de episódios com colunas certas
-   ================================================================== */
+#tabelaEps .linha-ep.linha-ep-cab {
+    display: grid;
+    grid-template-columns: 96px 62px minmax(0, 1fr) 88px 64px;
+    column-gap: 14px;
+    row-gap: 0;
+    align-items: center;
+    padding: 9px 4px;
+}
 
-/* ---- a página rola só dentro da coluna ---- */
-html, body { height: 100%; }
-body { overflow: hidden; }
+#tabelaEps .linha-ep-cab {
+    color: var(--texto-fraco);
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2px;
+    padding: 8px 4px;
+}
+
+#tabelaEps .linha-ep-cab span {
+    display: inline;
+}
+
+#tabelaEps .linha-ep .ep-min {
+    grid-column: auto;
+    text-align: left;
+}
+
+#tabelaEps .linha-ep .ep-data {
+    grid-column: auto;
+}
+
+#tabelaEps .linha-ep .ep-plat {
+    grid-column: auto;
+}
+
+html {
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--texto);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    min-height: 100%;
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--texto);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    min-height: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
 .app-main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 22px 16px 60px;
+    display: block;
+    flex-direction: column;
+    gap: 18px;
     height: calc(100vh - 64px);
+    overflow: hidden;
+    padding-bottom: 28px;
     overflow-y: auto;
     overflow-x: hidden;
-    display: block;
-    padding-bottom: 28px;
     scrollbar-width: thin;
 }
-.app-main::-webkit-scrollbar { width: 10px; }
+
+.app-main::-webkit-scrollbar {
+    width: 10px;
+}
+
 .app-main::-webkit-scrollbar-thumb {
     background: rgba(127, 127, 127, .35);
     border-radius: 6px;
     border: 3px solid transparent;
     background-clip: content-box;
 }
-.tela { display: block; }
 
-/* ---- carrossel: 3 posições fixas (1 no celular) ---- */
+.tela {
+    flex-direction: column;
+    min-height: 0;
+    display: block;
+}
+
 .carrossel {
+    position: relative;
     display: flex;
     align-items: stretch;
     gap: 8px;
     width: 100%;
 }
+
 .cards-carrossel {
     flex: 1 1 auto;
     min-width: 0;
@@ -1831,93 +1618,136 @@ body { overflow: hidden; }
     gap: 16px;
     align-items: stretch;
 }
-.cards-carrossel[data-posicoes="1"] { grid-template-columns: minmax(0, 1fr); }
+
+.cards-carrossel[data-posicoes="1"] {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 700px) {
-    .cards-carrossel { grid-template-columns: minmax(0, 1fr) !important; }
+.carrossel .cards-carrossel {
+    grid-template-columns: minmax(0, 1fr);
 }
-/* as 3 posições ficam sempre do mesmo tamanho */
-.cards-carrossel > .card { height: 100%; min-height: 250px; }
 
-/* ---- card: botões editar / excluir no topo ---- */
-.card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.card-acoes { display: flex; gap: 4px; flex: 0 0 auto; }
-.card-acoes .btn-icon,
-.card-acoes .btn-perigo {
-    width: 28px; height: 28px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 7px; border: 1px solid var(--border);
-    background: transparent; color: var(--texto-fraco);
-    cursor: pointer; font-size: .76rem; transition: .15s;
 }
-.card-acoes .btn-icon:hover { color: var(--texto); border-color: var(--border-forte); background: rgba(127,127,127,.1); }
-.card-acoes .btn-perigo:hover { color: #f87171; border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.1); }
+.cards-carrossel > .card {
+    height: 100%;
+    min-height: 250px;
+}
 
-/* ---- histórico: título separado, sem barra própria (a coluna rola) ---- */
+.card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.card-acoes {
+    display: flex;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+.card-acoes .btn-icon {
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--texto-fraco);
+    cursor: pointer;
+    font-size: .76rem;
+    transition: .15s;
+}
+
+.card-acoes .btn-icon:hover {
+    color: var(--texto);
+    border-color: var(--border-forte);
+    background: rgba(127,127,127,.1);
+}
+
 .linha-topo-historico {
     margin-top: 34px;
     padding-top: 22px;
     border-top: 1px solid var(--border-forte);
 }
-.tabela-eps { overflow: visible !important; max-height: none !important; padding-right: 0 !important; }
 
-/* ---- modal anotar: TODOS os campos com a mesma altura ---- */
-#formAnotar .campo input:not([type="hidden"]),
-#formAnotar .campo select,
-#formAnotar .campo-com-colar input,
-#formAnotar .campo-com-colar select {
-    height: 40px !important;
-    min-height: 40px !important;
+.tabela-eps {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    overflow: visible;
+    max-height: none;
+    padding-right: 0;
+}
+
+#formAnotar .campo input:not([type="hidden"]) {
+    height: 40px;
+    min-height: 40px;
     box-sizing: border-box;
-    padding: 0 10px !important;
+    padding: 0 10px;
     font-size: 13px;
     line-height: normal;
 }
+
+#formAnotar .campo select {
+    height: 40px;
+    min-height: 40px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    font-size: 13px;
+    line-height: normal;
+}
+
 #formAnotar #anotarDuracao {
-    height: 40px !important;
-    min-height: 40px !important;
-    font-size: 13px !important;
+    height: 40px;
+    min-height: 40px;
+    font-size: 13px;
     text-align: left;
     letter-spacing: .03em;
-    padding: 0 10px !important;
+    padding: 0 10px;
 }
-#formAnotar input[type="date"] { height: 40px !important; }
 
-/* campo com o botão de colar ao lado */
-.campo-com-colar { display: flex; align-items: center; gap: 6px; }
-.campo-com-colar input,
-.campo-com-colar select { flex: 1 1 auto; min-width: 0; }
-.btn-colar-campo {
-    flex: 0 0 auto;
-    width: 40px; height: 40px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--texto-fraco);
-    cursor: pointer;
-    font-size: .82rem;
-    transition: .15s;
+#formAnotar input[type="date"] {
+    height: 40px;
 }
-.btn-colar-campo:hover { color: var(--texto); border-color: var(--border-forte); background: rgba(127,127,127,.1); }
 
-/* aviso com espaço reservado: o modal não cresce nem encolhe */
-.faixa-aviso { grid-column: 1 / -1; min-height: 38px; display: flex; align-items: center; }
-.faixa-aviso .aviso-no-modal { margin: 0; width: 100%; }
+.faixa-aviso .aviso-no-modal {
+    margin: 0;
+    width: 100%;
+}
 
-/* ---- card de episódios (modal): colunas e cabeçalhos alinhados ---- */
-.modal-larga { max-width: 860px; width: min(860px, 96vw); }
-#epsConteudo { display: block; }
+.modal-larga {
+    max-width: 860px;
+    width: min(860px, 96vw);
+}
 
-#epsConteudo .linha-ep,
-#epsConteudo .linha-ep.linha-ep-cab {
-    display: grid !important;
-    grid-template-columns: 68px minmax(0, 1fr) 104px 92px 128px 76px !important;
-    column-gap: 14px !important;
-    align-items: center !important;
-    padding: 9px 6px !important;
+#epsConteudo {
+    display: block;
+}
+
+#epsConteudo .linha-ep {
+    grid-template-columns: 68px minmax(0, 1fr) 104px 92px 128px 76px;
+    display: grid;
+    column-gap: 14px;
+    align-items: center;
+    padding: 9px 6px;
     width: 100%;
     box-sizing: border-box;
 }
+
+#epsConteudo .linha-ep.linha-ep-cab {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr) 104px 92px 128px 76px;
+    column-gap: 14px;
+    align-items: center;
+    padding: 9px 6px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
 #epsConteudo .linha-ep-cab {
     position: sticky;
     top: 0;
@@ -1928,57 +1758,193 @@ body { overflow: hidden; }
     letter-spacing: .07em;
     color: var(--texto-fraco);
     border-bottom: 1px solid var(--border-forte);
-    padding-bottom: 8px !important;
+    padding-bottom: 8px;
 }
-#epsConteudo .linha-ep-cab span { display: inline !important; white-space: nowrap; }
-#epsConteudo .linha-ep:not(.linha-ep-cab) { border-bottom: 1px solid rgba(127,127,127,.14); }
-#epsConteudo .linha-ep:not(.linha-ep-cab):last-child { border-bottom: 0; }
-#epsConteudo .linha-ep .ep-data,
-#epsConteudo .linha-ep .ep-min,
-#epsConteudo .linha-ep .ep-cod { white-space: nowrap; font-variant-numeric: tabular-nums; }
-#epsConteudo .linha-ep .ep-nome,
-#epsConteudo .linha-ep .ep-plat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#epsConteudo .ep-acoes { display: flex; justify-content: flex-end; gap: 4px; }
+
+#epsConteudo .linha-ep-cab span {
+    display: inline !important;
+    white-space: nowrap;
+}
+
+#epsConteudo .linha-ep:not(.linha-ep-cab) {
+    border-bottom: 1px solid rgba(127,127,127,.14);
+}
+
+#epsConteudo .linha-ep:not(.linha-ep-cab):last-child {
+    border-bottom: 0;
+}
+
+#epsConteudo .linha-ep .ep-data {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#epsConteudo .linha-ep .ep-min {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#epsConteudo .linha-ep .ep-cod {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#epsConteudo .linha-ep .ep-nome {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#epsConteudo .linha-ep .ep-plat {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#epsConteudo .ep-acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+}
 
 @media (max-width: 720px) {
-    #epsConteudo .linha-ep,
-    #epsConteudo .linha-ep.linha-ep-cab {
-        grid-template-columns: 60px minmax(0, 1fr) 68px !important;
-        row-gap: 4px;
-    }
-    #epsConteudo .linha-ep-cab { display: none !important; }
-    #epsConteudo .linha-ep .ep-data,
-    #epsConteudo .linha-ep .ep-min,
-    #epsConteudo .linha-ep .ep-plat { grid-column: 2; font-size: .78rem; }
-    #epsConteudo .linha-ep .ep-acoes { grid-column: 3; grid-row: 1; }
+#epsConteudo .linha-ep {
+    grid-template-columns: 60px minmax(0, 1fr) 68px;
+    row-gap: 4px;
 }
 
-/* ---- histórico: sem linha antes do nome da série ---- */
+#epsConteudo .linha-ep.linha-ep-cab {
+    grid-template-columns: 60px minmax(0, 1fr) 68px;
+    row-gap: 4px;
+}
+
+#epsConteudo .linha-ep-cab {
+    display: none;
+}
+
+#epsConteudo .linha-ep .ep-data {
+    grid-column: 2;
+    font-size: .78rem;
+}
+
+#epsConteudo .linha-ep .ep-min {
+    grid-column: 2;
+    font-size: .78rem;
+}
+
+#epsConteudo .linha-ep .ep-plat {
+    grid-column: 2;
+    font-size: .78rem;
+}
+
+#epsConteudo .linha-ep .ep-acoes {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+}
 .sep-serie {
-    border-top: 0 !important;
-    padding-top: 0 !important;
-    margin: 26px 0 2px !important;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 26px 0 2px;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--texto);
+    border-top: 0;
+    padding-top: 0;
+    justify-content: space-between;
+    font-weight: 700;
     font-size: .8rem;
 }
-.sep-serie:first-of-type { margin-top: 12px !important; }
 
-/* v7.1.0 — filtros avançados colapsáveis (Etapa 1, item A3) */
-.filtros-topo .filtros-avancados { display: contents; }
-.filtros-topo .filtros-avancados[hidden] { display: none; }
+.sep-serie:first-of-type {
+    margin-top: 12px;
+}
 
-/* v7.2.0 — Etapa 2 (espaço) */
-/* indicador de página do carrossel */
-.indicador-carrossel { text-align: center; margin: 6px 0 0; font-size: .78rem; }
-.indicador-carrossel[hidden] { display: none; }
-/* paginação do histórico */
-.paginacao-historico { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
-.paginacao-historico[hidden] { display: none; }
-/* seções recolhíveis do modal da obra (meta e detalhes) */
-.secao-modal { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
-.secao-modal summary { cursor: pointer; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-fraco); }
-.secao-modal-corpo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
-@media (max-width: 520px) { .secao-modal-corpo { grid-template-columns: 1fr; } }
-/* faixa de aviso do modal de anotar: só ocupa espaço quando há aviso visível */
-.faixa-aviso { min-height: 0; margin: 0; }
-.faixa-aviso:has(.aviso-no-modal:not([hidden])) { min-height: 38px; margin: 2px 0; }
-.aviso-no-modal[hidden] { display: none; }
+.filtros-topo .filtros-avancados {
+    display: contents;
+}
+
+.filtros-topo .filtros-avancados[hidden] {
+    display: none;
+}
+
+.indicador-carrossel {
+    text-align: center;
+    margin: 6px 0 0;
+    font-size: .78rem;
+}
+
+.indicador-carrossel[hidden] {
+    display: none;
+}
+
+.paginacao-historico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.paginacao-historico[hidden] {
+    display: none;
+}
+
+.secao-modal {
+    grid-column: 1 / -1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+.secao-modal summary {
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--texto-fraco);
+}
+
+.secao-modal-corpo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+@media (max-width: 520px) {
+.secao-modal-corpo {
+    grid-template-columns: 1fr;
+}
+
+}
+.faixa-aviso {
+    grid-column: 1 / -1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+
+.faixa-aviso:has(.aviso-no-modal:not([hidden])) {
+    min-height: 38px;
+    margin: 2px 0;
+}
+
+.aviso-no-modal[hidden] {
+    visibility: hidden;
+    display: none;
+}
+
+/* !important mantidos (exceções documentadas):
+   - .tela[hidden] e #modalAnotar[hidden]: display:none (regra [hidden]).
+   - @media (prefers-reduced-motion: reduce) *: sem !important o * (especificidade 0)
+     não venceria nenhuma regra de animação/transição.
+   - .cards-carrossel { display: grid !important }: precisa vencer
+     .carrossel .cards-carrossel { display: flex } (especificidade maior).
+   - #epsConteudo .linha-ep-cab span { display: inline !important }: precisa vencer
+     #epsConteudo .linha-ep-cab span:nth-child(3)/(7) { display: none }
+     (especificidade maior). */

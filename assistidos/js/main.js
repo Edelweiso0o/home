@@ -1307,8 +1307,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.3.0';
-    var VERSAO_DATA = '2026-12-09T10:17:03-03:00';
+    var VERSAO = '7.4.0';
+    var VERSAO_DATA = '2026-12-09T10:40:14-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
