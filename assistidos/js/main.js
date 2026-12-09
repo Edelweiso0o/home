@@ -173,6 +173,28 @@
         }
     }
 
+    // v7.3.0: após um POST, a API devolve só o objeto alterado (+ resumo).
+    // Funde ele no estado local em vez de baixar a planilha inteira de novo.
+    function fundirObra(obraTela) {
+        if (!obraTela || !obraTela.id) return false;
+        var item = obraParaItem(obraTela);
+        var i = -1;
+        for (var k = 0; k < itens.length; k++) if (itens[k].id === item.id) { i = k; break; }
+        if (i >= 0) itens[i] = item; else itens.push(item);
+        cacheLocal(itens);
+        render();
+        return true;
+    }
+
+    function aposPOST(r) {
+        if (r && r.obra) {
+            fundirObra(r.obra);
+            if (r.resumo) desenharResumo(r.resumo);
+            return Promise.resolve(r);
+        }
+        return recarregar().then(function () { return r; });
+    }
+
     function carregar() {
         if (!obterChaveAPI()) { abrirModalChave(); return; }
         reqAPI('GET').then(function (r) {
@@ -458,6 +480,7 @@
         return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s2).padStart(2, '0');
     }
 
+    // v7.3.0: segundos é a fonte; minutos antigos só como fallback legado.
     function duracaoSegEp(e, item) {
         if (e && e.duracaoSeg) return parseInt(e.duracaoSeg, 10) || 0;
         var min = (e && (e.duracaoMin || e.minutos)) || (item && item.epDuracaoMin) || 0;
@@ -982,8 +1005,9 @@
         if (t > 0 && e > 0) {
             obra.epTotal.value = t * e;
             if (dica) dica.textContent = t + ' temporada(s) × ' + e + ' episódio(s) = meta de ' + (t * e) + ' episódios.';
-        } else if (dica) {
-            dica.textContent = 'Preencha temporadas e episódios por temporada para a meta ser calculada.';
+        } else {
+            obra.epTotal.value = '';
+            if (dica) dica.textContent = 'Preencha temporadas e episódios por temporada para a meta ser calculada.';
         }
     }
 
@@ -1004,7 +1028,6 @@
                 tipo: obra.tipo.value,
                 plataforma: obra.plataforma.value.trim(),
                 ano: obra.ano.value === '' ? '' : parseInt(obra.ano.value, 10),
-                epTotal: obra.epTotal.value === '' ? null : parseInt(obra.epTotal.value, 10),
                 temporadas: obra.temporadas.value === '' ? null : parseInt(obra.temporadas.value, 10),
                 epPorTemporada: obra.epPorTemporada.value === '' ? null : parseInt(obra.epPorTemporada.value, 10),
                 status: obra.status.value,
@@ -1015,7 +1038,7 @@
         var criada = false;
         reqAPI('POST', corpo).then(function (r) {
             criada = !idExistente && r && r.obra && r.obra.id;
-            return recarregar().then(function () { return r; });
+            return aposPOST(r);
         }).then(function (r) {
             fecharModalObra();
             avisar('"' + titulo + '" salva.');
@@ -1153,7 +1176,7 @@
             var btnEd = document.getElementById('btnSalvarAnotar');
             ocupadoBotao(btnEd, true);
             reqAPI('POST', corpoEdit)
-                .then(function () { return recarregar(); })
+                .then(function (r) { return aposPOST(r); })
                 .then(function () {
                     fecharAnotar();
                     avisar('T' + temporada + 'E' + episodio + ' atualizado.');
@@ -1169,7 +1192,6 @@
             temporada: temporada,
             episodio: episodio,
             nome: anotar.nome.value.trim(),
-            minutos: Math.round(duracaoSeg / 60),
             segundos: duracaoSeg,
             data: data,
             plataforma: anotar.plataforma.value.trim()
@@ -1183,16 +1205,14 @@
             return reqAPI('POST', payload);
         }
 
-        enviar(false).then(function () {
-            return recarregar();
-        }).then(function () {
+        enviar(false).then(aposPOST).then(function () {
             fecharAnotar();
             avisar('T' + temporada + 'E' + episodio + ' anotado em "' + item.titulo + '".');
         }).catch(function (e) {
             if (e && e.jaMarcado) {
                 var resp = window.confirm('T' + temporada + 'E' + episodio + ' já foi anotado hoje.\n\nAnotar de novo como um novo episódio assistido?');
                 if (!resp) { ocupadoBotao(botao, false); return; }
-                return enviar(true).then(function () { return recarregar(); }).then(function () {
+                return enviar(true).then(aposPOST).then(function () {
                     fecharAnotar();
                     avisar('T' + temporada + 'E' + episodio + ' anotado de novo (2ª exibição).');
                 }).catch(function (err) { mostrarErroAnotar(err.message); })
@@ -1268,7 +1288,7 @@
 
     function desmarcarEp(epId) {
         reqAPI('POST', { acao: 'desmarcarEp', id: epId })
-            .then(function () { return recarregar(); })
+            .then(aposPOST)
             .then(function () {
                 if (!elModalEps.hidden) desenharEps();
                 avisar('Registro excluído.');
@@ -1287,8 +1307,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.2.0';
-    var VERSAO_DATA = '2026-12-09T01:46:00-03:00';
+    var VERSAO = '7.3.0';
+    var VERSAO_DATA = '2026-12-09T10:17:03-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
