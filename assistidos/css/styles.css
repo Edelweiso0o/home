@@ -1765,3 +1765,24 @@ body { overflow: hidden; }
     font-size: .74rem;
     color: var(--texto-fraco);
 }
+
+
+/* v6.0.0 — garante o grid de 7 colunas acima de qualquer regra antiga
+   (as regras antigas de 6 e 8 colunas deixavam a Duração fora do lugar) */
+#tabelaEps .linha-ep,
+#tabelaEps .linha-ep.linha-ep-cab {
+    display: grid !important;
+    grid-template-columns: 96px 54px 62px minmax(0, 1fr) 88px 108px 64px !important;
+    column-gap: 14px !important;
+    row-gap: 0 !important;
+    align-items: center !important;
+    padding: 9px 4px !important;
+}
+#tabelaEps .linha-ep-cab { padding: 8px 4px !important; }
+/* nada de esconder colunas do histórico (era regra do modal de episódios) */
+#tabelaEps .linha-ep-cab span { display: inline !important; }
+#tabelaEps .linha-ep .ep-min { grid-column: auto !important; text-align: left !important; }
+#tabelaEps .linha-ep .ep-ano,
+#tabelaEps .linha-ep .ep-data,
+#tabelaEps .linha-ep .ep-plat,
+#tabelaEps .linha-ep .ep-obra { grid-column: auto !important; }
