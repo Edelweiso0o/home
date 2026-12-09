@@ -48,11 +48,13 @@ h4 {
 }
 
 .app-header {
-    position: sticky;
-    top: 0;
+    /* v7.9.0: fundo sólido opaco e item fixo do topo do layout flex
+       (antes era sticky com fundo semi-transparente + blur, e o conteúdo
+       aparecia por baixo dele). */
+    position: relative;
+    flex: 0 0 auto;
     z-index: 40;
-    background: rgba(19, 23, 34, 0.92);
-    backdrop-filter: blur(8px);
+    background: var(--bg-alt);
     border-bottom: 1px solid var(--border);
 }
 
@@ -949,6 +951,10 @@ from { opacity: 0; transform: translate(-50%, 10px); }
     display: none;
 }
 
+#cabecalhoEps {
+    display: none;
+}
+
 }
 .tela[hidden] {
     display: none !important;
@@ -1437,9 +1443,10 @@ to { transform: rotate(360deg); }
     text-transform: uppercase;
     letter-spacing: .07em;
     opacity: .6;
-    position: sticky;
-    top: 0;
-    z-index: 2;
+    /* v7.9.0: sem position: sticky — o cabeçalho do histórico agora é um
+       elemento fixo fora da rolagem (#cabecalhoEps). O do modal de
+       episódios (#epsConteudo .linha-ep-cab) tem regra própria com sticky
+       e não muda. */
     background: var(--bg);
     padding: 8px 0 8px 0;
     margin-bottom: 2px;
@@ -1572,6 +1579,34 @@ to { transform: rotate(360deg); }
 
 #tabelaEps .linha-ep-cab span {
     display: inline;
+}
+
+/* v7.9.0: cabeçalho fixo das colunas do histórico, fora da rolagem.
+   Mesmas colunas das linhas (#tabelaEps .linha-ep). O padding-right
+   compensa a barra de rolagem para as colunas alinharem: 4px do
+   padding-right da .tabela-eps + 10px da scrollbar + 4px do padding
+   interno direito da linha = 18px. A .tabela-eps tem
+   scrollbar-gutter: stable, então a largura da rolagem é sempre
+   reservada e o alinhamento vale com ou sem rolagem. */
+#cabecalhoEps {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 96px 62px minmax(0, 1fr) 88px 64px;
+    column-gap: 14px;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 18px 8px 4px;
+    margin-bottom: 2px;
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--texto-fraco);
+    border-bottom: 1px solid var(--border);
+}
+
+#cabecalhoEps span {
+    white-space: nowrap;
 }
 
 #tabelaEps .linha-ep .ep-min {
@@ -1847,6 +1882,11 @@ body {
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: thin;
+    /* v7.9.0: reserva sempre o espaço da barra de rolagem, para o
+       cabeçalho fixo #cabecalhoEps alinhar com as linhas haja ou não
+       rolagem (sem isso, sem rolagem as linhas ficariam 10px mais largas
+       que o cabeçalho). */
+    scrollbar-gutter: stable;
     padding-right: 4px;
 }
 

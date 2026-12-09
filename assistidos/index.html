@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=7.8.0">
+    <link rel="stylesheet" href="css/styles.css?v=7.9.0">
 </head>
 <body>
 
@@ -144,6 +144,10 @@
                 <h2 class="titulo-secao"><i class="fa-solid fa-clock-rotate-left"></i> Histórico</h2>
                 <span class="mono fraco" id="contadorEps"></span>
             </div>
+            <!-- v7.9.0: cabeçalho das colunas do histórico, FIXO fora da rolagem
+                 (antes era renderizado dentro de #tabelaEps com position: sticky,
+                 e os episódios rolavam por baixo dele). -->
+            <div id="cabecalhoEps" class="linha-ep linha-ep-cab" hidden><span>Data</span><span>T/Ep</span><span>Título</span><span>Duração</span><span>Ações</span></div>
             <div id="tabelaEps" class="tabela-eps"></div>
             <div id="paginacaoHistorico" class="paginacao-historico" hidden>
                 <button type="button" class="btn btn-ghost btn-mini" id="btnHistAnterior">&lsaquo; Anterior</button>
@@ -378,6 +382,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=7.8.0"></script>
+    <script src="js/main.js?v=7.9.0"></script>
 </body>
 </html>

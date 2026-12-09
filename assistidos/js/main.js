@@ -597,6 +597,7 @@
     var episodiosAbertos = null;
 
     var elCardsAgora = document.getElementById('cardsAgora');
+    var elCabecalhoEps = document.getElementById('cabecalhoEps');
     var elTabela = document.getElementById('tabelaEps');
     var elBuscaAgora = document.getElementById('buscaAgora');
     var elFiltroAgoraTipo = document.getElementById('filtroAgoraTipo');
@@ -641,10 +642,6 @@
             return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
         });
     }
-
-    var CAB_EP = '<div class="linha-ep linha-ep-cab">' +
-        '<span>Data</span><span>T/Ep</span><span>Título</span>' +
-        '<span>Duração</span><span>Ações</span></div>';
 
     // agrupa as linhas por série: as séries pela data do episódio mais recente,
     // e dentro de cada série do mais recente para o mais antigo
@@ -923,9 +920,12 @@
                 ' · ' + nSeries + (nSeries === 1 ? ' série' : ' séries');
         }
 
+        // v7.9.0: o cabeçalho das colunas (#cabecalhoEps) é fixo, fora da
+        // rolagem — aqui dentro só vão as linhas (ou a mensagem de vazio).
         elTabela.innerHTML = total
-            ? CAB_EP + agruparLinhasEp(pagina, totaisPorSerie)
+            ? agruparLinhasEp(pagina, totaisPorSerie)
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
+        if (elCabecalhoEps) elCabecalhoEps.hidden = !total;
 
         var pag = document.getElementById('paginacaoHistorico');
         if (pag) {
@@ -1534,8 +1534,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.8.0';
-    var VERSAO_DATA = '2026-12-09T15:25:20-03:00';
+    var VERSAO = '7.9.0';
+    var VERSAO_DATA = '2026-12-09T15:50:46-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
