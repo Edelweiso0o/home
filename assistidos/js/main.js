@@ -979,6 +979,12 @@
         obra.temporadas.value = '';
         epsPorTemporadaAntigo = null;
         gerarCamposPorTemporada(null);
+        // v7.7.0 — o campo de colar a lista de temporadas não é persistido:
+        // começa vazio a cada abertura do modal (junto com o aviso de total).
+        var campoColar = document.getElementById('colarTemporadas');
+        if (campoColar) campoColar.value = '';
+        var avisoColar = document.getElementById('avisoTemporadas');
+        if (avisoColar) avisoColar.hidden = true;
         obra.epTotal.value = '';
         obra.status.value = 'assistindo';
         obra.nota.value = '';
@@ -1079,6 +1085,79 @@
         } else {
             obra.epTotal.value = '';
             if (dica) dica.textContent = 'Preencha as temporadas e os episódios de cada uma para a meta ser calculada.';
+        }
+    }
+
+    // v7.7.0 — colar lista de temporadas para preencher a meta (ex.:
+    // "The Office • HBO Max · T01 · 6 eps", uma linha por temporada).
+    // Extrai de cada linha o nº da temporada (Txx) e a quantidade de
+    // episódios; ignora linhas sem esse padrão. A linha "Total: ..." é
+    // comparada com a soma, sem bloquear.
+    function parsearListaTemporadas(texto) {
+        var mapa = {};
+        var totalInformado = null;
+        var linhas = String(texto || '').split(/\r?\n/);
+        for (var i = 0; i < linhas.length; i++) {
+            var linha = linhas[i].trim();
+            if (!linha) continue;
+            // Linha de total: "Total: 9 temporadas · 204 eps" — o total de
+            // episódios é o número seguido de eps/ep/episódios.
+            if (/^total\s*:/i.test(linha)) {
+                var mTotal = linha.match(/(\d+)\s*(?:eps?|epis[óo]dios?)\b/i);
+                if (mTotal) totalInformado = parseInt(mTotal[1], 10);
+                continue;
+            }
+            // Linha de temporada: T + número (aceita T01, T1, T 2), depois
+            // a quantidade, de preferência seguida de eps/ep/episódios;
+            // sem a palavra, vale o número que vier depois do Txx.
+            var m = linha.match(/T\s*0*(\d+)\b.*?\b(\d+)\s*(?:eps?|epis[óo]dios?)\b/i)
+                || linha.match(/T\s*0*(\d+)\D+(\d+)/);
+            if (!m) continue;
+            var temporada = parseInt(m[1], 10);
+            var quantidade = parseInt(m[2], 10);
+            if (!Number.isFinite(temporada) || temporada < 1) continue;
+            if (!Number.isFinite(quantidade) || quantidade < 0) continue;
+            mapa[String(temporada)] = quantidade; // repetida: vale a última
+        }
+        return { mapa: mapa, totalInformado: totalInformado };
+    }
+
+    // Aplica o texto colado em #colarTemporadas aos campos por temporada:
+    // ajusta o nº de Temporadas para a maior encontrada, gera os campos,
+    // preenche-os e recalcula o total (soma). Temporadas sem linha na
+    // lista ficam com o campo vazio — nenhum valor é inventado.
+    function aplicarListaTemporadas() {
+        var campo = document.getElementById('colarTemporadas');
+        var aviso = document.getElementById('avisoTemporadas');
+        if (aviso) aviso.hidden = true;
+        if (!campo) return;
+        var resultado = parsearListaTemporadas(campo.value);
+        var chaves = Object.keys(resultado.mapa);
+        if (!chaves.length) {
+            if (elErroObra) {
+                elErroObra.textContent = 'Não encontrei temporadas nesse texto. Cole uma linha por temporada, ex.: "The Office • HBO Max · T01 · 6 eps".';
+                elErroObra.hidden = false;
+            }
+            return;
+        }
+        if (elErroObra) elErroObra.hidden = true;
+        var maior = 0;
+        chaves.forEach(function (k) { maior = Math.max(maior, parseInt(k, 10)); });
+        if (maior > 99) maior = 99; // os campos por temporada vão até T99
+        obra.temporadas.value = maior;
+        // Mapa completo 1..maior, com '' nas temporadas sem linha na lista,
+        // para gerarCamposPorTemporada não preencher nada por conta própria
+        // (nem o valor digitado antes, nem o valor único antigo).
+        var completo = {};
+        for (var t = 1; t <= maior; t++) {
+            completo[String(t)] = resultado.mapa[String(t)] != null ? resultado.mapa[String(t)] : '';
+        }
+        gerarCamposPorTemporada(completo);
+        var soma = 0;
+        chaves.forEach(function (k) { soma += resultado.mapa[k]; });
+        if (resultado.totalInformado != null && resultado.totalInformado !== soma && aviso) {
+            aviso.textContent = 'A soma das temporadas é ' + soma + ', mas o total informado é ' + resultado.totalInformado + ' — confira os valores.';
+            aviso.hidden = false;
         }
     }
 
@@ -1399,8 +1478,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.6.0';
-    var VERSAO_DATA = '2026-12-09T14:41:00-03:00';
+    var VERSAO = '7.7.0';
+    var VERSAO_DATA = '2026-12-09T15:16:26-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
@@ -1462,6 +1541,14 @@
     if (obra.temporadas) obra.temporadas.addEventListener('input', function () { gerarCamposPorTemporada(null); });
     var listaEpsPorTemporada = document.getElementById('listaEpsPorTemporada');
     if (listaEpsPorTemporada) listaEpsPorTemporada.addEventListener('input', recalcularMeta);
+
+    // v7.7.0 — colar lista de temporadas: o botão aplica o texto, e o
+    // paste aplica sozinho (com pequeno atraso, para o texto já estar no
+    // campo quando o parser rodar).
+    var btnAplicarTemporadas = document.getElementById('btnAplicarTemporadas');
+    if (btnAplicarTemporadas) btnAplicarTemporadas.addEventListener('click', aplicarListaTemporadas);
+    var campoColarTemporadas = document.getElementById('colarTemporadas');
+    if (campoColarTemporadas) campoColarTemporadas.addEventListener('paste', function () { setTimeout(aplicarListaTemporadas, 50); });
 
     var btnCancelarAnotar = document.getElementById('btnCancelarAnotar');
     if (btnCancelarAnotar) btnCancelarAnotar.addEventListener('click', fecharAnotar);

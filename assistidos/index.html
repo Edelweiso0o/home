@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=7.6.0">
+    <link rel="stylesheet" href="css/styles.css?v=7.7.0">
 </head>
 <body>
 
@@ -213,6 +213,13 @@
                         </div>
 
                         <div class="campo campo-full">
+                            <label for="colarTemporadas">Colar lista de temporadas</label>
+                            <textarea id="colarTemporadas" rows="4" placeholder="Cole a lista, uma temporada por linha:&#10;The Office • HBO Max · T01 · 6 eps&#10;The Office • HBO Max · T02 · 22 eps"></textarea>
+                            <p class="aviso-temporadas" id="avisoTemporadas" hidden></p>
+                            <button type="button" class="btn btn-ghost btn-mini" id="btnAplicarTemporadas">Preencher temporadas</button>
+                        </div>
+
+                        <div class="campo campo-full">
                             <label for="obraEpTotal">Total de episódios (meta)</label>
                             <input type="number" id="obraEpTotal" min="0" readonly placeholder="soma das temporadas">
                             <p class="dica-campo" id="dicaMeta">Preencha as temporadas e os episódios de cada uma para a meta ser calculada.</p>
@@ -352,6 +359,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=7.6.0"></script>
+    <script src="js/main.js?v=7.7.0"></script>
 </body>
 </html>
