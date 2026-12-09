@@ -122,6 +122,8 @@
             status: o.status,
             temporada: o.temporada || 1,
             epTotal: o.epTotal == null ? null : o.epTotal,
+            temporadas: o.temporadas == null ? null : o.temporadas,
+            epPorTemporada: o.epPorTemporada == null ? null : o.epPorTemporada,
             epDuracaoMin: o.epDuracaoMin || 0,
             nota: o.nota,
             onde: o.plataforma || '',
@@ -540,20 +542,13 @@
 
     var itens = [];
     var filtros = { busca: '', tipo: '', status: '', mes: '', ordem: 'recentes' };
-    var filtrosAgora = { busca: '', tipo: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
+    var filtrosAgora = { busca: '', tipo: '', status: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
     var episodiosAbertos = null;
 
     var elAgora = document.getElementById('telaAgora');
     var elHistorico = document.getElementById('telaHistorico');
     var elCardsAgora = document.getElementById('cardsAgora');
-    var elCardsHistorico = document.getElementById('cardsHistorico');
-    var elUltimos = document.getElementById('ultimosEps');
     var elTabela = document.getElementById('tabelaEps');
-    var elBusca = document.getElementById('busca');
-    var elFiltroTipo = document.getElementById('filtroTipo');
-    var elFiltroStatus = document.getElementById('filtroStatus');
-    var elFiltroMes = document.getElementById('filtroMes');
-    var elFiltroOrdem = document.getElementById('filtroOrdem');
     var elBuscaAgora = document.getElementById('buscaAgora');
     var elFiltroAgoraTipo = document.getElementById('filtroAgoraTipo');
     var elFiltroAgoraPlataforma = document.getElementById('filtroAgoraPlataforma');
@@ -576,6 +571,7 @@
             } else if (item.status !== 'assistindo') {
                 return false;
             }
+            if (filtrosAgora.status && item.status !== filtrosAgora.status) return false;
             if (filtrosAgora.tipo && item.tipo !== filtrosAgora.tipo) return false;
             if (filtrosAgora.plataforma && normalizar(item.onde) !== normalizar(filtrosAgora.plataforma)) return false;
             if (filtrosAgora.busca) {
@@ -619,10 +615,20 @@
             if (d) return d;
             return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
         });
+        // quantos episódios cada série tem nesta lista
+        var qtdPorSerie = {}, totalPorSerie = {};
+        ordenada.forEach(function (t) {
+            qtdPorSerie[t.obra.id] = (qtdPorSerie[t.obra.id] || 0) + 1;
+            totalPorSerie[t.obra.id] = t.obra;
+        });
+
         var html = '', anterior = null;
         ordenada.forEach(function (t) {
-            if (anterior && t.obra.id !== anterior) {
-                html += '<div class="sep-serie"><span>' + escaparHTML(t.obra.titulo) + '</span></div>';
+            if (anterior !== t.obra.id) {
+                var o = totalPorSerie[t.obra.id];
+                var meta = o && o.epTotal != null && parseInt(o.epTotal, 10) > 0 ? ' / ' + parseInt(o.epTotal, 10) : '';
+                html += '<div class="sep-serie"><span>' + escaparHTML(t.obra.titulo) + '</span>' +
+                    '<span class="sep-serie-qtd">' + qtdPorSerie[t.obra.id] + meta + ' eps</span></div>';
             }
             anterior = t.obra.id;
             html += linhaEpHTML(t, true);
@@ -809,124 +815,25 @@
         document.getElementById('agoraSub').textContent =
             (mes ? nomeMes(mes) : 'todos os meses') + ' · ' + epsMes +
             (epsMes === 1 ? ' episódio' : ' episódios') + ' · ' + fmtHoras(minMes);
-
-        var todos = [];
-        itens.forEach(function (i) {
-            (i.episodios || []).forEach(function (e) { todos.push({ obra: i, ep: e }); });
-        });
-        todos.sort(function (a, b) {
-            var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
-            if (d) return d;
-            return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
-        });
-        todos = todos.slice(0, 8);
-
-        elUltimos.innerHTML = todos.length
-            ? CAB_EP + agruparLinhasEp(todos)
-            : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
     }
 
-    // ---- tela 2: histórico e pesquisa ----
-    function listaFiltrada() {
-        var lista = itens.filter(function (item) {
-            if (filtros.tipo && item.tipo !== filtros.tipo) return false;
-            if (filtros.status && item.status !== filtros.status) return false;
-            if (filtros.mes && !(item.episodios || []).some(function (e) { return String(e.data || '').slice(0, 7) === filtros.mes; })) return false;
-            if (filtros.busca) {
-                var alvo = normalizar(item.titulo + ' ' + (item.onde || '') + ' ' + (item.comentario || '') + ' ' +
-                    (item.episodios || []).map(function (e) { return e.nome; }).join(' '));
-                if (alvo.indexOf(normalizar(filtros.busca)) === -1) return false;
-            }
-            return true;
-        });
-
-        lista.sort(function (a, b) {
-            if (filtros.ordem === 'titulo') return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
-            if (filtros.ordem === 'progresso') return pctObra(b) - pctObra(a);
-            // "Vi por último" = data do último EPISÓDIO assistido
-            var da = dataUltimoEp(a);
-            var db = dataUltimoEp(b);
-            if (da === db) return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
-            return db.localeCompare(da);
-        });
-        return lista;
-    }
-
-    function cardHistoricoHTML(item) {
-        var eps = item.episodios || [];
-        var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
-        var pct = pctObra(item);
-        var min = minutosObra(item);
-        var ult = ultimoEpisodio(item);
-
-        return '' +
-            '<article class="card card-mini status-card-' + escaparHTML(item.status) + '" data-id="' + escaparHTML(item.id) + '">' +
-                '<div class="card-top">' +
-                    '<h3 class="card-titulo">' + escaparHTML(item.titulo || 'Sem título') + '</h3>' +
-                    '<div class="card-acoes">' +
-                        '<button type="button" class="btn-icon btn-mini" data-acao="editar" data-id="' + escaparHTML(item.id) + '" title="Editar"><i class="fa-solid fa-pen"></i></button>' +
-                        '<button type="button" class="btn-perigo btn-mini" data-acao="remover" data-id="' + escaparHTML(item.id) + '" title="Remover"><i class="fa-solid fa-trash"></i></button>' +
-                    '</div>' +
-                '</div>' +
-                '<div class="card-meta">' +
-                    '<span class="tag">' + escaparHTML(ROTULOS_TIPO[item.tipo] || item.tipo) + '</span>' +
-                    '<span class="tag status-' + escaparHTML(item.status) + '">' + escaparHTML(ROTULOS_STATUS[item.status] || item.status) + '</span>' +
-                    (item.ano ? '<span class="tag">' + escaparHTML(item.ano) + '</span>' : '') +
-                    (item.onde ? '<span class="tag"><i class="fa-solid fa-tv"></i> ' + escaparHTML(item.onde) + '</span>' : '') +
-                '</div>' +
-                '<div class="progresso">' +
-                    '<div class="progresso-texto">' +
-                        '<span>' + eps.length + (total ? ' / ' + total : '') + ' eps</span>' +
-                        '<span>' + (min ? fmtHoras(min) : '') + '</span>' +
-                    '</div>' +
-                    (total ? '<div class="barra"><span style="width:' + pct + '%"></span></div>' : '') +
-                '</div>' +
-                (ult ? '<p class="ultimo-ep fraco">último: T' + escaparHTML(ult.temporada) + 'E' + escaparHTML(ult.episodio) +
-                    (ult.nome ? ' · ' + escaparHTML(ult.nome) : '') + ' · ' + escaparHTML(dataBR(ult.data)) + '</p>' : '') +
-                '<div class="card-acoes-rapidas">' +
-                    '<button type="button" class="btn btn-ghost btn-mini" data-acao="abrirEps" data-id="' + escaparHTML(item.id) + '">' +
-                        '<i class="fa-solid fa-list-ol"></i> episódios (' + eps.length + ')' +
-                    '</button>' +
-                    '<button type="button" class="btn btn-ghost btn-mini" data-acao="anotar" data-id="' + escaparHTML(item.id) + '">' +
-                        '<i class="fa-solid fa-circle-plus"></i> anotar' +
-                    '</button>' +
-                '</div>' +
-            '</article>';
-    }
-
+    // ---- aba 2: histórico ----
     function desenharHistorico() {
-        var lista = listaFiltrada();
-        elCardsHistorico.innerHTML = lista.map(cardHistoricoHTML).join('');
-        document.getElementById('vazioHistorico').hidden = lista.length > 0;
-        document.getElementById('contadorLista').textContent = lista.length + ' de ' + itens.length;
-
-        var meses = mesesComRegistro();
-        var atual = elFiltroMes.value;
-        elFiltroMes.innerHTML = '<option value="">Qualquer mês</option>' +
-            meses.map(function (m) {
-                return '<option value="' + m + '"' + (m === atual ? ' selected' : '') + '>' + escaparHTML(nomeMes(m)) + '</option>';
-            }).join('');
-
+        // a tabela mostra TODOS os episódios, agrupados por série
         var eps = [];
         itens.forEach(function (i) {
             (i.episodios || []).forEach(function (e) { eps.push({ obra: i, ep: e }); });
         });
-        eps = eps.filter(function (t) {
-            var e = t.ep;
-            if (filtros.mes && String(e.data || '').slice(0, 7) !== filtros.mes) return false;
-            if (filtros.busca) {
-                var alvo = normalizar(t.obra.titulo + ' ' + (e.nome || '') + ' ' + (e.plataforma || ''));
-                if (alvo.indexOf(normalizar(filtros.busca)) === -1) return false;
-            }
-            if (filtros.tipo && t.obra.tipo !== filtros.tipo) return false;
-            if (filtros.status && t.obra.status !== filtros.status) return false;
-            return true;
-        });
-        document.getElementById('contadorEps').textContent = eps.length + (eps.length === 1 ? ' episódio' : ' episódios');
+
+        var contador = document.getElementById('contadorEps');
+        if (contador) {
+            contador.textContent = eps.length + (eps.length === 1 ? ' episódio' : ' episódios') +
+                ' · ' + itens.length + (itens.length === 1 ? ' série' : ' séries');
+        }
 
         elTabela.innerHTML = eps.length
             ? CAB_EP + agruparLinhasEp(eps)
-            : '<p class="vazio-mini">Nenhum episódio encontrado.</p>';
+            : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
     }
 
     function render() {
@@ -936,6 +843,7 @@
 
     function mostrarTela(qual) {
         var historico = qual === 'historico';
+        if (historico) desenharHistorico();
         elAgora.hidden = historico;
         elHistorico.hidden = !historico;
         var bAgora = document.getElementById('btnIrAgora');
@@ -957,6 +865,8 @@
         plataforma: document.getElementById('obraPlataforma'),
         ano: document.getElementById('obraAno'),
         duracao: document.getElementById('obraDuracao'),
+        temporadas: document.getElementById('obraTemporadas'),
+        epPorTemporada: document.getElementById('obraEpPorTemporada'),
         epTotal: document.getElementById('obraEpTotal'),
         status: document.getElementById('obraStatus'),
         nota: document.getElementById('obraNota'),
@@ -970,6 +880,8 @@
         obra.plataforma.value = '';
         obra.ano.value = '';
         obra.duracao.value = '';
+        obra.temporadas.value = '';
+        obra.epPorTemporada.value = '';
         obra.epTotal.value = '';
         obra.status.value = 'assistindo';
         obra.nota.value = '';
@@ -985,6 +897,8 @@
             obra.plataforma.value = item.onde || '';
             obra.ano.value = item.ano || '';
             obra.duracao.value = item.epDuracaoMin || '';
+            obra.temporadas.value = item.temporadas == null ? '' : item.temporadas;
+            obra.epPorTemporada.value = item.epPorTemporada == null ? '' : item.epPorTemporada;
             obra.epTotal.value = item.epTotal == null ? '' : item.epTotal;
             obra.status.value = item.status || 'assistindo';
             obra.nota.value = (item.nota === null || item.nota === undefined) ? '' : String(item.nota);
@@ -995,6 +909,19 @@
     }
 
     function fecharModalObra() { elModalObra.hidden = true; }
+
+    // meta = temporadas × episódios por temporada
+    function recalcularMeta() {
+        var t = parseInt(obra.temporadas.value, 10) || 0;
+        var e = parseInt(obra.epPorTemporada.value, 10) || 0;
+        var dica = document.getElementById('dicaMeta');
+        if (t > 0 && e > 0) {
+            obra.epTotal.value = t * e;
+            if (dica) dica.textContent = t + ' temporada(s) × ' + e + ' episódio(s) = meta de ' + (t * e) + ' episódios.';
+        } else if (dica) {
+            dica.textContent = 'Preencha temporadas e episódios por temporada para a meta ser calculada.';
+        }
+    }
 
     function salvarObra(evento) {
         evento.preventDefault();
@@ -1015,6 +942,8 @@
                 ano: obra.ano.value === '' ? '' : parseInt(obra.ano.value, 10),
                 epDuracaoMin: obra.duracao.value === '' ? 0 : parseInt(obra.duracao.value, 10),
                 epTotal: obra.epTotal.value === '' ? null : parseInt(obra.epTotal.value, 10),
+                temporadas: obra.temporadas.value === '' ? null : parseInt(obra.temporadas.value, 10),
+                epPorTemporada: obra.epPorTemporada.value === '' ? null : parseInt(obra.epPorTemporada.value, 10),
                 status: obra.status.value,
                 nota: obra.nota.value === '' ? null : parseInt(obra.nota.value, 10),
                 comentario: obra.comentario.value.trim()
@@ -1301,8 +1230,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '5.0.0';
-    var VERSAO_DATA = '2026-12-07T05:20:44-03:00';
+    var VERSAO = '6.0.0';
+    var VERSAO_DATA = '2026-12-08T23:13:32-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
@@ -1352,6 +1281,16 @@
     if (btnCarrosselDir) btnCarrosselDir.addEventListener('click', function () { moverCarrossel(1, obrasDoMes().length); });
     window.addEventListener('resize', function () { desenharAgora(); });
 
+
+    anotar.obra.addEventListener('change', preencherAnotarPelaObra);
+
+    // meta = temporadas × episódios por temporada
+    if (obra.temporadas) obra.temporadas.addEventListener('input', recalcularMeta);
+    if (obra.epPorTemporada) obra.epPorTemporada.addEventListener('input', recalcularMeta);
+
+    var btnCancelarAnotar = document.getElementById('btnCancelarAnotar');
+    if (btnCancelarAnotar) btnCancelarAnotar.addEventListener('click', fecharAnotar);
+
     var btnAnotar = document.getElementById('btnAnotar');
     if (btnAnotar) btnAnotar.addEventListener('click', function () { abrirAnotar(null); });
     mostrarVersao();
@@ -1364,7 +1303,6 @@
 
     elFormObra.addEventListener('submit', salvarObra);
     elFormAnotar.addEventListener('submit', salvarAnotar);
-    anotar.obra.addEventListener('change', preencherAnotarPelaObra);
     // digitação: formata sozinho enquanto digita (apenas números viram hh:mm:ss)
     if (anotar.duracao) {
         anotar.duracao.addEventListener('input', function () {
@@ -1400,7 +1338,6 @@
         });
     }
 
-    anotar.obra.addEventListener('change', preencherAnotarPelaObra);
     // digitação: formata sozinho enquanto digita (apenas números viram hh:mm:ss)
     if (anotar.duracao) {
         anotar.duracao.addEventListener('input', function () {
@@ -1436,7 +1373,6 @@
         });
     }
 
-    anotar.obra.addEventListener('change', preencherAnotarPelaObra);
     // digitação: formata sozinho enquanto digita (apenas números viram hh:mm:ss)
     if (anotar.duracao) {
         anotar.duracao.addEventListener('input', function () {
@@ -1472,7 +1408,6 @@
         });
     }
 
-    anotar.obra.addEventListener('change', preencherAnotarPelaObra);
     // digitação: formata sozinho enquanto digita (apenas números viram hh:mm:ss)
     if (anotar.duracao) {
         anotar.duracao.addEventListener('input', function () {
@@ -1508,7 +1443,6 @@
         });
     }
 
-    anotar.obra.addEventListener('change', preencherAnotarPelaObra);
     // clicar fora NÃO fecha o modal: só o X, Cancelar ou Esc.
     // (o mousedown no overlay também é ignorado, para não perder o que foi digitado)
     [elModalObra, elModalAnotar, elModalEps].forEach(function (m) {
@@ -1537,32 +1471,28 @@
     }
 
     elCardsAgora.addEventListener('click', tratarCliqueAcao);
-    elCardsHistorico.addEventListener('click', tratarCliqueAcao);
-    elUltimos.addEventListener('click', tratarCliqueAcao);
     elTabela.addEventListener('click', tratarCliqueAcao);
     elModalEps.addEventListener('click', tratarCliqueAcao);
 
     if (elBuscaAgora) elBuscaAgora.addEventListener('input', function () { filtrosAgora.busca = elBuscaAgora.value; desenharAgora(); });
+    var elFiltroAgoraStatus = document.getElementById('filtroAgoraStatus');
+    if (elFiltroAgoraStatus) elFiltroAgoraStatus.addEventListener('change', function () { filtrosAgora.status = elFiltroAgoraStatus.value; desenharAgora(); });
     if (elFiltroAgoraTipo) elFiltroAgoraTipo.addEventListener('change', function () { filtrosAgora.tipo = elFiltroAgoraTipo.value; desenharAgora(); });
     if (elFiltroAgoraPlataforma) elFiltroAgoraPlataforma.addEventListener('change', function () { filtrosAgora.plataforma = elFiltroAgoraPlataforma.value; desenharAgora(); });
     if (elFiltroAgoraOrdem) elFiltroAgoraOrdem.addEventListener('change', function () { filtrosAgora.ordem = elFiltroAgoraOrdem.value; desenharAgora(); });
     if (elFiltroAgoraMes) elFiltroAgoraMes.addEventListener('change', function () { filtrosAgora.mes = elFiltroAgoraMes.value; desenharAgora(); });
     var btnLimparAgora = document.getElementById('btnLimparAgora');
     if (btnLimparAgora) btnLimparAgora.addEventListener('click', function () {
-        filtrosAgora = { busca: '', tipo: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
+        filtrosAgora = { busca: '', tipo: '', status: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
         if (elBuscaAgora) elBuscaAgora.value = '';
         if (elFiltroAgoraMes) elFiltroAgoraMes.value = mesAtual();
+        if (elFiltroAgoraStatus) elFiltroAgoraStatus.value = '';
         if (elFiltroAgoraTipo) elFiltroAgoraTipo.value = '';
         if (elFiltroAgoraPlataforma) elFiltroAgoraPlataforma.value = '';
         if (elFiltroAgoraOrdem) elFiltroAgoraOrdem.value = 'recentes';
         desenharAgora();
     });
 
-    elBusca.addEventListener('input', function () { filtros.busca = elBusca.value; desenharHistorico(); });
-    elFiltroTipo.addEventListener('change', function () { filtros.tipo = elFiltroTipo.value; desenharHistorico(); });
-    elFiltroStatus.addEventListener('change', function () { filtros.status = elFiltroStatus.value; desenharHistorico(); });
-    elFiltroMes.addEventListener('change', function () { filtros.mes = elFiltroMes.value; desenharHistorico(); });
-    elFiltroOrdem.addEventListener('change', function () { filtros.ordem = elFiltroOrdem.value; desenharHistorico(); });
 
     window.confirmarChaveAcesso = confirmarChaveAcesso;
 

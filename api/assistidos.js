@@ -10,7 +10,7 @@ import { google } from 'googleapis';
 //
 //   obras:      id | tipo | titulo | titulo_original | ano | plataforma |
 //               total_episodios | status | nota | comentario |
-//               criado_em | atualizado_em
+//               criado_em | atualizado_em | temporadas | ep_por_temporada
 //
 //   episodios:  id | obra_id | obra_titulo | data_assistido | data_original |
 //               temporada | episodio | nome_episodio | duracao_min | plataforma
@@ -27,6 +27,7 @@ const ABA_EPS = 'episodios';
 const OBRAS_COLS = [
   'id', 'tipo', 'titulo', 'titulo_original', 'ano', 'plataforma',
   'total_episodios', 'status', 'nota', 'comentario', 'criado_em', 'atualizado_em',
+  'temporadas', 'ep_por_temporada', // M e N (13ª e 14ª) — meta por temporada
 ];
 const EPS_COLS = [
   'id', 'obra_id', 'obra_titulo', 'data_assistido', 'data_original',
@@ -127,7 +128,7 @@ function novoIdEpisodio(existentes) {
 // ------------------------------------------------------------ leitura
 
 async function lerObras(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!A2:L` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!A2:N` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 2,
     id: texto(row[0]),
@@ -142,6 +143,8 @@ async function lerObras(sheets, spreadsheetId) {
     comentario: texto(row[9]),
     criadoEm: texto(row[10]),
     atualizadoEm: texto(row[11]),
+    temporadas: texto(row[12]) === '' ? null : inteiro(row[12]),
+    epPorTemporada: texto(row[13]) === '' ? null : inteiro(row[13]),
   })).filter(o => o.id || o.titulo);
 }
 
@@ -178,6 +181,8 @@ function linhaObra(o) {
       case 'comentario': return o.comentario;
       case 'criado_em': return o.criadoEm;
       case 'atualizado_em': return o.atualizadoEm;
+      case 'temporadas': return o.temporadas == null ? '' : String(o.temporadas);
+      case 'ep_por_temporada': return o.epPorTemporada == null ? '' : String(o.epPorTemporada);
       default: return '';
     }
   });
@@ -385,6 +390,12 @@ export default async function handler(req, res) {
         totalEpisodios: entrada.epTotal === null || entrada.epTotal === '' || entrada.epTotal === undefined
           ? (existente ? existente.totalEpisodios : null)
           : inteiro(entrada.epTotal),
+        temporadas: entrada.temporadas === null || entrada.temporadas === '' || entrada.temporadas === undefined
+          ? (existente ? existente.temporadas : null)
+          : inteiro(entrada.temporadas),
+        epPorTemporada: entrada.epPorTemporada === null || entrada.epPorTemporada === '' || entrada.epPorTemporada === undefined
+          ? (existente ? existente.epPorTemporada : null)
+          : inteiro(entrada.epPorTemporada),
         status: STATUS.includes(entrada.status) ? entrada.status : (existente ? existente.status : 'assistindo'),
         nota: entrada.nota === undefined ? (existente ? existente.nota : null) : numeroOuNull(entrada.nota),
         comentario: entrada.comentario !== undefined ? texto(entrada.comentario) : (existente ? existente.comentario : ''),

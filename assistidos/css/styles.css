@@ -1629,3 +1629,139 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     color: #fca5a5;
 }
 .aviso-no-modal[hidden] { display: none; }
+
+/* ==================================================================
+   v6.0.0 — uma tela principal, histórico com rolagem própria,
+   colunas alinhadas, divisórias só entre episódios, avisos sem pular
+   ================================================================== */
+
+/* ---- a página não rola: cada área tem a sua própria barra ---- */
+html, body { height: 100%; }
+body { overflow: hidden; }
+.app-main {
+    height: calc(100vh - 64px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0;
+}
+.tela { display: flex; flex-direction: column; min-height: 0; }
+#telaAgora { overflow-y: auto; overflow-x: hidden; padding-bottom: 24px; }
+#telaHistorico { flex: 1; min-height: 0; overflow: hidden; }
+#telaHistorico .linha-topo { flex: 0 0 auto; }
+
+/* barra de rolagem discreta dentro das áreas */
+#telaAgora::-webkit-scrollbar,
+.rolagem-propria::-webkit-scrollbar { width: 10px; }
+#telaAgora::-webkit-scrollbar-thumb,
+.rolagem-propria::-webkit-scrollbar-thumb {
+    background: rgba(127, 127, 127, .35);
+    border-radius: 6px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+}
+#telaAgora::-webkit-scrollbar-track,
+.rolagem-propria::-webkit-scrollbar-track { background: transparent; }
+
+.rolagem-propria {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 6px;
+}
+
+/* ---- histórico: colunas alinhadas de verdade (header e linhas iguais) ---- */
+.tabela-eps { width: 100%; }
+
+.linha-ep,
+.linha-ep.linha-ep-cab {
+    display: grid;
+    grid-template-columns: 96px 54px 62px minmax(0, 1fr) 88px 108px 64px;
+    column-gap: 14px;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* cabeçalho: mesmas colunas, rótulos alinhados aos dados */
+.linha-ep-cab {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg);
+    padding: 8px 0 8px 0;
+    margin-bottom: 2px;
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--texto-fraco);
+    border-bottom: 1px solid var(--border-forte);
+}
+.linha-ep-cab span { white-space: nowrap; }
+
+/* linhas de episódio: só a divisória entre um episódio e outro */
+.linha-ep:not(.linha-ep-cab) {
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(127, 127, 127, .14);
+}
+.linha-ep:not(.linha-ep-cab):last-child { border-bottom: 0; }
+
+/* duração: largura suficiente e sem quebra */
+.linha-ep .ep-min { width: 100%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.linha-ep .ep-data { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.linha-ep .ep-ano { white-space: nowrap; }
+.linha-ep .ep-cod { white-space: nowrap; }
+.linha-ep .ep-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha-ep .ep-plat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha-ep .ep-acoes { display: flex; justify-content: flex-end; gap: 4px; }
+
+/* nome da série: linha mais grossa, com a contagem de episódios à direita */
+.sep-serie {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 22px 0 4px;
+    padding-top: 10px;
+    border-top: 2px solid var(--border-forte);
+    font-size: .76rem;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--texto);
+    font-weight: 700;
+}
+.sep-serie:first-of-type { margin-top: 10px; }
+.sep-serie::after { display: none; }
+.sep-serie-qtd {
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: .7rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--texto-fraco);
+}
+
+/* ---- modal de anotar: altura do campo duração padronizada ---- */
+#anotarDuracao { height: 38px; }
+
+/* ---- avisos com espaço reservado (o modal não cresce nem encolhe) ---- */
+.faixa-aviso {
+    grid-column: 1 / -1;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    margin: 2px 0;
+}
+.aviso-no-modal { margin: 0; width: 100%; }
+.aviso-no-modal[hidden] { display: block; visibility: hidden; }
+
+/* ---- botão cancelar no modal de anotar ---- */
+#btnCancelarAnotar { min-width: 110px; }
+
+/* ---- dica do campo meta ---- */
+.dica-campo {
+    margin: 6px 0 0;
+    font-size: .74rem;
+    color: var(--texto-fraco);
+}

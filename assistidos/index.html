@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=5.0.0">
+    <link rel="stylesheet" href="css/styles.css?v=6.0.0">
 </head>
 <body>
 
@@ -48,11 +48,11 @@
                 <i class="fa-solid fa-tv"></i> Assistindo agora
             </button>
             <button type="button" class="aba" id="btnIrHistorico" role="tab" aria-selected="false">
-                <i class="fa-solid fa-magnifying-glass"></i> Histórico e pesquisa
+                <i class="fa-solid fa-clock-rotate-left"></i> Histórico
             </button>
         </nav>
 
-        <!-- ===================== TELA 1: ASSISTINDO AGORA ===================== -->
+        <!-- ===================== ABA 1: ASSISTINDO AGORA ===================== -->
         <section id="telaAgora" class="tela" role="tabpanel">
             <div class="linha-topo">
                 <h2 class="titulo-secao"><i class="fa-solid fa-tv"></i> Assistindo agora</h2>
@@ -64,7 +64,15 @@
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <input type="search" id="buscaAgora" placeholder="Buscar série..." autocomplete="off">
                 </div>
-                <select id="filtroAgoraTipo">
+                <select id="filtroAgoraStatus" aria-label="Status">
+                    <option value="">Todos os status</option>
+                    <option value="assistindo">Assistindo</option>
+                    <option value="quero_ver">Quero ver</option>
+                    <option value="pausado">Pausado</option>
+                    <option value="completo">Completo</option>
+                    <option value="largado">Largado</option>
+                </select>
+                <select id="filtroAgoraTipo" aria-label="Tipo">
                     <option value="">Todos os tipos</option>
                     <option value="serie">Série</option>
                     <option value="anime">Anime</option>
@@ -102,64 +110,17 @@
 
             <p id="vazioAgora" class="vazio" hidden>
                 <i class="fa-regular fa-circle-play"></i>
-                Nada em andamento. Clique em <b>Nova série</b> para começar a acompanhar uma.
+                Nada encontrado. Clique em <b>limpar</b> ou em <b>Nova série</b>.
             </p>
-
-            <div class="linha-topo linha-historico">
-                <h2 class="titulo-secao"><i class="fa-solid fa-clock-rotate-left"></i> Histórico</h2>
-            </div>
-            <div id="ultimosEps" class="ultimos-eps"></div>
         </section>
 
-        <!-- ===================== TELA 2: PESQUISA / HISTÓRICO ===================== -->
+        <!-- ===================== ABA 2: HISTÓRICO (com rolagem própria) ===================== -->
         <section id="telaHistorico" class="tela" role="tabpanel" hidden>
-            <div class="filtros filtros-topo" id="filtrosHistorico">
-                <div class="filtro-busca">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="search" id="busca" placeholder="Buscar por título ou episódio..." autocomplete="off">
-                </div>
-                <select id="filtroStatus" aria-label="Status">
-                    <option value="">Todos os status</option>
-                    <option value="assistindo">Assistindo</option>
-                    <option value="completo">Completo</option>
-                    <option value="pausado">Pausado</option>
-                    <option value="largado">Largado</option>
-                    <option value="quero_ver">Quero ver</option>
-                </select>
-                <select id="filtroTipo" aria-label="Tipo">
-                    <option value="">Todos os tipos</option>
-                    <option value="serie">Série</option>
-                    <option value="anime">Anime</option>
-                    <option value="novela">Novela</option>
-                    <option value="desenho">Desenho</option>
-                    <option value="filme">Filme</option>
-                    <option value="documentario">Documentário</option>
-                </select>
-                <select id="filtroMes" aria-label="Mês">
-                    <option value="">Qualquer mês</option>
-                </select>
-                <select id="filtroOrdem" aria-label="Ordem">
-                    <option value="recentes">Atualizados por último</option>
-                    <option value="titulo">Título (A-Z)</option>
-                    <option value="progresso">Progresso</option>
-                </select>
-            </div>
-
             <div class="linha-topo">
-                <h3 class="titulo-secao titulo-menor"><i class="fa-solid fa-list"></i> Obras</h3>
-                <span class="mono fraco" id="contadorLista"></span>
-            </div>
-            <div id="cardsHistorico" class="cards-grid cards-grid-mini"></div>
-            <p id="vazioHistorico" class="vazio" hidden>
-                <i class="fa-regular fa-folder-open"></i>
-                Nenhuma obra encontrada com esses filtros.
-            </p>
-
-            <div class="linha-topo">
-                <h3 class="titulo-secao titulo-menor"><i class="fa-solid fa-receipt"></i> Episódios assistidos</h3>
+                <h2 class="titulo-secao"><i class="fa-solid fa-clock-rotate-left"></i> Histórico</h2>
                 <span class="mono fraco" id="contadorEps"></span>
             </div>
-            <div id="tabelaEps" class="tabela-eps"></div>
+            <div id="tabelaEps" class="tabela-eps rolagem-propria"></div>
         </section>
 
     </main>
@@ -209,8 +170,19 @@
                 </div>
 
                 <div class="campo">
-                    <label for="obraEpTotal">Total de episódios</label>
-                    <input type="number" id="obraEpTotal" min="0" placeholder="pode deixar vazio">
+                    <label for="obraTemporadas">Temporadas</label>
+                    <input type="number" id="obraTemporadas" min="0" max="99" placeholder="Ex: 3">
+                </div>
+
+                <div class="campo">
+                    <label for="obraEpPorTemporada">Episódios por temporada</label>
+                    <input type="number" id="obraEpPorTemporada" min="0" max="999" placeholder="Ex: 10">
+                </div>
+
+                <div class="campo campo-full">
+                    <label for="obraEpTotal">Total de episódios (meta)</label>
+                    <input type="number" id="obraEpTotal" min="0" placeholder="calculado pelas temporadas">
+                    <p class="dica-campo" id="dicaMeta">Preencha temporadas e episódios por temporada para a meta ser calculada.</p>
                 </div>
 
                 <div class="campo">
@@ -309,8 +281,9 @@
                 </div>
 
                 <p class="erro" id="erroAnotar" hidden></p>
-                <p class="aviso-no-modal" id="avisoAnotar" hidden></p>
+                <div class="faixa-aviso"><p class="aviso-no-modal" id="avisoAnotar" hidden></p></div>
                 <div class="campo-full acoes-modal">
+                    <button type="button" class="btn btn-ghost" id="btnCancelarAnotar">Cancelar</button>
                     <button type="submit" class="btn btn-primary btn-salvar" id="btnSalvarAnotar">
                         <span class="spinner" hidden></span>
                         <span class="rotulo-btn">Salvar episódio</span>
@@ -355,6 +328,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=5.0.0"></script>
+    <script src="js/main.js?v=6.0.0"></script>
 </body>
 </html>
