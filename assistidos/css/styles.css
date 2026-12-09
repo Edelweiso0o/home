@@ -1165,6 +1165,12 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
     z-index: 300;
 }
 
+/* v7.8.0 — modal da meta: acima do modal da obra (300), abaixo do modal
+   de anotar (2000), que pode abrir por cima depois de salvar a obra. */
+#modalMeta {
+    z-index: 400;
+}
+
 #btnSalvarAnotar[disabled] {
     opacity: .75;
     cursor: progress;
@@ -2099,6 +2105,7 @@ body {
 /* v7.7.0 — aviso de divergência entre a soma das temporadas coladas e o
    total informado no texto (não bloqueia, só avisa) */
 .aviso-temporadas {
+    grid-column: 1 / -1;
     margin: 6px 0 0;
     font-size: 12px;
     color: #fbbf24;

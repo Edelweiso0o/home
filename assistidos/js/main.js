@@ -979,19 +979,11 @@
         obra.temporadas.value = '';
         epsPorTemporadaAntigo = null;
         gerarCamposPorTemporada(null);
-        // v7.7.0 — o campo de colar a lista de temporadas não é persistido:
-        // começa vazio a cada abertura do modal (junto com o aviso de total).
-        var campoColar = document.getElementById('colarTemporadas');
-        if (campoColar) campoColar.value = '';
-        var avisoColar = document.getElementById('avisoTemporadas');
-        if (avisoColar) avisoColar.hidden = true;
         obra.epTotal.value = '';
         obra.status.value = 'assistindo';
         obra.nota.value = '';
         obra.comentario.value = '';
-        var secaoMeta = document.getElementById('secaoMetaObra');
         var secaoDetalhes = document.getElementById('secaoDetalhesObra');
-        if (secaoMeta) secaoMeta.open = false;
         if (secaoDetalhes) secaoDetalhes.open = false;
         if (elErroObra) elErroObra.hidden = true;
         document.getElementById('modalObraTitulo').textContent = 'Nova série';
@@ -1016,16 +1008,59 @@
             obra.status.value = item.status || 'assistindo';
             obra.nota.value = (item.nota === null || item.nota === undefined) ? '' : String(item.nota);
             obra.comentario.value = item.comentario || '';
-            // obra com meta ou com nota/comentário: abre a seção sozinha,
+            // obra com nota/comentário: abre a seção Detalhes sozinha,
             // para o dado não ficar escondido sem o usuário saber
-            if (secaoMeta) secaoMeta.open = item.temporadas != null || item.epPorTemporada != null || item.epTotal != null || !!mapaSalvo;
             if (secaoDetalhes) secaoDetalhes.open = (item.nota !== null && item.nota !== undefined && item.nota !== '') || !!(item.comentario && item.comentario.trim());
         }
+        atualizarResumoMeta();
         elModalObra.hidden = false;
         setTimeout(function () { obra.titulo.focus(); }, 30);
     }
 
     function fecharModalObra() { elModalObra.hidden = true; }
+
+    // v7.8.0 — a meta saiu do modal da obra para um modal próprio (#modalMeta).
+    var elModalMeta = document.getElementById('modalMeta');
+
+    // Resumo da meta no modal da obra ("Meta: 9 temporadas · 204 episódios"
+    // ou "Sem meta definida"); atualizado a cada mudança nos campos da meta.
+    function atualizarResumoMeta() {
+        var el = document.getElementById('resumoMetaObra');
+        if (!el) return;
+        var t = parseInt(obra.temporadas.value, 10) || 0;
+        var soma = obra.epTotal.value === '' || obra.epTotal.value == null ? null : parseInt(obra.epTotal.value, 10);
+        if (soma != null && Number.isFinite(soma)) {
+            el.textContent = 'Meta: ' + t + (t === 1 ? ' temporada' : ' temporadas') + ' · ' + soma + (soma === 1 ? ' episódio' : ' episódios');
+        } else if (t > 0) {
+            el.textContent = 'Meta: ' + t + (t === 1 ? ' temporada' : ' temporadas') + ' · total por temporada não informado';
+        } else {
+            el.textContent = 'Sem meta definida';
+        }
+    }
+
+    // Abre o modal da meta com a meta atual da obra; esconde o modal da
+    // obra enquanto isso. O campo de colar não é persistido: começa vazio
+    // a cada abertura (junto com o aviso de total e o erro).
+    function abrirModalMeta() {
+        var campoColar = document.getElementById('colarTemporadas');
+        if (campoColar) campoColar.value = '';
+        var avisoColar = document.getElementById('avisoTemporadas');
+        if (avisoColar) avisoColar.hidden = true;
+        var erroMeta = document.getElementById('erroMeta');
+        if (erroMeta) erroMeta.hidden = true;
+        elModalObra.hidden = true;
+        elModalMeta.hidden = false;
+        setTimeout(function () { var t = document.getElementById('obraTemporadas'); if (t) t.focus(); }, 30);
+    }
+
+    // Fecha o modal da meta e volta ao modal da obra. Nada é descartado nem
+    // salvo aqui: os campos continuam no DOM e a meta só é gravada ao
+    // salvar a obra.
+    function fecharModalMeta() {
+        elModalMeta.hidden = true;
+        atualizarResumoMeta();
+        elModalObra.hidden = false;
+    }
 
     // v7.6.0 — meta = SOMA dos episódios de cada temporada.
     // Lê os campos por temporada ({ "1": 10, "2": 8 }); campos vazios
@@ -1086,38 +1121,50 @@
             obra.epTotal.value = '';
             if (dica) dica.textContent = 'Preencha as temporadas e os episódios de cada uma para a meta ser calculada.';
         }
+        atualizarResumoMeta();
     }
 
     // v7.7.0 — colar lista de temporadas para preencher a meta (ex.:
-    // "The Office • HBO Max · T01 · 6 eps", uma linha por temporada).
-    // Extrai de cada linha o nº da temporada (Txx) e a quantidade de
-    // episódios; ignora linhas sem esse padrão. A linha "Total: ..." é
+    // "The Office • HBO Max · T01 · 6 eps", uma temporada por entrada).
+    // v7.8.0 — o campo de colar agora é de uma linha: ao colar uma lista
+    // de várias linhas o navegador junta as quebras em espaços. O parser
+    // busca os padrões no texto INTEIRO (com quebras ou tudo numa linha
+    // só), em vez de depender de quebra de linha. A linha "Total: ..." é
     // comparada com a soma, sem bloquear.
     function parsearListaTemporadas(texto) {
         var mapa = {};
         var totalInformado = null;
-        var linhas = String(texto || '').split(/\r?\n/);
-        for (var i = 0; i < linhas.length; i++) {
-            var linha = linhas[i].trim();
-            if (!linha) continue;
-            // Linha de total: "Total: 9 temporadas · 204 eps" — o total de
-            // episódios é o número seguido de eps/ep/episódios.
-            if (/^total\s*:/i.test(linha)) {
-                var mTotal = linha.match(/(\d+)\s*(?:eps?|epis[óo]dios?)\b/i);
-                if (mTotal) totalInformado = parseInt(mTotal[1], 10);
-                continue;
-            }
-            // Linha de temporada: T + número (aceita T01, T1, T 2), depois
-            // a quantidade, de preferência seguida de eps/ep/episódios;
-            // sem a palavra, vale o número que vier depois do Txx.
-            var m = linha.match(/T\s*0*(\d+)\b.*?\b(\d+)\s*(?:eps?|epis[óo]dios?)\b/i)
-                || linha.match(/T\s*0*(\d+)\D+(\d+)/);
-            if (!m) continue;
+        var t = String(texto || '');
+        if (!t.trim()) return { mapa: mapa, totalInformado: totalInformado };
+        // Total: "Total: 9 temporadas · 204 eps" — o total de episódios é
+        // o número seguido de eps/ep/episódios (o 9 de "9 temporadas" não
+        // conta, porque não é seguido de eps).
+        var mTotal = t.match(/total\s*:[\s\S]*?(\d+)\s*(?:[Ee]ps?|[Ee]pis[óo]dios?)\b/i);
+        if (mTotal) totalInformado = parseInt(mTotal[1], 10);
+        // Temporadas: T + número (aceita T01, T1, T 2), depois a quantidade,
+        // de preferência seguida de eps/ep/episódios. O [^T]*? não atravessa
+        // o T da próxima entrada ("The" de "The Office" barra a passagem).
+        var vistas = {};
+        var re = /T\s*0*(\d+)\b[^T]*?(\d+)\s*(?:[Ee]ps?|[Ee]pis[óo]dios?)\b/g;
+        var m;
+        while ((m = re.exec(t)) !== null) {
             var temporada = parseInt(m[1], 10);
             var quantidade = parseInt(m[2], 10);
             if (!Number.isFinite(temporada) || temporada < 1) continue;
             if (!Number.isFinite(quantidade) || quantidade < 0) continue;
             mapa[String(temporada)] = quantidade; // repetida: vale a última
+            vistas[String(temporada)] = true;
+        }
+        // Sem a palavra eps/episódios: vale o número logo depois do Txx
+        // (janela curta, para não atravessar para a próxima temporada).
+        var re2 = /T\s*0*(\d+)\b[^\dT]{0,10}(\d+)/g;
+        while ((m = re2.exec(t)) !== null) {
+            var k = String(parseInt(m[1], 10));
+            if (vistas[k]) continue;
+            var q = parseInt(m[2], 10);
+            if (!Number.isFinite(q) || q < 0) continue;
+            mapa[k] = q;
+            vistas[k] = true;
         }
         return { mapa: mapa, totalInformado: totalInformado };
     }
@@ -1130,16 +1177,25 @@
         var campo = document.getElementById('colarTemporadas');
         var aviso = document.getElementById('avisoTemporadas');
         if (aviso) aviso.hidden = true;
+        // v7.8.0 — o erro da colagem aparece no modal da meta (#erroMeta);
+        // o #erroObra fica no modal da obra, escondido enquanto a meta
+        // está aberta, então o usuário não o veria.
+        var erroMeta = document.getElementById('erroMeta');
         if (!campo) return;
         var resultado = parsearListaTemporadas(campo.value);
         var chaves = Object.keys(resultado.mapa);
         if (!chaves.length) {
-            if (elErroObra) {
-                elErroObra.textContent = 'Não encontrei temporadas nesse texto. Cole uma linha por temporada, ex.: "The Office • HBO Max · T01 · 6 eps".';
+            var msg = 'Não encontrei temporadas nesse texto. Cole uma lista como "The Office • HBO Max · T01 · 6 eps".';
+            if (erroMeta) {
+                erroMeta.textContent = msg;
+                erroMeta.hidden = false;
+            } else if (elErroObra) {
+                elErroObra.textContent = msg;
                 elErroObra.hidden = false;
             }
             return;
         }
+        if (erroMeta) erroMeta.hidden = true;
         if (elErroObra) elErroObra.hidden = true;
         var maior = 0;
         chaves.forEach(function (k) { maior = Math.max(maior, parseInt(k, 10)); });
@@ -1478,8 +1534,8 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.7.0';
-    var VERSAO_DATA = '2026-12-09T15:16:26-03:00';
+    var VERSAO = '7.8.0';
+    var VERSAO_DATA = '2026-12-09T15:25:20-03:00';
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
@@ -1550,6 +1606,16 @@
     var campoColarTemporadas = document.getElementById('colarTemporadas');
     if (campoColarTemporadas) campoColarTemporadas.addEventListener('paste', function () { setTimeout(aplicarListaTemporadas, 50); });
 
+    // v7.8.0 — meta em modal próprio: abre/fecha o modal da meta. Fechar
+    // (X) ou Aplicar volta ao modal da obra sem salvar nada (a meta só é
+    // gravada ao salvar a obra).
+    var btnConfigurarMeta = document.getElementById('btnConfigurarMeta');
+    if (btnConfigurarMeta) btnConfigurarMeta.addEventListener('click', abrirModalMeta);
+    var btnFecharMeta = document.getElementById('btnFecharMeta');
+    if (btnFecharMeta) btnFecharMeta.addEventListener('click', fecharModalMeta);
+    var btnAplicarMeta = document.getElementById('btnAplicarMeta');
+    if (btnAplicarMeta) btnAplicarMeta.addEventListener('click', fecharModalMeta);
+
     var btnCancelarAnotar = document.getElementById('btnCancelarAnotar');
     if (btnCancelarAnotar) btnCancelarAnotar.addEventListener('click', fecharAnotar);
 
@@ -1599,13 +1665,14 @@
 
     // clicar fora NÃO fecha o modal: só o X, Cancelar ou Esc.
     // (o mousedown no overlay também é ignorado, para não perder o que foi digitado)
-    [elModalObra, elModalAnotar, elModalEps].forEach(function (m) {
-        m.addEventListener('mousedown', function (e) { if (e.target === m) e.preventDefault(); });
+    [elModalObra, elModalAnotar, elModalEps, elModalMeta].forEach(function (m) {
+        if (m) m.addEventListener('mousedown', function (e) { if (e.target === m) e.preventDefault(); });
     });
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (!elModalAnotar.hidden) fecharAnotar();
+        if (elModalMeta && !elModalMeta.hidden) fecharModalMeta();
+        else if (!elModalAnotar.hidden) fecharAnotar();
         else if (!elModalEps.hidden) fecharModalEps();
         else if (!elModalObra.hidden) fecharModalObra();
     });

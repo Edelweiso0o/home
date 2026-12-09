@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=7.7.0">
+    <link rel="stylesheet" href="css/styles.css?v=7.8.0">
 </head>
 <body>
 
@@ -198,34 +198,10 @@
                     <p class="dica-campo" id="obraDuracaoMedia">Duração média: — (nenhum episódio anotado ainda)</p>
                 </div>
 
-                <details class="secao-modal campo-full" id="secaoMetaObra">
-                    <summary>Definir meta (opcional)</summary>
-                    <div class="secao-modal-corpo">
-                        <div class="campo">
-                            <label for="obraTemporadas">Temporadas</label>
-                            <input type="number" id="obraTemporadas" min="0" max="99" placeholder="Ex: 3">
-                        </div>
-
-                        <div class="campo campo-full">
-                            <label>Episódios por temporada</label>
-                            <div id="listaEpsPorTemporada" class="lista-eps-temporada"></div>
-                            <p class="dica-campo">Informe quantos episódios tem cada temporada.</p>
-                        </div>
-
-                        <div class="campo campo-full">
-                            <label for="colarTemporadas">Colar lista de temporadas</label>
-                            <textarea id="colarTemporadas" rows="4" placeholder="Cole a lista, uma temporada por linha:&#10;The Office • HBO Max · T01 · 6 eps&#10;The Office • HBO Max · T02 · 22 eps"></textarea>
-                            <p class="aviso-temporadas" id="avisoTemporadas" hidden></p>
-                            <button type="button" class="btn btn-ghost btn-mini" id="btnAplicarTemporadas">Preencher temporadas</button>
-                        </div>
-
-                        <div class="campo campo-full">
-                            <label for="obraEpTotal">Total de episódios (meta)</label>
-                            <input type="number" id="obraEpTotal" min="0" readonly placeholder="soma das temporadas">
-                            <p class="dica-campo" id="dicaMeta">Preencha as temporadas e os episódios de cada uma para a meta ser calculada.</p>
-                        </div>
-                    </div>
-                </details>
+                <div class="campo campo-full">
+                    <button type="button" class="btn btn-ghost" id="btnConfigurarMeta"><i class="fa-solid fa-bullseye"></i> Configurar meta</button>
+                    <p class="dica-campo" id="resumoMetaObra">Sem meta definida</p>
+                </div>
 
                 <div class="campo">
                     <label for="obraStatus">Status</label>
@@ -266,6 +242,49 @@
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Salvar</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ===================== Modal: definir meta ===================== -->
+    <div class="modal-overlay" id="modalMeta" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalMetaTitulo">
+            <div class="modal-header">
+                <div>
+                    <h2 id="modalMetaTitulo"><i class="fa-solid fa-bullseye"></i> Definir meta</h2>
+                </div>
+                <button type="button" class="btn-icon" id="btnFecharMeta" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="bloco-colar">
+                    <input type="text" id="colarTemporadas" autocomplete="off" spellcheck="false" aria-label="Colar lista de temporadas" placeholder="Cole a lista: The Office • HBO Max · T01 · 6 eps ...">
+                    <button type="button" class="btn btn-primary btn-mini" id="btnAplicarTemporadas">Preencher</button>
+                </div>
+                <p class="aviso-temporadas" id="avisoTemporadas" hidden></p>
+                <p class="erro" id="erroMeta" hidden></p>
+
+                <div class="campo">
+                    <label for="obraTemporadas">Temporadas</label>
+                    <input type="number" id="obraTemporadas" min="0" max="99" placeholder="Ex: 3">
+                </div>
+
+                <div class="campo campo-full">
+                    <label>Episódios por temporada</label>
+                    <div id="listaEpsPorTemporada" class="lista-eps-temporada"></div>
+                    <p class="dica-campo">Informe quantos episódios tem cada temporada.</p>
+                </div>
+
+                <div class="campo campo-full">
+                    <label for="obraEpTotal">Total de episódios (meta)</label>
+                    <input type="number" id="obraEpTotal" min="0" readonly placeholder="soma das temporadas">
+                    <p class="dica-campo" id="dicaMeta">Preencha as temporadas e os episódios de cada uma para a meta ser calculada.</p>
+                </div>
+
+                <div class="campo-full acoes-modal">
+                    <button type="button" class="btn btn-primary" id="btnAplicarMeta">Aplicar</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -359,6 +378,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=7.7.0"></script>
+    <script src="js/main.js?v=7.8.0"></script>
 </body>
 </html>
