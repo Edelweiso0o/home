@@ -1767,12 +1767,14 @@ body { overflow: hidden; }
 }
 
 
-/* v6.0.0 — garante o grid de 7 colunas acima de qualquer regra antiga
+/* v6.0.0 — garante o grid acima de qualquer regra antiga
    (as regras antigas de 6 e 8 colunas deixavam a Duração fora do lugar) */
+/* v7.2.0 — histórico com 5 colunas: Ano e Plataforma saíram da linha
+   e passaram para o separador da série (Etapa 2, item A4) */
 #tabelaEps .linha-ep,
 #tabelaEps .linha-ep.linha-ep-cab {
     display: grid !important;
-    grid-template-columns: 96px 54px 62px minmax(0, 1fr) 88px 108px 64px !important;
+    grid-template-columns: 96px 62px minmax(0, 1fr) 88px 64px !important;
     column-gap: 14px !important;
     row-gap: 0 !important;
     align-items: center !important;
@@ -1963,3 +1965,20 @@ body { overflow: hidden; }
 /* v7.1.0 — filtros avançados colapsáveis (Etapa 1, item A3) */
 .filtros-topo .filtros-avancados { display: contents; }
 .filtros-topo .filtros-avancados[hidden] { display: none; }
+
+/* v7.2.0 — Etapa 2 (espaço) */
+/* indicador de página do carrossel */
+.indicador-carrossel { text-align: center; margin: 6px 0 0; font-size: .78rem; }
+.indicador-carrossel[hidden] { display: none; }
+/* paginação do histórico */
+.paginacao-historico { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+.paginacao-historico[hidden] { display: none; }
+/* seções recolhíveis do modal da obra (meta e detalhes) */
+.secao-modal { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.secao-modal summary { cursor: pointer; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-fraco); }
+.secao-modal-corpo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+@media (max-width: 520px) { .secao-modal-corpo { grid-template-columns: 1fr; } }
+/* faixa de aviso do modal de anotar: só ocupa espaço quando há aviso visível */
+.faixa-aviso { min-height: 0; margin: 0; }
+.faixa-aviso:has(.aviso-no-modal:not([hidden])) { min-height: 38px; margin: 2px 0; }
+.aviso-no-modal[hidden] { display: none; }

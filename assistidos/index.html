@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=7.1.0">
+    <link rel="stylesheet" href="css/styles.css?v=7.2.0">
 </head>
 <body>
 
@@ -104,6 +104,8 @@
                 </button>
             </div>
 
+            <p id="indicadorCarrossel" class="indicador-carrossel mono fraco" hidden></p>
+
             <p id="vazioAgora" class="vazio" hidden>
                 <i class="fa-regular fa-circle-play"></i>
                 Nada encontrado. Clique em <b>limpar</b> ou em <b>Nova série</b>.
@@ -115,6 +117,11 @@
                 <span class="mono fraco" id="contadorEps"></span>
             </div>
             <div id="tabelaEps" class="tabela-eps"></div>
+            <div id="paginacaoHistorico" class="paginacao-historico" hidden>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnHistAnterior">&lsaquo; Anterior</button>
+                <span id="histPaginaInfo" class="mono fraco">Página 1 de 1</span>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnHistProximo">Próximo &rsaquo;</button>
+            </div>
         </section>
 
     </main>
@@ -162,21 +169,26 @@
                     <p class="dica-campo" id="obraDuracaoMedia">Duração média: — (nenhum episódio anotado ainda)</p>
                 </div>
 
-                <div class="campo">
-                    <label for="obraTemporadas">Temporadas</label>
-                    <input type="number" id="obraTemporadas" min="0" max="99" placeholder="Ex: 3">
-                </div>
+                <details class="secao-modal campo-full" id="secaoMetaObra">
+                    <summary>Definir meta (opcional)</summary>
+                    <div class="secao-modal-corpo">
+                        <div class="campo">
+                            <label for="obraTemporadas">Temporadas</label>
+                            <input type="number" id="obraTemporadas" min="0" max="99" placeholder="Ex: 3">
+                        </div>
 
-                <div class="campo">
-                    <label for="obraEpPorTemporada">Episódios por temporada</label>
-                    <input type="number" id="obraEpPorTemporada" min="0" max="999" placeholder="Ex: 10">
-                </div>
+                        <div class="campo">
+                            <label for="obraEpPorTemporada">Episódios por temporada</label>
+                            <input type="number" id="obraEpPorTemporada" min="0" max="999" placeholder="Ex: 10">
+                        </div>
 
-                <div class="campo campo-full">
-                    <label for="obraEpTotal">Total de episódios (meta)</label>
-                    <input type="number" id="obraEpTotal" min="0" placeholder="calculado pelas temporadas">
-                    <p class="dica-campo" id="dicaMeta">Preencha temporadas e episódios por temporada para a meta ser calculada.</p>
-                </div>
+                        <div class="campo campo-full">
+                            <label for="obraEpTotal">Total de episódios (meta)</label>
+                            <input type="number" id="obraEpTotal" min="0" placeholder="calculado pelas temporadas">
+                            <p class="dica-campo" id="dicaMeta">Preencha temporadas e episódios por temporada para a meta ser calculada.</p>
+                        </div>
+                    </div>
+                </details>
 
                 <div class="campo">
                     <label for="obraStatus">Status</label>
@@ -189,22 +201,27 @@
                     </select>
                 </div>
 
-                <div class="campo">
-                    <label for="obraNota">Nota da série</label>
-                    <select id="obraNota">
-                        <option value="">sem nota</option>
-                        <option value="1">★ 1</option>
-                        <option value="2">★★ 2</option>
-                        <option value="3">★★★ 3</option>
-                        <option value="4">★★★★ 4</option>
-                        <option value="5">★★★★★ 5</option>
-                    </select>
-                </div>
+                <details class="secao-modal campo-full" id="secaoDetalhesObra">
+                    <summary>Detalhes</summary>
+                    <div class="secao-modal-corpo">
+                        <div class="campo">
+                            <label for="obraNota">Nota da série</label>
+                            <select id="obraNota">
+                                <option value="">sem nota</option>
+                                <option value="1">★ 1</option>
+                                <option value="2">★★ 2</option>
+                                <option value="3">★★★ 3</option>
+                                <option value="4">★★★★ 4</option>
+                                <option value="5">★★★★★ 5</option>
+                            </select>
+                        </div>
 
-                <div class="campo campo-full">
-                    <label for="obraComentario">Comentário</label>
-                    <input type="text" id="obraComentario" maxlength="200" placeholder="opcional">
-                </div>
+                        <div class="campo campo-full">
+                            <label for="obraComentario">Comentário</label>
+                            <input type="text" id="obraComentario" maxlength="200" placeholder="opcional">
+                        </div>
+                    </div>
+                </details>
 
                 <p class="erro" id="erroObra" hidden></p>
                 <div class="campo-full acoes-modal">
@@ -243,22 +260,19 @@
                 </div>
 
                 <div class="linha-campos linha-3">
-                    <div class="campo"><label for="anotarData">Data</label><div class="campo-com-colar"><input type="date" id="anotarData" required><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarData" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
-                    <div class="campo"><label for="anotarTemp">Temporada</label><div class="campo-com-colar"><input type="number" id="anotarTemp" min="1" max="99" step="1" value="1" required><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarTemp" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
-                    <div class="campo"><label for="anotarEp">Episódio</label><div class="campo-com-colar"><input type="number" id="anotarEp" min="1" max="999" step="1" required><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarEp" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
+                    <div class="campo"><label for="anotarData">Data</label><input type="date" id="anotarData" required></div>
+                    <div class="campo"><label for="anotarTemp">Temporada</label><input type="number" id="anotarTemp" min="1" max="99" step="1" value="1" required></div>
+                    <div class="campo"><label for="anotarEp">Episódio</label><input type="number" id="anotarEp" min="1" max="999" step="1" required></div>
                 </div>
 
                 <div class="campo campo-full">
                     <label for="anotarNome">Título do episódio</label>
-                    <div class="campo-com-colar">
-                        <input type="text" id="anotarNome" maxlength="120" placeholder="Ex: O piloto">
-                        <button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarNome" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button>
-                    </div>
+                    <input type="text" id="anotarNome" maxlength="120" placeholder="Ex: O piloto">
                 </div>
 
                 <div class="linha-campos linha-2">
-                    <div class="campo"><label for="anotarDuracao">Duração</label><div class="campo-com-colar"><input type="text" id="anotarDuracao" inputmode="numeric" maxlength="8" placeholder="00:47:00" autocomplete="off" required><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarDuracao" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
-                    <div class="campo"><label for="anotarPlataforma">Plataforma</label><div class="campo-com-colar"><input type="text" id="anotarPlataforma" maxlength="40" placeholder="Ex: Disney+"><button type="button" class="btn-icone-colar btn-colar-campo" data-campo="anotarPlataforma" title="Colar da área de transferência"><i class="fa-solid fa-paste"></i></button></div></div>
+                    <div class="campo"><label for="anotarDuracao">Duração</label><input type="text" id="anotarDuracao" inputmode="numeric" maxlength="8" placeholder="00:47:00" autocomplete="off" required></div>
+                    <div class="campo"><label for="anotarPlataforma">Plataforma</label><input type="text" id="anotarPlataforma" maxlength="40" placeholder="Ex: Disney+"></div>
                 </div>
 
                 <p class="erro" id="erroAnotar" hidden></p>
@@ -308,6 +322,6 @@
         </form>
     </div>
 
-    <script src="js/main.js?v=7.1.0"></script>
+    <script src="js/main.js?v=7.2.0"></script>
 </body>
 </html>
