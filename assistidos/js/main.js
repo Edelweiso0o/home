@@ -130,7 +130,6 @@
             epDuracaoMin: o.epDuracaoMin || 0,
             nota: o.nota,
             onde: o.plataforma || '',
-            comentario: o.comentario || '',
             ano: o.ano || '',
             minutos: o.minutos || 0,
             episodios: (o.episodios || []).map(function (e) {
@@ -143,7 +142,7 @@
                     duracaoSeg: e.duracaoSeg || 0,
                     plataforma: e.plataforma || o.plataforma || '',
                     data: e.data || '', ano: e.ano || o.ano || '',
-                    nota: e.nota, comentario: e.comentario || ''
+                    nota: e.nota, ordem: e.ordem || 0
                 };
             }),
             criadoEm: o.criadoEm || '',
@@ -551,12 +550,6 @@
         });
     }
 
-    // Data do episódio mais recente da série (é o que ordena "vi por último").
-    function dataUltimoEp(item) {
-        var ult = ultimoEpisodio(item);
-        return ult && ult.data ? String(ult.data) : '';
-    }
-
     function proximoEpisodio(item) {
         var eps = item.episodios || [];
         var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
@@ -641,40 +634,54 @@
             if (filtrosAgora.tipo && item.tipo !== filtrosAgora.tipo) return false;
             if (filtrosAgora.plataforma && normalizar(item.onde) !== normalizar(filtrosAgora.plataforma)) return false;
             if (filtrosAgora.busca) {
-                var alvo = normalizar(item.titulo + ' ' + (item.onde || '') + ' ' + (item.comentario || '') + ' ' +
+                var alvo = normalizar(item.titulo + ' ' + (item.onde || '') + ' ' +
                     (item.episodios || []).map(function (e) { return e.nome; }).join(' '));
                 if (alvo.indexOf(normalizar(filtrosAgora.busca)) === -1) return false;
             }
             return true;
-        }).sort(function (a, b) {
-            if (filtrosAgora.ordem === 'titulo') return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
-            if (filtrosAgora.ordem === 'progresso') return pctObra(b) - pctObra(a);
-            if (filtrosAgora.ordem === 'episodios') return (b.episodios || []).length - (a.episodios || []).length;
-            // "Vi por último" = data do último EPISÓDIO assistido (não a data de cadastro da série)
-            var da = dataUltimoEp(a);
-            var db = dataUltimoEp(b);
-            if (da !== db) return db.localeCompare(da);
-            // sem episódio nenhum: as que ainda não começaram vão para o fim
-            return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
-        });
+        }).sort(compararOrdem);
     }
 
-    // agrupa as linhas por série: as séries pela data do episódio mais recente,
-    // e dentro de cada série do mais recente para o mais antigo
+    // v7.11.0 — recência de uma obra: data do episódio mais recente e,
+    // no empate de data (anotados no mesmo dia), a posição dele na
+    // planilha (`ordem`): episódio novo entra no fim, então posição
+    // maior = anotado depois. Antes o desempate era alfabético e a
+    // última série anotada não vinha primeiro.
+    function recenciaObra(item) {
+        var melhor = null;
+        (item.episodios || []).forEach(function (e) {
+            var chave = [String(e.data || ''), e.ordem || 0];
+            if (!melhor || chave[0] > melhor[0] || (chave[0] === melhor[0] && chave[1] > melhor[1])) melhor = chave;
+        });
+        return melhor || ['', 0];
+    }
+
+    // Ordem escolhida no select, valendo para cards e histórico.
+    function compararOrdem(a, b) {
+        if (filtrosAgora.ordem === 'titulo') return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
+        if (filtrosAgora.ordem === 'progresso') return pctObra(b) - pctObra(a);
+        if (filtrosAgora.ordem === 'episodios') return (b.episodios || []).length - (a.episodios || []).length;
+        // padrão "recentes": último episódio assistido/anotado primeiro
+        var ra = recenciaObra(a), rb = recenciaObra(b);
+        if (ra[0] !== rb[0]) return rb[0].localeCompare(ra[0]);
+        if (ra[1] !== rb[1]) return rb[1] - ra[1];
+        // sem episódio nenhum: as que ainda não começaram vão para o fim
+        return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
+    }
+
+    // agrupa as linhas por série, na ordem em que as séries chegam na
+    // lista (episodiosDoHistorico já ordena tudo antes de paginar) e,
+    // dentro de cada série, do mais recente para o mais antigo
     function agruparLinhasEp(lista, totaisPorSerie) {
-        var recenteDaSerie = {};
-        lista.forEach(function (t) {
-            var d = String(t.ep.data || '');
-            if (!recenteDaSerie[t.obra.id] || d > recenteDaSerie[t.obra.id]) recenteDaSerie[t.obra.id] = d;
+        var posicaoSerie = {};
+        lista.forEach(function (t, i) {
+            if (posicaoSerie[t.obra.id] === undefined) posicaoSerie[t.obra.id] = i;
         });
         var ordenada = lista.slice().sort(function (a, b) {
-            if (a.obra.id !== b.obra.id) {
-                var ra = recenteDaSerie[a.obra.id] || '', rb = recenteDaSerie[b.obra.id] || '';
-                if (ra !== rb) return rb.localeCompare(ra);
-                return String(a.obra.titulo).localeCompare(String(b.obra.titulo), 'pt-BR');
-            }
+            if (a.obra.id !== b.obra.id) return posicaoSerie[a.obra.id] - posicaoSerie[b.obra.id];
             var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
             if (d) return d;
+            if ((b.ep.ordem || 0) !== (a.ep.ordem || 0)) return (b.ep.ordem || 0) - (a.ep.ordem || 0);
             return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
         });
         // quantos episódios cada série tem: no total filtrado, quando
@@ -921,11 +928,24 @@
                 if (!epCasaFiltros(e)) return;
                 if (filtrosAgora.busca) {
                     var b = normalizar(filtrosAgora.busca);
-                    var alvoObra = normalizar(item.titulo + ' ' + (item.onde || '') + ' ' + (item.comentario || ''));
+                    var alvoObra = normalizar(item.titulo + ' ' + (item.onde || ''));
                     if (alvoObra.indexOf(b) === -1 && normalizar(e.nome || '').indexOf(b) === -1) return;
                 }
                 lista.push({ obra: item, ep: e });
             });
+        });
+        // v7.11.0: ordena a lista INTEIRA antes de paginar — séries na
+        // ordem do select (obrasDoMes já vem ordenado) e episódios de
+        // cada série do mais recente para o mais antigo. Antes a página
+        // era cortada sem ordenação global.
+        var posicaoObra = {};
+        obras.forEach(function (item, i) { posicaoObra[item.id] = i; });
+        lista.sort(function (a, b) {
+            if (a.obra.id !== b.obra.id) return posicaoObra[a.obra.id] - posicaoObra[b.obra.id];
+            var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
+            if (d) return d;
+            if ((b.ep.ordem || 0) !== (a.ep.ordem || 0)) return (b.ep.ordem || 0) - (a.ep.ordem || 0);
+            return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
         });
         return lista;
     }
@@ -998,8 +1018,7 @@
         // campos por temporada gerados em #listaEpsPorTemporada.
         epTotal: document.getElementById('obraEpTotal'),
         status: document.getElementById('obraStatus'),
-        nota: document.getElementById('obraNota'),
-        comentario: document.getElementById('obraComentario')
+        nota: document.getElementById('obraNota')
     };
 
     // v7.6.0 — valor único antigo de "ep por temporada", só para
@@ -1020,7 +1039,6 @@
         obra.epTotal.value = '';
         obra.status.value = 'assistindo';
         obra.nota.value = '';
-        obra.comentario.value = '';
         var secaoDetalhes = document.getElementById('secaoDetalhesObra');
         if (secaoDetalhes) secaoDetalhes.open = false;
         if (elErroObra) elErroObra.hidden = true;
@@ -1045,10 +1063,9 @@
             obra.epTotal.value = item.epTotal == null ? '' : item.epTotal;
             obra.status.value = item.status || 'assistindo';
             obra.nota.value = (item.nota === null || item.nota === undefined) ? '' : String(item.nota);
-            obra.comentario.value = item.comentario || '';
-            // obra com nota/comentário: abre a seção Detalhes sozinha,
+            // obra com nota: abre a seção Detalhes sozinha,
             // para o dado não ficar escondido sem o usuário saber
-            if (secaoDetalhes) secaoDetalhes.open = (item.nota !== null && item.nota !== undefined && item.nota !== '') || !!(item.comentario && item.comentario.trim());
+            if (secaoDetalhes) secaoDetalhes.open = (item.nota !== null && item.nota !== undefined && item.nota !== '');
         }
         atualizarResumoMeta();
         elModalObra.hidden = false;
@@ -1279,8 +1296,7 @@
                 // o que já existe na coluna, sem zerar).
                 epsPorTemporada: lerEpsPorTemporada(),
                 status: obra.status.value,
-                nota: obra.nota.value === '' ? null : parseInt(obra.nota.value, 10),
-                comentario: obra.comentario.value.trim()
+                nota: obra.nota.value === '' ? null : parseInt(obra.nota.value, 10)
             }
         };
         var criada = false;
@@ -1395,6 +1411,9 @@
     function fecharAnotar() {
         elModalAnotar.hidden = true;
         epEmEdicao = null;
+        // v7.11.0: o campo de colar é limpo ao fechar, para o texto não
+        // reaparecer na próxima abertura
+        if (colarTudoTexto) colarTudoTexto.value = '';
         if (anotar.obra) anotar.obra.disabled = false;
         // v7.5.1 — o botão "Salvar episódio" era desabilitado ao salvar e
         // nunca reabilitado: ficava travado com o cursor de "carregando"
@@ -1572,12 +1591,18 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.10.0';
-    var VERSAO_DATA = '2026-12-11T03:40:00-03:00';
+    var VERSAO = '7.11.0';
+    var VERSAO_DATA = '2026-12-11T04:40:49-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.11.0', data: '11/12/2026', topicos: [
+            'Ordem "último episódio assistido" corrigida nos cards e no histórico: quem foi anotado por último vem primeiro, mesmo no mesmo dia.',
+            'Campo Status antes do Ano no modal da obra; campo Comentário removido.',
+            'Modal de anotar: campo de colar limpo ao fechar e espaço fixo reservado para a notificação, sem o modal crescer e encolher.',
+            'Campo "colar tudo" com fundo escuro, no tema do app.'
+        ] },
         { versao: '7.10.0', data: '11/12/2026', topicos: [
             'Novos filtros na lateral: temporada e data inicial/final, valendo para os cards e para o histórico.',
             'Campos de filtro com fundo escuro, no tema do app (antes eram brancos).',

@@ -208,6 +208,17 @@
                 </div>
 
                 <div class="campo">
+                    <label for="obraStatus">Status</label>
+                    <select id="obraStatus">
+                        <option value="assistindo">Assistindo</option>
+                        <option value="quero_ver">Quero ver</option>
+                        <option value="pausado">Pausado</option>
+                        <option value="completo">Completo</option>
+                        <option value="largado">Largado</option>
+                    </select>
+                </div>
+
+                <div class="campo">
                     <label for="obraAno">Ano</label>
                     <input type="number" id="obraAno" min="1900" max="2100" placeholder="Ex: 2011">
                 </div>
@@ -219,17 +230,6 @@
                 <div class="campo campo-full">
                     <button type="button" class="btn btn-ghost" id="btnConfigurarMeta"><i class="fa-solid fa-bullseye"></i> Configurar meta</button>
                     <p class="dica-campo" id="resumoMetaObra">Sem meta definida</p>
-                </div>
-
-                <div class="campo">
-                    <label for="obraStatus">Status</label>
-                    <select id="obraStatus">
-                        <option value="assistindo">Assistindo</option>
-                        <option value="quero_ver">Quero ver</option>
-                        <option value="pausado">Pausado</option>
-                        <option value="completo">Completo</option>
-                        <option value="largado">Largado</option>
-                    </select>
                 </div>
 
                 <details class="secao-modal campo-full" id="secaoDetalhesObra">
@@ -247,10 +247,6 @@
                             </select>
                         </div>
 
-                        <div class="campo campo-full">
-                            <label for="obraComentario">Comentário</label>
-                            <input type="text" id="obraComentario" maxlength="200" placeholder="opcional">
-                        </div>
                     </div>
                 </details>
 

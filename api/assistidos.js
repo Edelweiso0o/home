@@ -159,7 +159,6 @@ async function lerObras(sheets, spreadsheetId) {
     totalEpisodios: texto(row[6]) === '' ? null : inteiro(row[6]),
     status: texto(row[7]) || 'assistindo',
     nota: numeroOuNull(row[8]),
-    comentario: texto(row[9]),
     criadoEm: texto(row[10]),
     atualizadoEm: texto(row[11]),
     temporadas: texto(row[12]) === '' ? null : inteiro(row[12]),
@@ -304,7 +303,7 @@ function linhaObra(o) {
       case 'total_episodios': return o.totalEpisodios == null ? '' : String(o.totalEpisodios);
       case 'status': return o.status;
       case 'nota': return o.nota == null ? '' : String(o.nota);
-      case 'comentario': return o.comentario;
+      case 'comentario': return ''; // v7.11.0: campo Comentário removido — a coluna fica na posição dela gravando vazio, para não deslocar as seguintes
       case 'criado_em': return o.criadoEm;
       case 'atualizado_em': return o.atualizadoEm;
       case 'temporadas': return o.temporadas == null ? '' : String(o.temporadas);
@@ -478,7 +477,6 @@ function obraParaTela(o, eps, mapaTemporadas) {
     tituloOriginal: limpa.tituloOriginal,
     ano: limpa.ano,
     plataforma: limpa.plataforma,
-    comentario: limpa.comentario,
     nota: limpa.nota,
     criadoEm: limpa.criadoEm,
     atualizadoEm: limpa.atualizadoEm,
@@ -506,7 +504,7 @@ function obraParaTela(o, eps, mapaTemporadas) {
       minutos: e.duracaoMin,
       ano: limpa.ano,
       nota: e.nota,
-      comentario: e.comentario,
+      ordem: e._linha, // v7.11.0: posição na planilha — desempate de recência (anotado depois = linha maior)
     })),
   };
 }
@@ -643,7 +641,6 @@ export default async function handler(req, res) {
         epPorTemporada: epPorTemporadaFinal,
         status: STATUS.includes(entrada.status) ? entrada.status : (existente ? existente.status : 'assistindo'),
         nota: entrada.nota === undefined ? (existente ? existente.nota : null) : numeroOuNull(entrada.nota),
-        comentario: entrada.comentario !== undefined ? texto(entrada.comentario) : (existente ? existente.comentario : ''),
         criadoEm: existente ? existente.criadoEm : hojeISO(),
         atualizadoEm: agoraISO(),
       };
@@ -713,7 +710,6 @@ export default async function handler(req, res) {
         episodio,
         nome: texto(dados.nome) || texto(dados.nomeEpisodio),
         nota: dados.nota === undefined || dados.nota === null || dados.nota === '' ? null : numeroOuNull(dados.nota),
-        comentario: texto(dados.comentario),
         // v7.3.0: duracaoMin não é mais gravado (linhaEpisodio escreve '').
         // Segundos: do front, ou legado duracaoMin*60 para compatibilidade.
         duracaoSeg: dados.segundos === undefined || dados.segundos === null || dados.segundos === ''

@@ -1414,8 +1414,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
     padding: 0 10px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #ffffff;
-    color: #4b5563;
+    background: var(--card);
+    color: var(--texto);
     font-size: .8rem;
     font-family: 'Fira Code', ui-monospace, monospace;
 }
@@ -2272,16 +2272,15 @@ body {
     display: none;
 }
 
+/* Espaço da notificação SEMPRE reservado (38px), para o modal não
+   crescer/encolher quando ela aparece e some. Regressão da Etapa 4
+   (v7.4.0), que tinha trocado para min-height: 0 + :has(...);
+   restaurado na v7.11.0. */
 .faixa-aviso {
     grid-column: 1 / -1;
-    min-height: 0;
+    min-height: 38px;
     display: flex;
     align-items: center;
-    margin: 0;
-}
-
-.faixa-aviso:has(.aviso-no-modal:not([hidden])) {
-    min-height: 38px;
     margin: 2px 0;
 }
 
