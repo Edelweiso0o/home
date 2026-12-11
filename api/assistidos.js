@@ -729,6 +729,12 @@ export default async function handler(req, res) {
         insertDataOption: 'INSERT_ROWS', requestBody: { values: [linhaEpisodio(ep)] },
       });
 
+      // v7.13.0: o episódio novo foi anexado no fim da aba, então a
+      // posição dele é a maior linha existente + 1. Sem isso ele voltava
+      // para o front com `ordem` vazia e a série não subia para primeiro
+      // na ordem "últimos episódios assistidos" até recarregar a página.
+      ep._linha = eps.reduce((maior, e) => Math.max(maior, e._linha || 0), 1) + 1;
+
       // status acompanha o progresso (episódios ÚNICOS; reassistidas não contam)
       const todos = [...meus, ep];
       const totalMeta = totalMetaDe(obra, mapaTemporadas);

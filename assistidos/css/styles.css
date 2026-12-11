@@ -1219,7 +1219,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 #btnSalvarAnotar[disabled] {
     opacity: .75;
-    cursor: progress;
 }
 
 .versao {
@@ -1515,7 +1514,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 .btn-salvar.salvando {
     opacity: .85;
-    cursor: progress;
 }
 
 @keyframes girar {
@@ -2015,6 +2013,7 @@ body {
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: thin;
+    scrollbar-color: var(--border-forte) var(--bg);
     /* v7.9.0: reserva sempre o espaço da barra de rolagem, para o
        cabeçalho fixo #cabecalhoEps alinhar com as linhas haja ou não
        rolagem (sem isso, sem rolagem as linhas ficariam 10px mais largas
@@ -2027,10 +2026,19 @@ body {
     width: 10px;
 }
 
+.tabela-eps::-webkit-scrollbar-track {
+    background: var(--bg);
+}
+
 .tabela-eps::-webkit-scrollbar-thumb {
-    background: rgba(127, 127, 127, .35);
+    background: var(--border-forte);
     border-radius: 6px;
-    border: 3px solid transparent;
+    border: 3px solid var(--bg);
+    background-clip: content-box;
+}
+
+.tabela-eps::-webkit-scrollbar-thumb:hover {
+    background: var(--acento);
     background-clip: content-box;
 }
 
@@ -2079,10 +2087,10 @@ body {
     display: block;
 }
 
-/* v7.12.0: colunas redistribuídas — o Título não absorve mais metade
-   do modal e a Plataforma ganha respiro, sem espremer o resto na direita */
+/* v7.13.0: Plataforma com largura fixa, junto das Ações; o espaço de
+   sobra vai todo para o Título */
 #epsConteudo .linha-ep {
-    grid-template-columns: 64px minmax(0, 1.6fr) 104px 88px minmax(0, 1fr) 72px;
+    grid-template-columns: 64px minmax(0, 1fr) 104px 88px 120px 72px;
     display: grid;
     column-gap: 14px;
     align-items: center;
@@ -2093,7 +2101,7 @@ body {
 
 #epsConteudo .linha-ep.linha-ep-cab {
     display: grid;
-    grid-template-columns: 64px minmax(0, 1.6fr) 104px 88px minmax(0, 1fr) 72px;
+    grid-template-columns: 64px minmax(0, 1fr) 104px 88px 120px 72px;
     column-gap: 14px;
     align-items: center;
     padding: 9px 6px;

@@ -1640,12 +1640,19 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.12.0';
-    var VERSAO_DATA = '2026-12-11T05:58:53-03:00';
+    var VERSAO = '7.13.0';
+    var VERSAO_DATA = '2026-12-11T07:01:30-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.13.0', data: '11/12/2026', topicos: [
+            'Ao anotar um episódio, a série sobe para primeiro na hora, sem precisar recarregar a página.',
+            'Opções de ordem renomeadas: "Progresso (%)" e "Mais episódios assistidos".',
+            'Sem cursor de carregando ao salvar.',
+            'Colunas do modal de episódios: Plataforma junto das Ações, espaço de sobra para o Título.',
+            'Scrollbar do histórico escura, padronizada com o site.'
+        ] },
         { versao: '7.12.0', data: '11/12/2026', topicos: [
             'Ordem "últimos episódios assistidos" agora segue a ordem da aba episódios: o último anotado vem primeiro nos cards e no histórico.',
             'Selects de filtro só mostram opções que dão resultado dentro dos outros filtros ativos.',
