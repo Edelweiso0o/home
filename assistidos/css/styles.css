@@ -270,8 +270,8 @@ h4 {
 
 .tag {
     font-family: 'Fira Code', monospace;
-    font-size: 10px;
-    padding: 2px 7px;
+    font-size: 12px;
+    padding: 3px 9px;
     border-radius: 5px;
     border: 1px solid var(--border-forte);
     color: var(--texto-fraco);
@@ -453,6 +453,22 @@ h4 {
     transition: border-color 0.15s;
     width: 100%;
     resize: vertical;
+}
+
+/* v7.12.0: ano de-até, dois campos lado a lado */
+.ano-intervalo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ano-intervalo input {
+    flex: 1;
+    min-width: 0;
+}
+
+.ano-intervalo span {
+    color: var(--texto-mudo);
 }
 
 .campo input:focus {
@@ -2063,8 +2079,10 @@ body {
     display: block;
 }
 
+/* v7.12.0: colunas redistribuídas — o Título não absorve mais metade
+   do modal e a Plataforma ganha respiro, sem espremer o resto na direita */
 #epsConteudo .linha-ep {
-    grid-template-columns: 68px minmax(0, 1fr) 104px 92px 128px 76px;
+    grid-template-columns: 64px minmax(0, 1.6fr) 104px 88px minmax(0, 1fr) 72px;
     display: grid;
     column-gap: 14px;
     align-items: center;
@@ -2075,7 +2093,7 @@ body {
 
 #epsConteudo .linha-ep.linha-ep-cab {
     display: grid;
-    grid-template-columns: 68px minmax(0, 1fr) 104px 92px 128px 76px;
+    grid-template-columns: 64px minmax(0, 1.6fr) 104px 88px minmax(0, 1fr) 72px;
     column-gap: 14px;
     align-items: center;
     padding: 9px 6px;
@@ -2117,6 +2135,8 @@ body {
 #epsConteudo .linha-ep .ep-min {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    /* cabeçalho e valor do mesmo lado, igual ao histórico */
+    text-align: left;
 }
 
 #epsConteudo .linha-ep .ep-cod {

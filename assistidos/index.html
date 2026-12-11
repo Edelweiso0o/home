@@ -219,8 +219,12 @@
                 </div>
 
                 <div class="campo">
-                    <label for="obraAno">Ano</label>
-                    <input type="number" id="obraAno" min="1900" max="2100" placeholder="Ex: 2011">
+                    <label for="obraAnoInicio">Ano</label>
+                    <div class="ano-intervalo">
+                        <input type="number" id="obraAnoInicio" min="1900" max="2100" placeholder="de 2011" aria-label="Ano inicial">
+                        <span aria-hidden="true">–</span>
+                        <input type="number" id="obraAnoFim" min="1900" max="2100" placeholder="até / presente" aria-label="Ano final (vazio = presente)">
+                    </div>
                 </div>
 
                 <div class="campo campo-full">

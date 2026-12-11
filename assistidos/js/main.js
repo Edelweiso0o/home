@@ -570,17 +570,6 @@
         return { temporada: maior.temporada, episodio: maior.episodio + 1 };
     }
 
-    function mesesComRegistro() {
-        var set = {};
-        itens.forEach(function (i) {
-            (i.episodios || []).forEach(function (e) {
-                var m = String(e.data || '').slice(0, 7);
-                if (m) set[m] = true;
-            });
-        });
-        return Object.keys(set).sort().reverse();
-    }
-
     var ITENS_HISTORICO_POR_PAGINA = 25;
     var paginaHistorico = 0;
 
@@ -620,6 +609,28 @@
         return !!(filtrosAgora.mes || filtrosAgora.temporada || filtrosAgora.dataInicio || filtrosAgora.dataFim);
     }
 
+    // v7.12.0 — opções facetadas dos selects: cada select só lista
+    // valores que dão resultado dentro dos OUTROS filtros ativos.
+    // `exceto` é o filtro do próprio select, ignorado no cálculo.
+    function epCasaExceto(e, exceto) {
+        if (exceto !== 'mes' && filtrosAgora.mes && String(e.data || '').slice(0, 7) !== filtrosAgora.mes) return false;
+        if (exceto !== 'temporada' && filtrosAgora.temporada && String(e.temporada) !== String(filtrosAgora.temporada)) return false;
+        if (filtrosAgora.dataInicio && String(e.data || '') < filtrosAgora.dataInicio) return false;
+        if (filtrosAgora.dataFim && String(e.data || '') > filtrosAgora.dataFim) return false;
+        return true;
+    }
+    function obraPassaExceto(item, exceto) {
+        if (filtrosAgora.status && item.status !== filtrosAgora.status) return false;
+        if (filtrosAgora.tipo && item.tipo !== filtrosAgora.tipo) return false;
+        if (exceto !== 'plataforma' && filtrosAgora.plataforma && normalizar(item.onde) !== normalizar(filtrosAgora.plataforma)) return false;
+        if (filtrosAgora.busca) {
+            var alvo = normalizar(item.titulo + ' ' + (item.onde || '') + ' ' +
+                (item.episodios || []).map(function (e) { return e.nome; }).join(' '));
+            if (alvo.indexOf(normalizar(filtrosAgora.busca)) === -1) return false;
+        }
+        return true;
+    }
+
     // ---- tela 1: assistindo agora ----
     function obrasDoMes() {
         return itens.filter(function (item) {
@@ -642,18 +653,17 @@
         }).sort(compararOrdem);
     }
 
-    // v7.11.0 — recência de uma obra: data do episódio mais recente e,
-    // no empate de data (anotados no mesmo dia), a posição dele na
-    // planilha (`ordem`): episódio novo entra no fim, então posição
-    // maior = anotado depois. Antes o desempate era alfabético e a
-    // última série anotada não vinha primeiro.
+    // v7.12.0 — recência de uma obra = posição do episódio mais embaixo
+    // na aba `episodios` (`ordem`): episódio novo entra no fim da aba,
+    // então posição maior = anotado por último. É a ordem da aba pura,
+    // sem a data do episódio mandar (pedido dele: classificar pela
+    // ordem da aba episódios).
     function recenciaObra(item) {
-        var melhor = null;
+        var maior = 0;
         (item.episodios || []).forEach(function (e) {
-            var chave = [String(e.data || ''), e.ordem || 0];
-            if (!melhor || chave[0] > melhor[0] || (chave[0] === melhor[0] && chave[1] > melhor[1])) melhor = chave;
+            if ((e.ordem || 0) > maior) maior = e.ordem || 0;
         });
-        return melhor || ['', 0];
+        return maior;
     }
 
     // Ordem escolhida no select, valendo para cards e histórico.
@@ -661,10 +671,9 @@
         if (filtrosAgora.ordem === 'titulo') return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
         if (filtrosAgora.ordem === 'progresso') return pctObra(b) - pctObra(a);
         if (filtrosAgora.ordem === 'episodios') return (b.episodios || []).length - (a.episodios || []).length;
-        // padrão "recentes": último episódio assistido/anotado primeiro
+        // padrão "recentes": ordem da aba episódios, último anotado primeiro
         var ra = recenciaObra(a), rb = recenciaObra(b);
-        if (ra[0] !== rb[0]) return rb[0].localeCompare(ra[0]);
-        if (ra[1] !== rb[1]) return rb[1] - ra[1];
+        if (ra !== rb) return rb - ra;
         // sem episódio nenhum: as que ainda não começaram vão para o fim
         return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
     }
@@ -679,9 +688,10 @@
         });
         var ordenada = lista.slice().sort(function (a, b) {
             if (a.obra.id !== b.obra.id) return posicaoSerie[a.obra.id] - posicaoSerie[b.obra.id];
+            // ordem da aba episódios: último anotado primeiro
+            if ((b.ep.ordem || 0) !== (a.ep.ordem || 0)) return (b.ep.ordem || 0) - (a.ep.ordem || 0);
             var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
             if (d) return d;
-            if ((b.ep.ordem || 0) !== (a.ep.ordem || 0)) return (b.ep.ordem || 0) - (a.ep.ordem || 0);
             return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
         });
         // quantos episódios cada série tem: no total filtrado, quando
@@ -857,11 +867,21 @@
         vazio.hidden = lista.length > 0;
         vazio.innerHTML = 'Nada encontrado com esses filtros. Clique em <b>limpar</b> para ver tudo.';
 
-        // plataformas disponíveis no seletor (mantendo a escolhida)
+        // v7.12.0: opções dos selects só com resultado de verdade,
+        // calculadas dentro dos outros filtros ativos (facetas). O
+        // valor já escolhido continua na lista para o select não
+        // trocar sozinho.
         if (elFiltroAgoraPlataforma) {
             var plataformas = {};
-            itens.forEach(function (i) { if (i.onde) plataformas[i.onde] = true; });
+            itens.forEach(function (i) {
+                if (!i.onde || !obraPassaExceto(i, 'plataforma')) return;
+                if (temFiltroDeEp()) {
+                    if (!(i.episodios || []).some(epCasaFiltros)) return;
+                } else if (i.status !== 'assistindo') return;
+                plataformas[i.onde] = true;
+            });
             var escolhida = filtrosAgora.plataforma;
+            if (escolhida) plataformas[escolhida] = true;
             elFiltroAgoraPlataforma.innerHTML = '<option value="">Todas as plataformas</option>' +
                 Object.keys(plataformas).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); })
                     .map(function (p) {
@@ -869,9 +889,17 @@
                     }).join('');
         }
 
-        // seletor de meses (default = mês atual)
         if (elFiltroAgoraMes) {
-            var meses = mesesComRegistro();
+            var mesesSet = {};
+            itens.forEach(function (i) {
+                if (!obraPassaExceto(i, null)) return;
+                (i.episodios || []).forEach(function (e) {
+                    if (!epCasaExceto(e, 'mes')) return;
+                    var m = String(e.data || '').slice(0, 7);
+                    if (m) mesesSet[m] = true;
+                });
+            });
+            var meses = Object.keys(mesesSet).sort().reverse();
             var atual = filtrosAgora.mes;
             if (atual && meses.indexOf(atual) === -1) meses.unshift(atual);
             elFiltroAgoraMes.innerHTML = '<option value="">Qualquer mês</option>' +
@@ -880,15 +908,17 @@
                 }).join('');
         }
 
-        // seletor de temporadas (só as que têm episódio anotado)
         if (elFiltroAgoraTemporada) {
             var temporadas = {};
             itens.forEach(function (i) {
+                if (!obraPassaExceto(i, null)) return;
                 (i.episodios || []).forEach(function (e) {
+                    if (!epCasaExceto(e, 'temporada')) return;
                     if (e.temporada != null && e.temporada !== '') temporadas[e.temporada] = true;
                 });
             });
             var tempEscolhida = filtrosAgora.temporada;
+            if (tempEscolhida) temporadas[tempEscolhida] = true;
             elFiltroAgoraTemporada.innerHTML = '<option value="">Todas as temporadas</option>' +
                 Object.keys(temporadas).sort(function (a, b) { return Number(a) - Number(b); })
                     .map(function (t) {
@@ -942,9 +972,10 @@
         obras.forEach(function (item, i) { posicaoObra[item.id] = i; });
         lista.sort(function (a, b) {
             if (a.obra.id !== b.obra.id) return posicaoObra[a.obra.id] - posicaoObra[b.obra.id];
+            // ordem da aba episódios: último anotado primeiro
+            if ((b.ep.ordem || 0) !== (a.ep.ordem || 0)) return (b.ep.ordem || 0) - (a.ep.ordem || 0);
             var d = String(b.ep.data || '').localeCompare(String(a.ep.data || ''));
             if (d) return d;
-            if ((b.ep.ordem || 0) !== (a.ep.ordem || 0)) return (b.ep.ordem || 0) - (a.ep.ordem || 0);
             return (b.ep.temporada - a.ep.temporada) || (b.ep.episodio - a.ep.episodio);
         });
         return lista;
@@ -1012,7 +1043,8 @@
         titulo: document.getElementById('obraTitulo'),
         tipo: document.getElementById('obraTipo'),
         plataforma: document.getElementById('obraPlataforma'),
-        ano: document.getElementById('obraAno'),
+        anoInicio: document.getElementById('obraAnoInicio'),
+        anoFim: document.getElementById('obraAnoFim'),
         temporadas: document.getElementById('obraTemporadas'),
         // v7.6.0 — não existe mais input único "ep por temporada": são os
         // campos por temporada gerados em #listaEpsPorTemporada.
@@ -1025,12 +1057,24 @@
     // pré-preencher os campos por temporada de obras antigas sem mapa.
     var epsPorTemporadaAntigo = null;
 
+    // v7.12.0: ano de-até. Final vazio = "presente", exceto obra
+    // completa, que grava só o ano inicial.
+    function comporAno() {
+        var ini = obra.anoInicio.value === '' ? '' : String(parseInt(obra.anoInicio.value, 10));
+        var fim = obra.anoFim.value === '' ? '' : String(parseInt(obra.anoFim.value, 10));
+        if (!ini && !fim) return '';
+        if (!ini) return fim;
+        if (fim) return ini + '–' + fim;
+        return obra.status.value === 'completo' ? ini : ini + '–presente';
+    }
+
     function abrirModalObra(item) {
         obra.id.value = '';
         obra.titulo.value = '';
         obra.tipo.value = 'serie';
         obra.plataforma.value = '';
-        obra.ano.value = '';
+        obra.anoInicio.value = '';
+        obra.anoFim.value = '';
         var elDuracaoMedia = document.getElementById('obraDuracaoMedia');
         if (elDuracaoMedia) elDuracaoMedia.textContent = 'Duração média: — (nenhum episódio anotado ainda)';
         obra.temporadas.value = '';
@@ -1050,7 +1094,11 @@
             obra.titulo.value = item.titulo || '';
             obra.tipo.value = item.tipo || 'serie';
             obra.plataforma.value = item.onde || '';
-            obra.ano.value = item.ano || '';
+            // v7.12.0: ano de-até gravado como "2011–2019"/"2011–presente"
+            // (ano antigo único vira só o inicial, final vazio)
+            var partesAno = String(item.ano || '').split(/[–-]/);
+            obra.anoInicio.value = (partesAno[0] || '').trim();
+            obra.anoFim.value = partesAno[1] && partesAno[1].trim() !== 'presente' ? partesAno[1].trim() : '';
             if (elDuracaoMedia) elDuracaoMedia.textContent = item.epDuracaoMin ? ('Duração média: ' + item.epDuracaoMin + ' min — calculada dos episódios anotados.') : 'Duração média: — (nenhum episódio anotado ainda)';
             obra.temporadas.value = item.temporadas == null ? '' : item.temporadas;
             // v7.6.0 — pré-preenche os campos por temporada com o mapa salvo;
@@ -1288,7 +1336,7 @@
                 titulo: titulo,
                 tipo: obra.tipo.value,
                 plataforma: obra.plataforma.value.trim(),
-                ano: obra.ano.value === '' ? '' : parseInt(obra.ano.value, 10),
+                ano: comporAno(),
                 temporadas: obra.temporadas.value === '' ? null : parseInt(obra.temporadas.value, 10),
                 // v7.6.0 — totais por temporada { "1": 10, "2": 8 }; a API
                 // ignora o epTotal enviado e deriva a soma. O valor único
@@ -1395,7 +1443,8 @@
 
         elModalAnotar.hidden = false;
         elModalAnotar.style.zIndex = '1300';
-        setTimeout(function () { anotar.ep.focus(); anotar.ep.select(); }, 30);
+        // v7.12.0: foco direto no campo de colagem ao abrir
+        setTimeout(function () { if (colarTudoTexto) colarTudoTexto.focus(); }, 30);
     }
 
     function preencherAnotarPelaObra() {
@@ -1591,12 +1640,20 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.11.0';
-    var VERSAO_DATA = '2026-12-11T04:40:49-03:00';
+    var VERSAO = '7.12.0';
+    var VERSAO_DATA = '2026-12-11T05:58:53-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.12.0', data: '11/12/2026', topicos: [
+            'Ordem "últimos episódios assistidos" agora segue a ordem da aba episódios: o último anotado vem primeiro nos cards e no histórico.',
+            'Selects de filtro só mostram opções que dão resultado dentro dos outros filtros ativos.',
+            'Colunas do modal de episódios redistribuídas e alinhadas.',
+            'Ano vira de-até: ano inicial e final, com "presente" quando a série não foi finalizada.',
+            'Bloquinhos do card (status, tipo, plataforma, ano) um pouco maiores.',
+            'Ao abrir o modal de anotar, o foco vai direto para o campo de colagem.'
+        ] },
         { versao: '7.11.0', data: '11/12/2026', topicos: [
             'Ordem "último episódio assistido" corrigida nos cards e no histórico: quem foi anotado por último vem primeiro, mesmo no mesmo dia.',
             'Campo Status antes do Ano no modal da obra; campo Comentário removido.',

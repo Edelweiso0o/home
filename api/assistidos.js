@@ -595,8 +595,14 @@ export default async function handler(req, res) {
       const existente = entrada.id ? obras.find(o => o.id === entrada.id) : null;
 
       // v7.3.0 — validação no servidor.
-      const anoNum = entrada.ano === '' || entrada.ano === null || entrada.ano === undefined ? null : inteiro(entrada.ano);
-      if (anoNum !== null && (anoNum < 1900 || anoNum > 2100)) return res.status(400).json({ status: 'error', message: 'Ano deve estar entre 1900 e 2100.' });
+      // v7.12.0: ano de-até ("2011–2019" / "2011–presente" / "2011");
+      // cada ano do intervalo deve estar entre 1900 e 2100.
+      if (entrada.ano !== '' && entrada.ano !== null && entrada.ano !== undefined) {
+        const partesAno = texto(entrada.ano).split(/[–-]/).map(p => p.trim());
+        const anosOk = partesAno.length <= 2 && partesAno.every((p, i) =>
+          (i === 1 && p === 'presente') || (/^\d{4}$/.test(p) && inteiro(p) >= 1900 && inteiro(p) <= 2100));
+        if (!anosOk) return res.status(400).json({ status: 'error', message: 'Ano deve estar entre 1900 e 2100.' });
+      }
       const notaNum = entrada.nota === '' || entrada.nota === null || entrada.nota === undefined ? null : numeroOuNull(entrada.nota);
       if (notaNum !== null && (notaNum < 1 || notaNum > 5)) return res.status(400).json({ status: 'error', message: 'Nota deve estar entre 1 e 5.' });
       for (const campo of ['temporadas', 'epPorTemporada']) {
