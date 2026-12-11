@@ -1,5 +1,53 @@
 const API_URL = "/api/limpeza";
 
+// ---- versão do app (atualizada a cada release) ----
+const VERSAO = '2.7.0';
+const VERSAO_DATA = '2026-12-11T09:55:24-03:00';
+
+// Histórico de versões em topicos, igual ao CHANGELOG do projeto.
+// A versão mais nova fica no topo; a lista rola dentro do modal.
+const HISTORICO_VERSOES = [
+    { versao: '2.7.0', data: '11/12/2026', topicos: [
+        'O rótulo de versão no cabeçalho virou clicável: clicar nele abre este histórico de versões (changelog), no mesmo padrao dos outros projetos.',
+        'Modal de histórico com tamanho fixo, lista rolando por dentro e scrollbar fina quase invisível.',
+        'Passar o mouse no rótulo mostra a data e a hora da última atualização.'
+    ] },
+    { versao: '2.6.0', data: '', topicos: [
+        'Versão que já estava no ar antes deste histórico começar a ser registrado.'
+    ] }
+];
+
+function mostrarVersao() {
+    const el = document.getElementById('versaoApp');
+    if (!el) return;
+    el.textContent = 'v' + VERSAO;
+    const d = new Date(VERSAO_DATA);
+    const data = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+    const hora = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    el.title = 'Última atualização: ' + data + ' às ' + hora + ' - clique para ver o histórico de versões';
+}
+
+function abrirModalVersao() {
+    const modal = document.getElementById('modalVersao');
+    const lista = document.getElementById('listaVersoes');
+    if (!modal || !lista) return;
+    lista.innerHTML = HISTORICO_VERSOES.map(r =>
+        '<div class="release">' +
+            '<div class="release-cab"><b>v' + escHtml(r.versao) + '</b>' +
+            (r.data ? '<span class="release-data">' + escHtml(r.data) + '</span>' : '') + '</div>' +
+            '<ul>' + r.topicos.map(t => '<li>' + escHtml(t) + '</li>').join('') + '</ul>' +
+        '</div>'
+    ).join('');
+    lista.scrollTop = 0;
+    modal.classList.remove('hidden');
+}
+
+function fecharModalVersao() {
+    const modal = document.getElementById('modalVersao');
+    if (modal) modal.classList.add('hidden');
+}
+
+
 let estadoPonto = {
     trabalhando: false,
     inicioTurnoMs: null,
@@ -185,6 +233,7 @@ function processarCicloSegundo() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    mostrarVersao();
     limparChaveAntiga();
 
     preencherSelectsComodo();

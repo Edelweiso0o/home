@@ -161,3 +161,87 @@ body > header, body > main { position: relative; z-index: 2; }
 .ordem-card-movida {
     animation: ordemMovidaPulso 1.2s ease-out 2;
 }
+
+/* v2.7.0: rotulo de versao clicavel (o bloquinho que ja existia no header,
+   agora com largura fixa para nao "flicar") + modal de historico de
+   versoes no padrao dos outros projetos: tamanho fixo, lista rolando
+   por dentro e scrollbar fina quase invisivel. */
+.versao-header {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 9ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.versao-header:hover {
+    color: #e9d5ff;
+    background-color: rgba(168, 85, 247, .45);
+    border-color: rgba(192, 132, 252, .8);
+}
+.versao-header:focus-visible {
+    outline: 2px solid #a855f7;
+    outline-offset: 1px;
+}
+
+.modal-versoes {
+    height: min(560px, 85vh);
+    overflow: hidden;
+}
+
+.lista-versoes {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 4px 6px 0;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+.lista-versoes::-webkit-scrollbar {
+    width: 6px;
+}
+.lista-versoes::-webkit-scrollbar-track {
+    background: transparent;
+}
+.lista-versoes::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 9999px;
+}
+
+.release {
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(88, 28, 135, .5);
+}
+.release:last-child {
+    border-bottom: 0;
+}
+.release-cab {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.release-cab b {
+    font-family: 'Fira Code', monospace;
+    font-size: .85rem;
+    color: #c084fc;
+}
+.release-data {
+    font-size: .75rem;
+    color: rgba(216, 180, 254, .6);
+}
+.release ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: .85rem;
+    color: #cbd5e1;
+    line-height: 1.45;
+}
+.release li + li {
+    margin-top: 2px;
+}
