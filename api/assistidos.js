@@ -432,8 +432,13 @@ function minutosDe(obra, eps) {
 }
 
 function resumoDe(obras, eps) {
-  const minutos = eps.reduce((s, e) => s + Math.round(segDe(e) / 60), 0);
   const mesAtual = hojeISO().slice(0, 7);
+  // v7.10.0: horas/minutos são SÓ do mês atual, igual ao rótulo "este
+  // mês" do card. Antes somava todos os episódios (o total geral) e o
+  // card mostrava centenas de horas como se fossem do mês.
+  const minutos = eps
+    .filter(e => (e.data || '').slice(0, 7) === mesAtual)
+    .reduce((s, e) => s + Math.round(segDe(e) / 60), 0);
   const porMes = {};
   eps.forEach(e => {
     const mes = (e.data || '').slice(0, 7);

@@ -593,7 +593,7 @@
 
     var itens = [];
     var filtros = { busca: '', tipo: '', status: '', mes: '', ordem: 'recentes' };
-    var filtrosAgora = { busca: '', tipo: '', status: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
+    var filtrosAgora = { busca: '', tipo: '', status: '', plataforma: '', mes: mesAtual(), temporada: '', dataInicio: '', dataFim: '', ordem: 'recentes' };
     var episodiosAbertos = null;
 
     var elCardsAgora = document.getElementById('cardsAgora');
@@ -604,20 +604,36 @@
     var elFiltroAgoraPlataforma = document.getElementById('filtroAgoraPlataforma');
     var elFiltroAgoraOrdem = document.getElementById('filtroAgoraOrdem');
     var elFiltroAgoraMes = document.getElementById('filtroAgoraMes');
+    var elFiltroAgoraTemporada = document.getElementById('filtroAgoraTemporada');
+    var elFiltroAgoraDataInicio = document.getElementById('filtroAgoraDataInicio');
+    var elFiltroAgoraDataFim = document.getElementById('filtroAgoraDataFim');
 
     function acharItem(id) {
         for (var i = 0; i < itens.length; i++) if (itens[i].id === id) return itens[i];
         return null;
     }
 
+    // v7.10.0: filtros que valem por episódio (mês, temporada e período
+    // de datas). Um episódio "casa" se passar em todos os que estiverem
+    // preenchidos; datas inicial/final são inclusive.
+    function epCasaFiltros(e) {
+        if (filtrosAgora.mes && String(e.data || '').slice(0, 7) !== filtrosAgora.mes) return false;
+        if (filtrosAgora.temporada && String(e.temporada) !== String(filtrosAgora.temporada)) return false;
+        if (filtrosAgora.dataInicio && String(e.data || '') < filtrosAgora.dataInicio) return false;
+        if (filtrosAgora.dataFim && String(e.data || '') > filtrosAgora.dataFim) return false;
+        return true;
+    }
+    function temFiltroDeEp() {
+        return !!(filtrosAgora.mes || filtrosAgora.temporada || filtrosAgora.dataInicio || filtrosAgora.dataFim);
+    }
+
     // ---- tela 1: assistindo agora ----
     function obrasDoMes() {
-        var mes = filtrosAgora.mes;   // '' = qualquer mês
         return itens.filter(function (item) {
-            if (mes) {
-                // mês escolhido: só obras com ALGUM episódio assistido nesse mês
-                var temNoMes = (item.episodios || []).some(function (e) { return String(e.data || '').slice(0, 7) === mes; });
-                if (!temNoMes) return false;
+            if (temFiltroDeEp()) {
+                // filtro por episódio ativo: só obras com ALGUM episódio que casa
+                var temEp = (item.episodios || []).some(epCasaFiltros);
+                if (!temEp) return false;
             } else if (item.status !== 'assistindo') {
                 return false;
             }
@@ -857,30 +873,52 @@
                 }).join('');
         }
 
+        // seletor de temporadas (só as que têm episódio anotado)
+        if (elFiltroAgoraTemporada) {
+            var temporadas = {};
+            itens.forEach(function (i) {
+                (i.episodios || []).forEach(function (e) {
+                    if (e.temporada != null && e.temporada !== '') temporadas[e.temporada] = true;
+                });
+            });
+            var tempEscolhida = filtrosAgora.temporada;
+            elFiltroAgoraTemporada.innerHTML = '<option value="">Todas as temporadas</option>' +
+                Object.keys(temporadas).sort(function (a, b) { return Number(a) - Number(b); })
+                    .map(function (t) {
+                        return '<option value="' + escaparHTML(t) + '"' + (String(t) === String(tempEscolhida) ? ' selected' : '') + '>Temporada ' + escaparHTML(t) + '</option>';
+                    }).join('');
+        }
+
         var mes = filtrosAgora.mes;
         var epsMes = 0, minMes = 0;
         itens.forEach(function (i) {
             (i.episodios || []).forEach(function (e) {
-                if (mes && String(e.data || '').slice(0, 7) !== mes) return;
+                if (!epCasaFiltros(e)) return;
                 epsMes++;
                 minMes += Math.round(duracaoSegEp(e, i) / 60);
             });
         });
+        var rotuloFiltro = [mes ? nomeMes(mes) : 'todos os meses'];
+        if (filtrosAgora.temporada) rotuloFiltro.push('temporada ' + filtrosAgora.temporada);
+        if (filtrosAgora.dataInicio || filtrosAgora.dataFim) {
+            rotuloFiltro.push((filtrosAgora.dataInicio ? dataBR(filtrosAgora.dataInicio) : '...') +
+                ' a ' + (filtrosAgora.dataFim ? dataBR(filtrosAgora.dataFim) : '...'));
+        }
         document.getElementById('agoraSub').textContent =
-            (mes ? nomeMes(mes) : 'todos os meses') + ' · ' + epsMes +
+            rotuloFiltro.join(' · ') + ' · ' + epsMes +
             (epsMes === 1 ? ' episódio' : ' episódios') + ' · ' + fmtHoras(minMes);
     }
 
     // ---- aba 2: histórico ----
     // episódios do histórico: as mesmas obras que os cards mostram
-    // (mesmos filtros de busca/status/tipo/plataforma/mês) e, dentro
-    // de cada obra, só os episódios do mês filtrado (quando há mês).
+    // (mesmos filtros de busca/status/tipo/plataforma) e, dentro de
+    // cada obra, só os episódios que casam com mês/temporada/período.
     function episodiosDoHistorico() {
         var obras = obrasDoMes();
         var lista = [];
         obras.forEach(function (item) {
             (item.episodios || []).forEach(function (e) {
-                if (filtrosAgora.mes && String(e.data || '').slice(0, 7) !== filtrosAgora.mes) return;
+                if (!epCasaFiltros(e)) return;
                 if (filtrosAgora.busca) {
                     var b = normalizar(filtrosAgora.busca);
                     var alvoObra = normalizar(item.titulo + ' ' + (item.onde || '') + ' ' + (item.comentario || ''));
@@ -1534,8 +1572,69 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.9.0';
-    var VERSAO_DATA = '2026-12-09T15:50:46-03:00';
+    var VERSAO = '7.10.0';
+    var VERSAO_DATA = '2026-12-11T03:40:00-03:00';
+
+    // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
+    // A versão mais nova fica no topo; a lista rola dentro do modal.
+    var HISTORICO_VERSOES = [
+        { versao: '7.10.0', data: '11/12/2026', topicos: [
+            'Novos filtros na lateral: temporada e data inicial/final, valendo para os cards e para o histórico.',
+            'Campos de filtro com fundo escuro, no tema do app (antes eram brancos).',
+            'Card de horas do resumo corrigido: agora é só as horas deste mês, não o total de tudo.',
+            'Rótulo de versão virou um bloquinho clicável que abre este histórico de versões.'
+        ] },
+        { versao: '7.9.0', data: '09/12/2026', topicos: [
+            'Cabeçalho das colunas do histórico fixo fora da rolagem — só os episódios rolam, e a barra de rolagem começa abaixo do cabeçalho.',
+            'Cabeçalho do app com fundo sólido, sem transparência nem blur.'
+        ] },
+        { versao: '7.8.0', data: '09/12/2026', topicos: [
+            'A configuração de meta saiu do modal da obra e foi para um modal próprio; no modal da obra ficou só o botão "Configurar meta" e o resumo da meta atual.'
+        ] },
+        { versao: '7.7.0', data: '09/12/2026', topicos: [
+            'Campo "Colar lista de temporadas" no "Definir meta": cola a lista inteira (T01 · 6 eps, T02 · 22 eps...) e os valores vão para os campos de cada temporada, com a soma conferida contra o total.'
+        ] },
+        { versao: '7.6.0', data: '09/12/2026', topicos: [
+            'Metas por temporada: um campo por temporada (T1, T2, T3...); o total da obra vira a soma deles.',
+            'Aba nova "temporadas" na planilha, criada pela API no primeiro salvamento com meta por temporada.'
+        ] },
+        { versao: '7.5.1', data: '09/12/2026', topicos: [
+            'O botão "Salvar episódio" ficava travado desabilitado depois de salvar. Corrigido.'
+        ] },
+        { versao: '7.5.0', data: '09/12/2026', topicos: [
+            'Scrollbar só dentro do histórico, com o topo fixo.',
+            'Filtros como painel lateral esquerdo fixo, sempre visíveis.',
+            'Tamanhos fixos de card e botão, com títulos truncados (nada mais "flica" de tamanho).'
+        ] },
+        { versao: '7.4.0', data: '09/12/2026', topicos: [
+            'IDs novos com prefixo aleatório (o-xxxxxx / e-xxxxxx); IDs antigos continuam valendo.',
+            'Escritas e exclusões localizam a linha de novo pelo id.',
+            'CSS consolidado por componente, sem mudar o visual.',
+            'Título do episódio passa a vir sempre da obra.'
+        ] },
+        { versao: '7.3.0', data: '09/12/2026', topicos: [
+            'Atualização local só do objeto alterado após salvar, sem recarregar tudo.',
+            'Duração em segundos como única fonte da verdade.',
+            'Uma só meta: total derivado das temporadas.',
+            '"Completo" só com episódios únicos suficientes, no front e na API.',
+            'Bloqueio de duplicatas e validação no servidor.'
+        ] },
+        { versao: '7.2.0', data: '09/12/2026', topicos: [
+            'Histórico paginado (25 por página), respeitando os filtros dos cards.',
+            'Carrossel com indicador de página.',
+            'Ano/Plataforma no separador da série, fora das linhas do histórico.',
+            'Modais enxugados.'
+        ] },
+        { versao: '7.1.0', data: '09/12/2026', topicos: [
+            'Código repetido deduplicado.',
+            'Campo editável de duração da obra removido.',
+            'Botão falso de Desfazer e exclusão da obra inteira removidos.',
+            'Filtros recolhidos com padrão do mês atual, faixa de resumo no topo e busca com debounce.'
+        ] },
+        { versao: '7.0.0', data: '05/12/2026', topicos: [
+            'Versão inicial analisada, que deu origem a todas as melhorias seguintes.'
+        ] }
+    ];
 
     function mostrarVersao() {
         var el = document.getElementById('versaoApp');
@@ -1544,7 +1643,28 @@
         var d = new Date(VERSAO_DATA);
         var data = ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
         var hora = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-        el.title = 'Última atualização ' + data + ' ' + hora;
+        el.title = 'Última atualização: ' + data + ' às ' + hora + ' — clique para ver o histórico de versões';
+    }
+
+    // v7.10.0: clicar no rótulo de versão abre o histórico (modal de
+    // tamanho fixo, lista rolando por dentro).
+    var elModalVersao = document.getElementById('modalVersao');
+    function abrirModalVersao() {
+        var lista = document.getElementById('listaVersoes');
+        if (lista) {
+            lista.innerHTML = HISTORICO_VERSOES.map(function (r) {
+                return '<div class="release">' +
+                    '<div class="release-cab"><b>v' + escaparHTML(r.versao) + '</b>' +
+                    '<span class="release-data">' + escaparHTML(r.data) + '</span></div>' +
+                    '<ul>' + r.topicos.map(function (t) { return '<li>' + escaparHTML(t) + '</li>'; }).join('') + '</ul>' +
+                '</div>';
+            }).join('');
+            lista.scrollTop = 0;
+        }
+        if (elModalVersao) elModalVersao.hidden = false;
+    }
+    function fecharModalVersao() {
+        if (elModalVersao) elModalVersao.hidden = true;
     }
 
     function ocupadoBotao(btn, sim) {
@@ -1578,6 +1698,17 @@
 
     // ---- eventos ----
     document.getElementById('btnNovaSerie').addEventListener('click', function () { abrirModalObra(null); });
+    var elVersaoApp = document.getElementById('versaoApp');
+    if (elVersaoApp) {
+        elVersaoApp.addEventListener('click', abrirModalVersao);
+        elVersaoApp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirModalVersao(); }
+        });
+    }
+    var btnFecharVersao = document.getElementById('btnFecharVersao');
+    if (btnFecharVersao) btnFecharVersao.addEventListener('click', fecharModalVersao);
+    var btnFecharVersao2 = document.getElementById('btnFecharVersao2');
+    if (btnFecharVersao2) btnFecharVersao2.addEventListener('click', fecharModalVersao);
     var btnCarrosselEsq = document.getElementById('btnCarrosselEsq');
     var btnCarrosselDir = document.getElementById('btnCarrosselDir');
     if (btnCarrosselEsq) btnCarrosselEsq.addEventListener('click', function () { moverCarrossel(-1, obrasDoMes().length); });
@@ -1671,7 +1802,8 @@
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (elModalMeta && !elModalMeta.hidden) fecharModalMeta();
+        if (elModalVersao && !elModalVersao.hidden) fecharModalVersao();
+        else if (elModalMeta && !elModalMeta.hidden) fecharModalMeta();
         else if (!elModalAnotar.hidden) fecharAnotar();
         else if (!elModalEps.hidden) fecharModalEps();
         else if (!elModalObra.hidden) fecharModalObra();
@@ -1713,11 +1845,17 @@
     if (elFiltroAgoraPlataforma) elFiltroAgoraPlataforma.addEventListener('change', function () { filtrosAgora.plataforma = elFiltroAgoraPlataforma.value; aplicarFiltros(); });
     if (elFiltroAgoraOrdem) elFiltroAgoraOrdem.addEventListener('change', function () { filtrosAgora.ordem = elFiltroAgoraOrdem.value; aplicarFiltros(); });
     if (elFiltroAgoraMes) elFiltroAgoraMes.addEventListener('change', function () { filtrosAgora.mes = elFiltroAgoraMes.value; aplicarFiltros(); });
+    if (elFiltroAgoraTemporada) elFiltroAgoraTemporada.addEventListener('change', function () { filtrosAgora.temporada = elFiltroAgoraTemporada.value; aplicarFiltros(); });
+    if (elFiltroAgoraDataInicio) elFiltroAgoraDataInicio.addEventListener('change', function () { filtrosAgora.dataInicio = elFiltroAgoraDataInicio.value; aplicarFiltros(); });
+    if (elFiltroAgoraDataFim) elFiltroAgoraDataFim.addEventListener('change', function () { filtrosAgora.dataFim = elFiltroAgoraDataFim.value; aplicarFiltros(); });
     var btnLimparAgora = document.getElementById('btnLimparAgora');
     if (btnLimparAgora) btnLimparAgora.addEventListener('click', function () {
-        filtrosAgora = { busca: '', tipo: '', status: '', plataforma: '', mes: mesAtual(), ordem: 'recentes' };
+        filtrosAgora = { busca: '', tipo: '', status: '', plataforma: '', mes: mesAtual(), temporada: '', dataInicio: '', dataFim: '', ordem: 'recentes' };
         if (elBuscaAgora) elBuscaAgora.value = '';
         if (elFiltroAgoraMes) elFiltroAgoraMes.value = mesAtual();
+        if (elFiltroAgoraTemporada) elFiltroAgoraTemporada.value = '';
+        if (elFiltroAgoraDataInicio) elFiltroAgoraDataInicio.value = '';
+        if (elFiltroAgoraDataFim) elFiltroAgoraDataFim.value = '';
         if (elFiltroAgoraStatus) elFiltroAgoraStatus.value = '';
         if (elFiltroAgoraTipo) elFiltroAgoraTipo.value = '';
         if (elFiltroAgoraPlataforma) elFiltroAgoraPlataforma.value = '';

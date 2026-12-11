@@ -972,6 +972,8 @@ from { opacity: 0; transform: translate(-50%, 10px); }
     background: rgba(127, 127, 127, .03);
 }
 
+/* v7.10.0: campos de filtro no tema escuro do app (antes eram brancos,
+   destoando do resto). */
 .filtros-topo .filtro-busca {
     flex: 1 1 200px;
     display: flex;
@@ -981,7 +983,7 @@ from { opacity: 0; transform: translate(-50%, 10px); }
     height: 36px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #ffffff;
+    background: var(--card);
 }
 
 .filtros-topo .filtro-busca:focus-within {
@@ -989,7 +991,7 @@ from { opacity: 0; transform: translate(-50%, 10px); }
 }
 
 .filtros-topo .filtro-busca i {
-    color: #9ca3af;
+    color: var(--texto-mudo);
     font-size: .85rem;
 }
 
@@ -1000,13 +1002,13 @@ from { opacity: 0; transform: translate(-50%, 10px); }
     background: transparent;
     font: inherit;
     font-size: .88rem;
-    color: #6b7280;
+    color: var(--texto);
     min-width: 0;
     height: 100%;
 }
 
 .filtros-topo .filtro-busca input::placeholder {
-    color: #9ca3af;
+    color: var(--texto-mudo);
 }
 
 .filtros-topo select {
@@ -1017,10 +1019,10 @@ from { opacity: 0; transform: translate(-50%, 10px); }
     padding: 0 8px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #ffffff;
+    background: var(--card);
     font: inherit;
     font-size: .86rem;
-    color: #6b7280;
+    color: var(--texto);
     cursor: pointer;
 }
 
@@ -1030,8 +1032,30 @@ from { opacity: 0; transform: translate(-50%, 10px); }
 }
 
 .filtros-topo select option {
-    background: #ffffff;
-    color: #4b5563;
+    background: var(--bg-alt);
+    color: var(--texto);
+}
+
+/* v7.10.0: datas inicial/final no mesmo padrão dos outros filtros;
+   color-scheme dark deixa o calendário do navegador escuro também. */
+.filtros-topo input[type="date"] {
+    height: 36px;
+    min-width: 0;
+    width: 100%;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    font: inherit;
+    font-size: .86rem;
+    color: var(--texto);
+    color-scheme: dark;
+    cursor: pointer;
+}
+
+.filtros-topo input[type="date"]:focus {
+    outline: none;
+    border-color: var(--acento);
 }
 
 .filtros-topo .btn-mini:hover {
@@ -1039,7 +1063,7 @@ from { opacity: 0; transform: translate(-50%, 10px); }
 }
 
 .filtros-topo .btn-mini {
-    color: #9ca3af;
+    color: var(--texto-mudo);
     height: 36px;
     flex: 0 0 auto;
 }
@@ -1195,18 +1219,111 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
     opacity: .8;
 }
 
+/* v7.10.0: rótulo de versão como bloquinho clicável (mesmo formato do
+   projeto PB, cores do tema daqui). Largura fixa para não "flicar". */
 .versao-header {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 10ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 6px;
+    margin-right: 12px;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--card);
     font-family: 'Fira Code', ui-monospace, monospace;
     font-size: .7rem;
+    font-weight: 600;
     color: var(--texto-fraco);
-    opacity: .55;
-    margin-right: 12px;
-    cursor: default;
-    letter-spacing: .02em;
+    letter-spacing: .01em;
+    cursor: pointer;
+    transition: color .15s ease, background-color .15s ease, border-color .15s ease;
 }
 
 .versao-header:hover {
-    opacity: .95;
+    color: var(--acento-forte);
+    background: rgba(244, 63, 94, .10);
+    border-color: rgba(244, 63, 94, .40);
+}
+
+.versao-header:focus-visible {
+    outline: 2px solid var(--acento);
+    outline-offset: 1px;
+}
+
+/* v7.10.0: modal de histórico de versões — tamanho fixo, a lista rola
+   por dentro com scrollbar fina quase invisível (padrão do projeto PB). */
+.modal-versoes {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.lista-versoes {
+    max-height: 50vh;
+    overflow-y: auto;
+    padding: 6px 16px;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+
+.lista-versoes::-webkit-scrollbar {
+    width: 6px;
+}
+
+.lista-versoes::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.lista-versoes::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 9999px;
+}
+
+.release {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.release:last-child {
+    border-bottom: 0;
+}
+
+.release-cab {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.release-cab b {
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: .85rem;
+    color: var(--acento-forte);
+}
+
+.release-data {
+    font-size: .75rem;
+    color: var(--texto-mudo);
+}
+
+.release ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: .85rem;
+    color: var(--texto-fraco);
+    line-height: 1.45;
+}
+
+.versoes-rodape {
+    display: flex;
+    justify-content: flex-end;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
 }
 
 .carrossel .cards-carrossel {

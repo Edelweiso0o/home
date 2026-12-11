@@ -30,7 +30,7 @@
                 </div>
             </div>
             <div class="header-right">
-                <span id="versaoApp" class="versao-header" title=""></span>
+                <span id="versaoApp" class="versao-header" title="" role="button" tabindex="0"></span>
                 <button type="button" class="btn btn-ghost btn-mini" id="btnAbrirFiltros" aria-expanded="false" aria-controls="painelFiltros">
                     <i class="fa-solid fa-filter"></i> Filtros
                 </button>
@@ -95,6 +95,20 @@
                     <select id="filtroAgoraMes">
                         <option value="">Qualquer mês</option>
                     </select>
+                </div>
+                <div class="campo-filtro">
+                    <label for="filtroAgoraTemporada">Temporada</label>
+                    <select id="filtroAgoraTemporada">
+                        <option value="">Todas as temporadas</option>
+                    </select>
+                </div>
+                <div class="campo-filtro">
+                    <label for="filtroAgoraDataInicio">Data inicial</label>
+                    <input type="date" id="filtroAgoraDataInicio">
+                </div>
+                <div class="campo-filtro">
+                    <label for="filtroAgoraDataFim">Data final</label>
+                    <input type="date" id="filtroAgoraDataFim">
                 </div>
                 <div class="campo-filtro">
                     <label for="filtroAgoraOrdem">Ordem</label>
@@ -362,6 +376,22 @@
             </div>
             <div class="modal-body modal-body-1">
                 <div id="epsConteudo"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ Modal: histórico de versões (clique no rótulo) ============ -->
+    <div class="modal-overlay" id="modalVersao" hidden>
+        <div class="modal modal-versoes" role="dialog" aria-modal="true" aria-labelledby="versaoTitulo">
+            <div class="modal-header">
+                <h2 id="versaoTitulo"><i class="fa-solid fa-list-check"></i> Histórico de versões</h2>
+                <button type="button" class="btn-icon" id="btnFecharVersao" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="lista-versoes" id="listaVersoes"></div>
+            <div class="versoes-rodape">
+                <button type="button" class="btn btn-ghost btn-mini" id="btnFecharVersao2">Fechar</button>
             </div>
         </div>
     </div>
