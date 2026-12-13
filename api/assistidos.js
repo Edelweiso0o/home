@@ -438,6 +438,43 @@ async function apagarLinhas(sheets, spreadsheetId, aba, linhas) {
   });
 }
 
+// v7.17.0: autoajuste de largura, mesmo caminho da API da limpeza:
+// autofit na coluna INTEIRA -> le a largura que o Sheets calculou ->
+// reaplica com a folga. Quem manda e o autoResizeDimensions (o mesmo
+// do duplo clique no separador de coluna); medir texto na mao nao bate.
+async function autoajustarColunas(sheets, spreadsheetId, sheetId, startColumnIndex, endColumnIndex, folga) {
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: { requests: [{
+      autoResizeDimensions: {
+        dimensions: { sheetId, dimension: 'COLUMNS', startIndex: startColumnIndex, endIndex: endColumnIndex },
+      },
+    }] },
+  });
+  const meta = await sheets.spreadsheets.get({
+    spreadsheetId,
+    includeGridData: true,
+    fields: 'sheets(properties(sheetId),data(columnMetadata(pixelSize)))',
+  });
+  const aba = (meta.data.sheets || []).find(sh => sh.properties && sh.properties.sheetId === sheetId);
+  const cols = (aba && aba.data && aba.data[0] && aba.data[0].columnMetadata) || [];
+  const requests = [];
+  for (let i = startColumnIndex; i < endColumnIndex; i++) {
+    const largura = parseInt(cols[i] && cols[i].pixelSize, 10);
+    if (!Number.isFinite(largura) || largura <= 0) continue;
+    requests.push({
+      updateDimensionProperties: {
+        range: { sheetId, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 },
+        properties: { pixelSize: Math.round(largura * (1 + folga)) },
+        fields: 'pixelSize',
+      },
+    });
+  }
+  if (requests.length) {
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+  }
+}
+
 // ------------------------------------------------------------ regras
 
 // v7.3.0 — normalização de título para detectar obra duplicada.
@@ -1005,6 +1042,20 @@ export default async function handler(req, res) {
       });
       if (requests.length) {
         await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+      }
+
+      // Largura das colunas (teste): autofit pela coluna inteira + folga.
+      // Colunas da tabela (a partir da B); a coluna A vazia nao mexe.
+      const larguraCfg = dados.largura || {};
+      if (larguraCfg.aplicar) {
+        let folgaPct = parseFloat(larguraCfg.folgaPct);
+        if (!Number.isFinite(folgaPct)) folgaPct = 5;
+        folgaPct = Math.min(100, Math.max(0, folgaPct));
+        for (const t of tabelas) {
+          const sheetId = idDaAba[t.aba];
+          if (sheetId === undefined) continue;
+          await autoajustarColunas(sheets, spreadsheetId, sheetId, 1, t.colunas + 1, folgaPct / 100);
+        }
       }
       return res.status(200).json({ status: 'success' });
     }

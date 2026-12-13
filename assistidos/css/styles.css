@@ -2370,3 +2370,14 @@ body {
     border: 1px solid rgba(255,255,255,.25); cursor: pointer;
 }
 .paleta-cores button:hover { transform: scale(1.15); }
+
+/* v7.17.0: largura das colunas + respiro nos botões do modal */
+.linha-largura { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.linha-largura .borda-nome { display: flex; align-items: center; gap: 7px; font-size: .9rem; color: var(--texto); cursor: pointer; }
+.largura-folga { display: flex; align-items: center; gap: 5px; font-size: .9rem; color: var(--texto); }
+.largura-folga input {
+    width: 64px; background: var(--card); color: var(--texto);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 8px; font-size: .88rem; color-scheme: dark;
+}
+.modal-formatar .versoes-rodape { gap: 10px; padding: 14px 16px; }

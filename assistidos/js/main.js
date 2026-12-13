@@ -1640,12 +1640,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.16.0';
-    var VERSAO_DATA = '2026-12-13T04:06:00-03:00';
+    var VERSAO = '7.17.0';
+    var VERSAO_DATA = '2026-12-13T05:33:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.17.0', data: '13/12/2026', topicos: [
+            'Modal Formatar planilha ganhou autoajuste de largura das colunas (autofit pela coluna inteira + folga em %, padrão 5%). O modal não fecha mais ao aplicar.'
+        ] },
         { versao: '7.16.0', data: '13/12/2026', topicos: [
             'Planilha com linha 1 e coluna A vazias: a tabela começa no B2 (migração automática e única na primeira execução).'
         ] },
@@ -1819,7 +1822,8 @@
         textoCabecalho:  { aplicar: true,  cor: '#ffffff' },
         textoCorpo:      { aplicar: false, cor: '#000000' },
         alinhCabecalho:  { h: 'CENTER', v: 'MIDDLE' },
-        alinhCorpo:      { h: 'CENTER', v: 'MIDDLE' }
+        alinhCorpo:      { h: 'CENTER', v: 'MIDDLE' },
+        largura:         { aplicar: true, folga: 5 }
     };
     function aplicarPadraoFormatar() {
         Object.keys(PADRAO_FORMATAR).forEach(function (chave) {
@@ -1834,6 +1838,8 @@
             if (elH) elH.value = cfg.h;
             var elV = document.getElementById(chave + 'V');
             if (elV) elV.value = cfg.v;
+            var elFolga = document.getElementById(chave + 'Folga');
+            if (elFolga) elFolga.value = cfg.folga;
         });
         fecharPaleta();
     }
@@ -1891,10 +1897,14 @@
             alinhamento: {
                 cabecalho: lerAlinhamento('alinhCabecalho'),
                 corpo: lerAlinhamento('alinhCorpo')
+            },
+            largura: {
+                aplicar: document.getElementById('larguraAplicar').checked,
+                folgaPct: parseFloat(document.getElementById('larguraFolga').value)
             }
         }).then(function () {
-            fecharModalFormatar();
-            avisar('Formatação aplicada nas 3 abas da planilha.');
+            // v7.17.0: nao fecha o modal apos aplicar (testes em sequencia).
+            if (aviso) { aviso.textContent = 'Formatação aplicada nas 3 abas da planilha.'; aviso.className = 'aviso-no-modal'; aviso.hidden = false; }
         }).catch(function (e) {
             if (aviso) { aviso.textContent = 'Não deu para aplicar: ' + e.message; aviso.className = 'aviso-no-modal erro'; aviso.hidden = false; }
         }).then(function () {
