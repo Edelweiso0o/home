@@ -810,6 +810,83 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: 'success', obra: obra ? obraParaTela(obra, epsDepois, mapaTemporadas) : null, resumo: resumoDe(obrasFinais, epsDepois) });
     }
 
+    // ---- formatar bordas da planilha (v7.14.0, fase de teste) ----
+    // Modelo do dono, o mesmo já usado na API da limpeza:
+    //   externa   -> MEDIA (SOLID_MEDIUM), preta
+    //   interna   -> FINA (SOLID), laranja
+    //   cabecalho -> FINA (SOLID), preta (interna e embaixo)
+    // No modal ele pode trocar espessura/cor de cada parte ou não
+    // aplicar a parte; estilo NONE remove a borda daquela parte.
+    // Ordem: externa -> interna do corpo -> cabecalho por ultimo,
+    // sobrescrevendo a interna na faixa do cabecalho.
+    if (acao === 'formatarBordas') {
+      const ESTILOS = ['NONE', 'DOTTED', 'DASHED', 'SOLID', 'SOLID_MEDIUM', 'SOLID_THICK', 'DOUBLE'];
+      const parteBorda = (parte) => {
+        if (!parte || !parte.aplicar) return null;
+        const estilo = ESTILOS.includes(parte.estilo) ? parte.estilo : 'SOLID';
+        const m = /^#([0-9a-f]{6})$/i.exec(texto(parte.cor));
+        const cor = m ? {
+          red: parseInt(m[1].slice(0, 2), 16) / 255,
+          green: parseInt(m[1].slice(2, 4), 16) / 255,
+          blue: parseInt(m[1].slice(4, 6), 16) / 255,
+        } : { red: 0, green: 0, blue: 0 };
+        return { style: estilo, color: cor };
+      };
+      const entrada = dados.bordas || {};
+      const bordaExterna = parteBorda(entrada.externa);
+      const bordaInterna = parteBorda(entrada.interna);
+      const bordaCabecalho = parteBorda(entrada.cabecalho);
+      if (!bordaExterna && !bordaInterna && !bordaCabecalho) {
+        return res.status(400).json({ status: 'error', message: 'Nenhuma parte marcada para aplicar.' });
+      }
+
+      const meta = await sheets.spreadsheets.get({ spreadsheetId });
+      const idDaAba = {};
+      (meta.data.sheets || []).forEach(sh => {
+        if (sh.properties) idDaAba[sh.properties.title] = sh.properties.sheetId;
+      });
+      const linhasTemporadas = Object.values(mapaTemporadas || {})
+        .reduce((soma, porTemp) => soma + Object.keys(porTemp || {}).length, 0);
+      const tabelas = [
+        { aba: ABA_OBRAS, linhas: obras.length + 1, colunas: OBRAS_COLS.length },
+        { aba: ABA_EPS, linhas: eps.length + 1, colunas: EPS_COLS.length },
+        { aba: ABA_TEMPORADAS, linhas: linhasTemporadas + 1, colunas: TEMPORADAS_COLS.length },
+      ];
+
+      const requests = [];
+      tabelas.forEach(t => {
+        const sheetId = idDaAba[t.aba];
+        if (sheetId === undefined) return;
+        const faixa = {
+          sheetId, startRowIndex: 0, endRowIndex: t.linhas,
+          startColumnIndex: 0, endColumnIndex: t.colunas,
+        };
+        if (bordaExterna) {
+          requests.push({ updateBorders: {
+            range: faixa,
+            top: bordaExterna, bottom: bordaExterna,
+            left: bordaExterna, right: bordaExterna,
+          } });
+        }
+        if (bordaInterna && t.linhas > 1) {
+          requests.push({ updateBorders: {
+            range: { ...faixa, startRowIndex: 1 },
+            innerHorizontal: bordaInterna, innerVertical: bordaInterna,
+          } });
+        }
+        if (bordaCabecalho) {
+          requests.push({ updateBorders: {
+            range: { ...faixa, endRowIndex: 1 },
+            bottom: bordaCabecalho, innerVertical: bordaCabecalho,
+          } });
+        }
+      });
+      if (requests.length) {
+        await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+      }
+      return res.status(200).json({ status: 'success' });
+    }
+
     return res.status(400).json({ status: 'error', message: 'Ação desconhecida.' });
   } catch (e) {
     console.error('[assistidos]', e);

@@ -122,6 +122,9 @@
                 <button type="button" class="btn btn-ghost btn-mini" id="btnLimparAgora">
                     <i class="fa-solid fa-xmark"></i> limpar
                 </button>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnFormatarPlanilha">
+                    <i class="fa-solid fa-border-all"></i> Formatar planilha
+                </button>
             </div>
         </aside>
 
@@ -392,6 +395,67 @@
             <div class="lista-versoes" id="listaVersoes"></div>
             <div class="versoes-rodape">
                 <button type="button" class="btn btn-ghost btn-mini" id="btnFecharVersao2">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ============ Modal: formatar planilha (bordas, fase de teste) ============ -->
+    <div class="modal-overlay" id="modalFormatar" hidden>
+        <div class="modal modal-formatar" role="dialog" aria-modal="true" aria-labelledby="formatarTitulo">
+            <div class="modal-header">
+                <h2 id="formatarTitulo"><i class="fa-solid fa-border-all"></i> Formatar planilha</h2>
+                <button type="button" class="btn-icon" id="btnFecharFormatar" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="formatar-corpo">
+                <p class="formatar-nota">Bordas das 3 abas (obras, episodios e temporadas). Desmarcado não mexe; "Nenhuma" remove a borda daquela parte.</p>
+                    <div class="linha-borda">
+                        <label class="borda-nome"><input type="checkbox" id="bordaExternaAplicar" checked> Externa</label>
+                        <select id="bordaExternaEstilo" aria-label="Espessura da borda externa">
+                                <option value="NONE">Nenhuma (remover)</option>
+                                <option value="DOTTED">Pontilhada</option>
+                                <option value="DASHED">Tracejada</option>
+                                <option value="SOLID">Fina</option>
+                                <option value="SOLID_MEDIUM" selected>Média</option>
+                                <option value="SOLID_THICK">Grossa</option>
+                                <option value="DOUBLE">Dupla</option>
+                        </select>
+                        <input type="color" id="bordaExternaCor" value="#000000" aria-label="Cor da borda externa">
+                    </div>
+                    <div class="linha-borda">
+                        <label class="borda-nome"><input type="checkbox" id="bordaInternaAplicar" checked> Interna</label>
+                        <select id="bordaInternaEstilo" aria-label="Espessura da borda interna">
+                                <option value="NONE">Nenhuma (remover)</option>
+                                <option value="DOTTED">Pontilhada</option>
+                                <option value="DASHED">Tracejada</option>
+                                <option value="SOLID" selected>Fina</option>
+                                <option value="SOLID_MEDIUM">Média</option>
+                                <option value="SOLID_THICK">Grossa</option>
+                                <option value="DOUBLE">Dupla</option>
+                        </select>
+                        <input type="color" id="bordaInternaCor" value="#ff6b00" aria-label="Cor da borda interna">
+                    </div>
+                    <div class="linha-borda">
+                        <label class="borda-nome"><input type="checkbox" id="bordaCabecalhoAplicar" checked> Cabeçalho</label>
+                        <select id="bordaCabecalhoEstilo" aria-label="Espessura da borda cabeçalho">
+                                <option value="NONE">Nenhuma (remover)</option>
+                                <option value="DOTTED">Pontilhada</option>
+                                <option value="DASHED">Tracejada</option>
+                                <option value="SOLID" selected>Fina</option>
+                                <option value="SOLID_MEDIUM">Média</option>
+                                <option value="SOLID_THICK">Grossa</option>
+                                <option value="DOUBLE">Dupla</option>
+                        </select>
+                        <input type="color" id="bordaCabecalhoCor" value="#000000" aria-label="Cor da borda cabeçalho">
+                    </div>
+                <p class="formatar-nota">Cabeçalho: só a interna e a de baixo.</p>
+                <p class="aviso-no-modal" id="avisoFormatar" hidden></p>
+            </div>
+            <div class="versoes-rodape">
+                <button type="button" class="btn btn-ghost btn-mini" id="btnCancelarFormatar">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-mini" id="btnAplicarFormatar">Aplicar</button>
             </div>
         </div>
     </div>

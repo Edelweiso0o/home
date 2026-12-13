@@ -1640,12 +1640,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.13.0';
-    var VERSAO_DATA = '2026-12-11T07:01:30-03:00';
+    var VERSAO = '7.14.0';
+    var VERSAO_DATA = '2026-12-13T02:50:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.14.0', data: '13/12/2026', topicos: [
+            'Novo botão "Formatar planilha" na barra lateral: modal de teste das bordas das 3 abas, com espessura e cor de cada parte (externa, interna e cabeçalho) e opção de remover.'
+        ] },
         { versao: '7.13.0', data: '11/12/2026', topicos: [
             'Ao anotar um episódio, a série sobe para primeiro na hora, sem precisar recarregar a página.',
             'Opções de ordem renomeadas: "Progresso (%)" e "Mais episódios assistidos".',
@@ -1756,6 +1759,50 @@
         if (elModalVersao) elModalVersao.hidden = true;
     }
 
+    // v7.14.0: modal Formatar planilha — fase de teste das bordas.
+    // Ele escolhe espessura/cor de cada parte, clica em Aplicar e a API
+    // formata as 3 abas. Depois dos testes, vira automático no código.
+    var elModalFormatar = document.getElementById('modalFormatar');
+    function abrirModalFormatar() {
+        var aviso = document.getElementById('avisoFormatar');
+        if (aviso) aviso.hidden = true;
+        if (elModalFormatar) elModalFormatar.hidden = false;
+    }
+    function fecharModalFormatar() {
+        if (elModalFormatar) elModalFormatar.hidden = true;
+    }
+    function lerParteBorda(parte) {
+        return {
+            aplicar: document.getElementById('borda' + parte + 'Aplicar').checked,
+            estilo: document.getElementById('borda' + parte + 'Estilo').value,
+            cor: document.getElementById('borda' + parte + 'Cor').value
+        };
+    }
+    function aplicarBordas() {
+        var btn = document.getElementById('btnAplicarFormatar');
+        var aviso = document.getElementById('avisoFormatar');
+        var bordas = {
+            externa: lerParteBorda('Externa'),
+            interna: lerParteBorda('Interna'),
+            cabecalho: lerParteBorda('Cabecalho')
+        };
+        if (!bordas.externa.aplicar && !bordas.interna.aplicar && !bordas.cabecalho.aplicar) {
+            if (aviso) { aviso.textContent = 'Marque pelo menos uma parte para aplicar.'; aviso.className = 'aviso-no-modal erro'; aviso.hidden = false; }
+            return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Aplicando...';
+        reqAPI('POST', { acao: 'formatarBordas', bordas: bordas }).then(function () {
+            fecharModalFormatar();
+            avisar('Bordas aplicadas nas 3 abas da planilha.');
+        }).catch(function (e) {
+            if (aviso) { aviso.textContent = 'Não deu para aplicar: ' + e.message; aviso.className = 'aviso-no-modal erro'; aviso.hidden = false; }
+        }).then(function () {
+            btn.disabled = false;
+            btn.textContent = 'Aplicar';
+        });
+    }
+
     function ocupadoBotao(btn, sim) {
         if (!btn) return;
         btn.disabled = !!sim;
@@ -1798,6 +1845,14 @@
     if (btnFecharVersao) btnFecharVersao.addEventListener('click', fecharModalVersao);
     var btnFecharVersao2 = document.getElementById('btnFecharVersao2');
     if (btnFecharVersao2) btnFecharVersao2.addEventListener('click', fecharModalVersao);
+    var btnFormatarPlanilha = document.getElementById('btnFormatarPlanilha');
+    if (btnFormatarPlanilha) btnFormatarPlanilha.addEventListener('click', abrirModalFormatar);
+    var btnFecharFormatar = document.getElementById('btnFecharFormatar');
+    if (btnFecharFormatar) btnFecharFormatar.addEventListener('click', fecharModalFormatar);
+    var btnCancelarFormatar = document.getElementById('btnCancelarFormatar');
+    if (btnCancelarFormatar) btnCancelarFormatar.addEventListener('click', fecharModalFormatar);
+    var btnAplicarFormatar = document.getElementById('btnAplicarFormatar');
+    if (btnAplicarFormatar) btnAplicarFormatar.addEventListener('click', aplicarBordas);
     var btnCarrosselEsq = document.getElementById('btnCarrosselEsq');
     var btnCarrosselDir = document.getElementById('btnCarrosselDir');
     if (btnCarrosselEsq) btnCarrosselEsq.addEventListener('click', function () { moverCarrossel(-1, obrasDoMes().length); });
@@ -1891,6 +1946,7 @@
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
+        if (elModalFormatar && !elModalFormatar.hidden) fecharModalFormatar();
         if (elModalVersao && !elModalVersao.hidden) fecharModalVersao();
         else if (elModalMeta && !elModalMeta.hidden) fecharModalMeta();
         else if (!elModalAnotar.hidden) fecharAnotar();

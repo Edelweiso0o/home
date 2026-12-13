@@ -2326,3 +2326,18 @@ body {
    - #epsConteudo .linha-ep-cab span { display: inline !important }: precisa vencer
      #epsConteudo .linha-ep-cab span:nth-child(3)/(7) { display: none }
      (especificidade maior). */
+/* v7.14.0: modal Formatar planilha (bordas, fase de teste) */
+.modal-formatar { max-width: 460px; }
+.formatar-corpo { padding: 6px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.formatar-nota { margin: 0; font-size: .82rem; color: var(--texto-mudo); }
+.linha-borda { display: grid; grid-template-columns: 118px 1fr 52px; gap: 10px; align-items: center; }
+.linha-borda .borda-nome { display: flex; align-items: center; gap: 7px; font-size: .9rem; color: var(--texto); cursor: pointer; }
+.linha-borda select {
+    background: var(--card); color: var(--texto);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 8px; font-size: .88rem; color-scheme: dark;
+}
+.linha-borda input[type="color"] {
+    width: 52px; height: 34px; padding: 2px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+}
