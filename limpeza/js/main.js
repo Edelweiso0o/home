@@ -1,12 +1,16 @@
 const API_URL = "/api/limpeza";
 
 // ---- versão do app (atualizada a cada release) ----
-const VERSAO = '2.8.0';
-const VERSAO_DATA = '2026-12-13T10:10:46-03:00';
+const VERSAO = '2.9.0';
+const VERSAO_DATA = '2026-12-13T10:41:47-03:00';
 
 // Histórico de versões em topicos, igual ao CHANGELOG do projeto.
 // A versão mais nova fica no topo; a lista rola dentro do modal.
 const HISTORICO_VERSOES = [
+    { versao: '2.9.0', data: '13/12/2026', topicos: [
+        'No Repetir Missão dá para selecionar mais de uma missão de uma vez: clica para marcar/desmarcar, a busca não perde a seleção, e o botão Repetir selecionadas repete todas.',
+        'As repetidas são salvas uma por vez, aguardando cada salvamento, para os IDs saírem sequenciais sem colidir.'
+    ] },
     { versao: '2.8.0', data: '13/12/2026', topicos: [
         'Ao iniciar uma missão, a lista rola de volta para o topo: a missão em andamento fica em primeiro e você vê ela iniciando, mesmo se estava lá no fim da lista.'
     ] },
@@ -1270,6 +1274,41 @@ async function cadastrarMissao(event) {
     });
 }
 
+// Selecao multipla do modal Repetir Missao: chave "tituloBase|comodo"
+// -> { titulo, comodo }. A busca filtra a lista sem perder a selecao.
+let duplicarSelecionadas = new Map();
+let listaDuplicarAtual = [];
+
+function chaveDuplicar(tituloBase, comodo) {
+    return String(tituloBase || '').trim().toLowerCase() + '|' + String(comodo || '').trim().toLowerCase();
+}
+
+function atualizarContadorDuplicar() {
+    const n = duplicarSelecionadas.size;
+    const contador = document.getElementById('contadorDuplicarSelecionadas');
+    if (contador) contador.textContent = n + (n === 1 ? ' selecionada' : ' selecionadas');
+    const btn = document.getElementById('btnRepetirSelecionadas');
+    if (btn) btn.disabled = n === 0;
+}
+
+function alternarSelecaoDuplicar(indice) {
+    const m = listaDuplicarAtual[indice];
+    if (!m) return;
+    const chave = chaveDuplicar(m._tituloBase, m.comodo);
+    if (duplicarSelecionadas.has(chave)) {
+        duplicarSelecionadas.delete(chave);
+    } else {
+        duplicarSelecionadas.set(chave, { titulo: m._tituloBase, comodo: m.comodo || '' });
+    }
+    // Redesenha mantendo a posicao da rolagem da lista.
+    const container = document.getElementById('listaOpcoesDuplicar');
+    const rolagem = container ? container.scrollTop : 0;
+    const campo = document.getElementById('buscaDuplicar');
+    renderizarListaDuplicar(campo ? campo.value : '');
+    if (container) container.scrollTop = rolagem;
+    atualizarContadorDuplicar();
+}
+
 function abrirModalDuplicarRapido() {
     const modal = document.getElementById('modalDuplicarRapido');
     const container = document.getElementById('listaOpcoesDuplicar');
@@ -1278,7 +1317,9 @@ function abrirModalDuplicarRapido() {
     const campo = document.getElementById('buscaDuplicar');
     if (campo) campo.value = '';
 
+    duplicarSelecionadas.clear();
     renderizarListaDuplicar('');
+    atualizarContadorDuplicar();
     modal.classList.remove('hidden');
 }
 
@@ -1302,18 +1343,27 @@ function renderizarListaDuplicar(termo) {
         });
 
     const lista = filtrarPorBusca(Object.values(unicasBase), termo, ['_tituloBase', 'comodo']);
+    listaDuplicarAtual = lista;
     if (lista.length === 0) {
         container.innerHTML = `<p class="text-xs text-purple-300/50 p-3 text-center">Nenhuma missão encontrada.</p>`;
     } else {
-        container.innerHTML = lista.map(m => `
-            <div onclick="duplicarMissaoPorTitulo('${String(m._tituloBase).replace(/'/g, "\\'")}', '${String(m.comodo || '').replace(/'/g, "\\'")}')" class="bg-[#090614] border border-purple-900/60 p-3 rounded-xl hover:border-purple-500 cursor-pointer transition flex justify-between items-center">
+        container.innerHTML = lista.map((m, indice) => {
+            const selecionada = duplicarSelecionadas.has(chaveDuplicar(m._tituloBase, m.comodo));
+            const caixa = selecionada
+                ? 'bg-purple-600/10 border-purple-500'
+                : 'bg-[#090614] border-purple-900/60 hover:border-purple-500';
+            const selo = selecionada
+                ? '<span class="text-xs bg-purple-600 text-white px-2.5 py-1 rounded-lg font-mono-code shrink-0"><i class="fa-solid fa-check mr-1"></i> Selecionada</span>'
+                : '<span class="text-xs bg-purple-600/20 text-purple-300 px-2.5 py-1 rounded-lg font-mono-code shrink-0"><i class="fa-solid fa-plus mr-1"></i> Repetir</span>';
+            return `
+            <div onclick="alternarSelecaoDuplicar(${indice})" class="${caixa} border p-3 rounded-xl cursor-pointer transition flex justify-between items-center">
                 <div>
-                    <h4 class="font-bold text-xs text-white">${m._tituloBase}</h4>
-                    <p class="text-[10px] text-purple-300/60">${m.comodo} • tempo missão: ${tempoReferenciaMissao(m)} min</p>
+                    <h4 class="font-bold text-xs text-white">${escHtml(m._tituloBase)}</h4>
+                    <p class="text-[10px] text-purple-300/60">${escHtml(m.comodo)} • tempo missão: ${tempoReferenciaMissao(m)} min</p>
                 </div>
-                <span class="text-xs bg-purple-600/20 text-purple-300 px-2.5 py-1 rounded-lg font-mono-code"><i class="fa-solid fa-plus mr-1"></i> Repetir</span>
-            </div>
-        `).join('');
+                ${selo}
+            </div>`;
+        }).join('');
     }
 }
 
@@ -1327,8 +1377,30 @@ function fecharModalDuplicarRapido() {
     if (modal) modal.classList.add('hidden');
 }
 
-async function duplicarMissaoPorTitulo(tituloOriginal, comodoOriginal) {
+async function repetirMissoesSelecionadas() {
+    if (duplicarSelecionadas.size === 0) return;
+    const selecionadas = Array.from(duplicarSelecionadas.values());
     fecharModalDuplicarRapido();
+
+    // Uma por vez, aguardando cada salvamento: o ID definitivo e gerado
+    // pelo servidor (maior ID da planilha + 1), entao salvar em paralelo
+    // faria as repetidas nascerem com o mesmo ID.
+    let repetidas = 0;
+    for (let i = 0; i < selecionadas.length; i++) {
+        const ok = await duplicarMissaoPorTitulo(selecionadas[i].titulo, selecionadas[i].comodo, { emLote: true, indice: i });
+        if (ok) repetidas++;
+    }
+
+    if (repetidas > 0) {
+        mostrarNotificacao("Sucesso", repetidas === 1 ? "1 missão repetida" : `${repetidas} missões repetidas`, "sucesso", 2500);
+    }
+    if (repetidas < selecionadas.length) {
+        mostrarNotificacao("Aviso", "Alguma missão selecionada não foi encontrada para repetir.", "erro", 3000);
+    }
+}
+
+async function duplicarMissaoPorTitulo(tituloOriginal, comodoOriginal, opcoes = {}) {
+    if (!opcoes.emLote) fecharModalDuplicarRapido();
 
     const hojeStr = obterDataHojeStr();
     const alvoLower = String(tituloOriginal || '').trim().toLowerCase();
@@ -1343,8 +1415,8 @@ async function duplicarMissaoPorTitulo(tituloOriginal, comodoOriginal) {
         return base === alvoLower;
     });
     if (!missaoRef) {
-        mostrarNotificacao("Aviso", "Missão de hoje não encontrada para repetir.", "erro", 2500);
-        return;
+        if (!opcoes.emLote) mostrarNotificacao("Aviso", "Missão de hoje não encontrada para repetir.", "erro", 2500);
+        return false;
     }
 
     // --- Separar titulo base do sufixo romano ---
@@ -1407,7 +1479,8 @@ async function duplicarMissaoPorTitulo(tituloOriginal, comodoOriginal) {
     const tituloNovo = `${baseRef} ${proximoSufixo}`;
 
     const novaMissaoDuplicada = {
-        id: Date.now(),
+        // ID local unico mesmo repetindo varias no mesmo instante.
+        id: Date.now() + (opcoes.indice || 0),
         data: hojeStr,
         titulo: tituloNovo,
         comodo: missaoRef.comodo,
@@ -1424,15 +1497,18 @@ async function duplicarMissaoPorTitulo(tituloOriginal, comodoOriginal) {
     missoes.push(novaMissaoDuplicada);
     salvarDadosLocalStorage();
     renderizarVisaoAtual();
-    mostrarNotificacao("Sucesso", `Missão repetida: ${tituloNovo}`, "sucesso", 2000);
+    if (!opcoes.emLote) mostrarNotificacao("Sucesso", `Missão repetida: ${tituloNovo}`, "sucesso", 2000);
 
-    sincronizarComServidorEmSegundoPlano('adicionarMissao', { ...novaMissaoDuplicada, repeticao: true }).then(resposta => {
+    const sincronizacao = sincronizarComServidorEmSegundoPlano('adicionarMissao', { ...novaMissaoDuplicada, repeticao: true }).then(resposta => {
         if (resposta && resposta.status === 'success' && resposta.id) {
             novaMissaoDuplicada.id = resposta.id;
             salvarDadosLocalStorage();
             renderizarVisaoAtual();
         }
     });
+    // Em lote, espera este salvamento terminar antes da proxima repetida.
+    if (opcoes.emLote) await sincronizacao;
+    return true;
 }
 
 function carregarUltimasPreferenciasSelects() {

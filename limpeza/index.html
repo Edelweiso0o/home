@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="js/tailwind-cdn.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=2.8.0">
+    <link rel="stylesheet" href="css/styles.css?v=2.9.0">
 </head>
 <body class="bg-[#0f0b1e] text-slate-100 h-screen overflow-hidden flex flex-col justify-between selection:bg-purple-500 selection:text-slate-900 relative">
 
@@ -40,7 +40,7 @@
                 <div>
                     <div class="flex items-center space-x-2">
                         <h1 class="text-base font-black uppercase tracking-wider text-white">CleanQuest <span class="text-purple-400">HQ</span></h1>
-                        <span id="versaoApp" class="versao-header bg-purple-600/30 text-purple-300 border border-purple-500/40 text-[10px] font-bold px-2 py-0.5 rounded-md font-mono-code" title="" role="button" tabindex="0" onclick="abrirModalVersao()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirModalVersao();}">v2.8.0</span>
+                        <span id="versaoApp" class="versao-header bg-purple-600/30 text-purple-300 border border-purple-500/40 text-[10px] font-bold px-2 py-0.5 rounded-md font-mono-code" title="" role="button" tabindex="0" onclick="abrirModalVersao()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirModalVersao();}">v2.9.0</span>
                     </div>
                     <p class="text-[11px] text-purple-300/70 font-mono-code">Missões da casa · ponto · descanso</p>
                 </div>
@@ -504,9 +504,16 @@
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
-            <p class="text-xs text-purple-300/70">Selecione qual tarefa você deseja realizar novamente hoje:</p>
+            <p class="text-xs text-purple-300/70">Selecione as tarefas que você deseja realizar novamente hoje (pode marcar mais de uma):</p>
             <input type="text" id="buscaDuplicar" oninput="filtrarListaDuplicar()" placeholder="Pesquisar por título ou cômodo..." class="w-full bg-[#090614] border border-purple-900/80 rounded-xl px-3 py-2 text-xs text-white placeholder-purple-400/40">
             <div id="listaOpcoesDuplicar" class="space-y-2 overflow-y-auto flex-grow min-h-0 pr-1"></div>
+            <div class="flex items-center justify-between border-t border-purple-900/50 pt-3 shrink-0">
+                <span id="contadorDuplicarSelecionadas" class="text-xs text-purple-300/70 font-mono-code w-32">0 selecionadas</span>
+                <div class="flex space-x-2">
+                    <button type="button" onclick="fecharModalDuplicarRapido()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-[#090614] text-purple-300 border border-purple-900/60 hover:bg-purple-950/30 transition">Cancelar</button>
+                    <button type="button" id="btnRepetirSelecionadas" onclick="repetirMissoesSelecionadas()" disabled class="px-4 py-2 rounded-xl text-xs font-mono-code bg-purple-600 hover:bg-purple-500 text-white transition shadow-md disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-plus mr-1"></i> Repetir selecionadas</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -622,7 +629,7 @@
         </div>
     </div>
 
-    <script src="js/main.js?v=2.8.0"></script>
+    <script src="js/main.js?v=2.9.0"></script>
 
     <!-- Modal Ajuste de Tempo da Missão -->
     <div id="modalAjusteTempo" class="fixed inset-0 w-screen h-screen bg-[#090614]/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
