@@ -1561,18 +1561,16 @@
         document.getElementById('epsSub').textContent =
             eps.length + (item.epTotal ? ' de ' + item.epTotal : '') + ' episódios · ' + fmtHoras(minutosObra(item)) + ' assistidas';
 
-        var acoesHTML = '<div class="acoes-modal-linha">' +
-            '<button type="button" class="btn btn-check" data-acao="anotar" data-id="' + escaparHTML(item.id) + '">' +
-                '<i class="fa-solid fa-circle-plus"></i> Anotar episódio' +
-            '</button>' +
-        '</div>';
-
+        // v7.19.0: sem botão Anotar; cabeçalho fixo e scrollbar só no
+        // corpo da tabela.
         var listaHTML = eps.length
             ? '<div class="linha-ep linha-ep-cab"><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
-              eps.map(function (e) { return linhaEpHTML({ obra: item, ep: e }, false); }).join('')
+              '<div class="eps-corpo">' +
+              eps.map(function (e) { return linhaEpHTML({ obra: item, ep: e }, false); }).join('') +
+              '</div>'
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
 
-        document.getElementById('epsConteudo').innerHTML = acoesHTML + listaHTML;
+        document.getElementById('epsConteudo').innerHTML = listaHTML;
     }
 
     // ---- achar / editar / excluir um episódio pelo id do registro ----
@@ -1622,12 +1620,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.18.0';
-    var VERSAO_DATA = '2026-12-13T06:50:00-03:00';
+    var VERSAO = '7.19.0';
+    var VERSAO_DATA = '2026-12-13T07:21:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.19.0', data: '13/12/2026', topicos: [
+            'Modal de episódios sem o botão Anotar e com scrollbar só no corpo da tabela.'
+        ] },
         { versao: '7.18.0', data: '13/12/2026', topicos: [
             'Ordem "último episódio assistido" corrigida de verdade: a posição na planilha não chegava ao site e a lista caía na ordem alfabética.',
             'Editar episódio atualiza o modal de episódios na hora; o modal ordena por data, mais recente primeiro.',

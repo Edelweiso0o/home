@@ -2370,3 +2370,46 @@ body {
     padding: 7px 8px; font-size: .88rem; color-scheme: dark;
 }
 .modal-formatar .versoes-rodape { gap: 10px; padding: 14px 16px; }
+
+/* v7.19.0: modal de episódios — scrollbar só no corpo da tabela */
+#modalEps .modal-larga {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+#modalEps .modal-body-1 {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-top: 6px;
+}
+#epsConteudo {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+#epsConteudo .linha-ep-cab {
+    position: static;
+    flex: 0 0 auto;
+    padding-right: 16px;
+}
+.eps-corpo {
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 0;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-forte) var(--bg);
+}
+.eps-corpo::-webkit-scrollbar { width: 10px; }
+.eps-corpo::-webkit-scrollbar-track { background: var(--bg); }
+.eps-corpo::-webkit-scrollbar-thumb {
+    background: var(--border-forte);
+    border-radius: 6px;
+    border: 3px solid var(--bg);
+    background-clip: content-box;
+}
+.eps-corpo::-webkit-scrollbar-thumb:hover {
+    background: var(--acento);
+    background-clip: content-box;
+}
