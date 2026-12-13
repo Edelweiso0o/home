@@ -400,7 +400,7 @@
     </div>
 
 
-    <!-- ============ Modal: formatar planilha (bordas, fase de teste) ============ -->
+    <!-- ============ Modal: formatar planilha (fase de teste) ============ -->
     <div class="modal-overlay" id="modalFormatar" hidden>
         <div class="modal modal-formatar" role="dialog" aria-modal="true" aria-labelledby="formatarTitulo">
             <div class="modal-header">
@@ -410,7 +410,8 @@
                 </button>
             </div>
             <div class="formatar-corpo">
-                <p class="formatar-nota">Bordas das 3 abas (obras, episodios e temporadas). Desmarcado não mexe; "Nenhuma" remove a borda daquela parte.</p>
+                <p class="formatar-nota">Formatação das 3 abas (obras, episodios e temporadas). Desmarcado não mexe naquela parte.</p>
+                <h3 class="formatar-secao">Bordas</h3>
                     <div class="linha-borda">
                         <label class="borda-nome"><input type="checkbox" id="bordaExternaAplicar" checked> Externa</label>
                         <select id="bordaExternaEstilo" aria-label="Espessura da borda externa">
@@ -422,7 +423,7 @@
                                 <option value="SOLID_THICK">Grossa</option>
                                 <option value="DOUBLE">Dupla</option>
                         </select>
-                        <input type="color" id="bordaExternaCor" value="#000000" aria-label="Cor da borda externa">
+                        <button type="button" class="seletor-cor" id="bordaExternaCor" data-cor="#000000" aria-label="Cor da borda externa"><span></span></button>
                     </div>
                     <div class="linha-borda">
                         <label class="borda-nome"><input type="checkbox" id="bordaInternaAplicar" checked> Interna</label>
@@ -435,7 +436,7 @@
                                 <option value="SOLID_THICK">Grossa</option>
                                 <option value="DOUBLE">Dupla</option>
                         </select>
-                        <input type="color" id="bordaInternaCor" value="#ff6b00" aria-label="Cor da borda interna">
+                        <button type="button" class="seletor-cor" id="bordaInternaCor" data-cor="#ff6b00" aria-label="Cor da borda interna"><span></span></button>
                     </div>
                     <div class="linha-borda">
                         <label class="borda-nome"><input type="checkbox" id="bordaCabecalhoAplicar" checked> Cabeçalho</label>
@@ -448,15 +449,67 @@
                                 <option value="SOLID_THICK">Grossa</option>
                                 <option value="DOUBLE">Dupla</option>
                         </select>
-                        <input type="color" id="bordaCabecalhoCor" value="#000000" aria-label="Cor da borda cabeçalho">
+                        <button type="button" class="seletor-cor" id="bordaCabecalhoCor" data-cor="#000000" aria-label="Cor da borda cabeçalho"><span></span></button>
                     </div>
-                <p class="formatar-nota">Cabeçalho: só a interna e a de baixo.</p>
+                <p class="formatar-nota">Cabeçalho: só a interna e a de baixo. "Nenhuma" remove a borda da parte.</p>
+                <h3 class="formatar-secao">Cor de fundo</h3>
+                    <div class="linha-borda">
+                        <label class="borda-nome"><input type="checkbox" id="fundoCabecalhoAplicar" checked> Cabeçalho</label>
+                        <span></span>
+                        <button type="button" class="seletor-cor" id="fundoCabecalhoCor" data-cor="#33404d" aria-label="Cor cabeçalho"><span></span></button>
+                    </div>
+                    <div class="linha-borda">
+                        <label class="borda-nome"><input type="checkbox" id="fundoCorpoAplicar"> Corpo</label>
+                        <span></span>
+                        <button type="button" class="seletor-cor" id="fundoCorpoCor" data-cor="#ffffff" aria-label="Cor corpo"><span></span></button>
+                    </div>
+                <h3 class="formatar-secao">Cor do texto</h3>
+                    <div class="linha-borda">
+                        <label class="borda-nome"><input type="checkbox" id="textoCabecalhoAplicar" checked> Cabeçalho</label>
+                        <span></span>
+                        <button type="button" class="seletor-cor" id="textoCabecalhoCor" data-cor="#ffffff" aria-label="Cor cabeçalho"><span></span></button>
+                    </div>
+                    <div class="linha-borda">
+                        <label class="borda-nome"><input type="checkbox" id="textoCorpoAplicar"> Corpo</label>
+                        <span></span>
+                        <button type="button" class="seletor-cor" id="textoCorpoCor" data-cor="#000000" aria-label="Cor corpo"><span></span></button>
+                    </div>
+                <h3 class="formatar-secao">Alinhamento</h3>
+                    <div class="linha-alinh">
+                        <span class="borda-nome">Cabeçalho</span>
+                        <select id="alinhCabecalhoH" aria-label="Alinhamento horizontal cabeçalho">
+                            <option value="LEFT">Esquerda</option>
+                            <option value="CENTER" selected>Centro</option>
+                            <option value="RIGHT">Direita</option>
+                        </select>
+                        <select id="alinhCabecalhoV" aria-label="Alinhamento vertical cabeçalho">
+                            <option value="TOP">Topo</option>
+                            <option value="MIDDLE" selected>Meio</option>
+                            <option value="BOTTOM">Baixo</option>
+                        </select>
+                    </div>
+                    <div class="linha-alinh">
+                        <span class="borda-nome">Corpo</span>
+                        <select id="alinhCorpoH" aria-label="Alinhamento horizontal corpo">
+                            <option value="LEFT">Esquerda</option>
+                            <option value="CENTER" selected>Centro</option>
+                            <option value="RIGHT">Direita</option>
+                        </select>
+                        <select id="alinhCorpoV" aria-label="Alinhamento vertical corpo">
+                            <option value="TOP">Topo</option>
+                            <option value="MIDDLE" selected>Meio</option>
+                            <option value="BOTTOM">Baixo</option>
+                        </select>
+                    </div>
+                <p class="formatar-nota">Colunas de título ficam à esquerda sempre.</p>
                 <p class="aviso-no-modal" id="avisoFormatar" hidden></p>
             </div>
             <div class="versoes-rodape">
+                <button type="button" class="btn btn-ghost btn-mini" id="btnPadraoFormatar">Padrão</button>
                 <button type="button" class="btn btn-ghost btn-mini" id="btnCancelarFormatar">Cancelar</button>
                 <button type="button" class="btn btn-primary btn-mini" id="btnAplicarFormatar">Aplicar</button>
             </div>
+            <div class="paleta-cores" id="paletaCores" hidden></div>
         </div>
     </div>
 

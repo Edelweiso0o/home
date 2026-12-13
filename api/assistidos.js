@@ -819,7 +819,7 @@ export default async function handler(req, res) {
     // aplicar a parte; estilo NONE remove a borda daquela parte.
     // Ordem: externa -> interna do corpo -> cabecalho por ultimo,
     // sobrescrevendo a interna na faixa do cabecalho.
-    if (acao === 'formatarBordas') {
+    if (acao === 'formatarPlanilha') {
       const ESTILOS = ['NONE', 'DOTTED', 'DASHED', 'SOLID', 'SOLID_MEDIUM', 'SOLID_THICK', 'DOUBLE'];
       const parteBorda = (parte) => {
         if (!parte || !parte.aplicar) return null;
@@ -836,9 +836,36 @@ export default async function handler(req, res) {
       const bordaExterna = parteBorda(entrada.externa);
       const bordaInterna = parteBorda(entrada.interna);
       const bordaCabecalho = parteBorda(entrada.cabecalho);
-      if (!bordaExterna && !bordaInterna && !bordaCabecalho) {
-        return res.status(400).json({ status: 'error', message: 'Nenhuma parte marcada para aplicar.' });
-      }
+
+      // v7.15.0: fundo, cor do texto e alinhamento (fase de teste).
+      // Padrao do modelo: fundo so do cabecalho (cinza da limpeza),
+      // texto do cabecalho branco em negrito, tudo centralizado e as
+      // colunas de titulo a esquerda.
+      const corDe = (parte) => {
+        if (!parte || !parte.aplicar) return null;
+        const m = /^#([0-9a-f]{6})$/i.exec(texto(parte.cor));
+        if (!m) return null;
+        return {
+          red: parseInt(m[1].slice(0, 2), 16) / 255,
+          green: parseInt(m[1].slice(2, 4), 16) / 255,
+          blue: parseInt(m[1].slice(4, 6), 16) / 255,
+        };
+      };
+      const fundoCab = corDe((dados.fundo || {}).cabecalho);
+      const fundoCorpo = corDe((dados.fundo || {}).corpo);
+      const textoCab = corDe((dados.texto || {}).cabecalho);
+      const textoCorpo = corDe((dados.texto || {}).corpo);
+      const alinhDe = (parte) => {
+        const H = ['LEFT', 'CENTER', 'RIGHT'];
+        const V = ['TOP', 'MIDDLE', 'BOTTOM'];
+        if (!parte) return null;
+        return {
+          h: H.includes(parte.h) ? parte.h : 'CENTER',
+          v: V.includes(parte.v) ? parte.v : 'MIDDLE',
+        };
+      };
+      const alinhCab = alinhDe((dados.alinhamento || {}).cabecalho);
+      const alinhCorpo = alinhDe((dados.alinhamento || {}).corpo);
 
       const meta = await sheets.spreadsheets.get({ spreadsheetId });
       const idDaAba = {};
@@ -848,9 +875,9 @@ export default async function handler(req, res) {
       const linhasTemporadas = Object.values(mapaTemporadas || {})
         .reduce((soma, porTemp) => soma + Object.keys(porTemp || {}).length, 0);
       const tabelas = [
-        { aba: ABA_OBRAS, linhas: obras.length + 1, colunas: OBRAS_COLS.length },
-        { aba: ABA_EPS, linhas: eps.length + 1, colunas: EPS_COLS.length },
-        { aba: ABA_TEMPORADAS, linhas: linhasTemporadas + 1, colunas: TEMPORADAS_COLS.length },
+        { aba: ABA_OBRAS, linhas: obras.length + 1, colunas: OBRAS_COLS.length, titulos: [2, 3] },
+        { aba: ABA_EPS, linhas: eps.length + 1, colunas: EPS_COLS.length, titulos: [2, 7] },
+        { aba: ABA_TEMPORADAS, linhas: linhasTemporadas + 1, colunas: TEMPORADAS_COLS.length, titulos: [] },
       ];
 
       const requests = [];
@@ -879,6 +906,51 @@ export default async function handler(req, res) {
             range: { ...faixa, endRowIndex: 1 },
             bottom: bordaCabecalho, innerVertical: bordaCabecalho,
           } });
+        }
+
+        // Fundo + texto + alinhamento, cabecalho e corpo separados.
+        const formatoFaixa = (fundo, textoCor, alinh, negrito) => {
+          const fmt = {};
+          const campos = [];
+          if (fundo) { fmt.backgroundColor = fundo; campos.push('userEnteredFormat.backgroundColor'); }
+          if (textoCor) {
+            fmt.textFormat = { foregroundColor: textoCor, bold: !!negrito };
+            campos.push('userEnteredFormat.textFormat.foregroundColor', 'userEnteredFormat.textFormat.bold');
+          }
+          if (alinh) {
+            fmt.horizontalAlignment = alinh.h;
+            fmt.verticalAlignment = alinh.v;
+            campos.push('userEnteredFormat.horizontalAlignment', 'userEnteredFormat.verticalAlignment');
+          }
+          return campos.length ? { fmt, campos: campos.join(',') } : null;
+        };
+        const fmtCab = formatoFaixa(fundoCab, textoCab, alinhCab, true);
+        if (fmtCab) {
+          requests.push({ repeatCell: {
+            range: { ...faixa, endRowIndex: 1 },
+            cell: { userEnteredFormat: fmtCab.fmt },
+            fields: fmtCab.campos,
+          } });
+        }
+        if (t.linhas > 1) {
+          const fmtCorpo = formatoFaixa(fundoCorpo, textoCorpo, alinhCorpo, false);
+          if (fmtCorpo) {
+            requests.push({ repeatCell: {
+              range: { ...faixa, startRowIndex: 1 },
+              cell: { userEnteredFormat: fmtCorpo.fmt },
+              fields: fmtCorpo.campos,
+            } });
+            // Colunas de titulo a esquerda, por cima do alinhamento do corpo.
+            if (alinhCorpo) {
+              t.titulos.forEach(col => {
+                requests.push({ repeatCell: {
+                  range: { sheetId, startRowIndex: 1, endRowIndex: t.linhas, startColumnIndex: col, endColumnIndex: col + 1 },
+                  cell: { userEnteredFormat: { horizontalAlignment: 'LEFT' } },
+                  fields: 'userEnteredFormat.horizontalAlignment',
+                } });
+              });
+            }
+          }
         }
       });
       if (requests.length) {

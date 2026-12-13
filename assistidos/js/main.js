@@ -1640,12 +1640,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.14.0';
-    var VERSAO_DATA = '2026-12-13T02:50:00-03:00';
+    var VERSAO = '7.15.0';
+    var VERSAO_DATA = '2026-12-13T03:32:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.15.0', data: '13/12/2026', topicos: [
+            'Modal Formatar planilha ganhou cor de fundo, cor do texto e alinhamento (cabeçalho e corpo separados), paleta de cores tipo Google Planilhas e botão Padrão.'
+        ] },
         { versao: '7.14.0', data: '13/12/2026', topicos: [
             'Novo botão "Formatar planilha" na barra lateral: modal de teste das bordas das 3 abas, com espessura e cor de cada parte (externa, interna e cabeçalho) e opção de remover.'
         ] },
@@ -1759,42 +1762,136 @@
         if (elModalVersao) elModalVersao.hidden = true;
     }
 
-    // v7.14.0: modal Formatar planilha — fase de teste das bordas.
-    // Ele escolhe espessura/cor de cada parte, clica em Aplicar e a API
-    // formata as 3 abas. Depois dos testes, vira automático no código.
+    // v7.14.0/v7.15.0: modal Formatar planilha — fase de teste.
+    // Ele escolhe as opções, clica em Aplicar e a API formata as 3 abas.
+    // Depois dos testes, vira automático no código.
     var elModalFormatar = document.getElementById('modalFormatar');
+
+    // Paleta de cores prontas, tipo Google Planilhas.
+    var PALETA_CORES = [
+        '#000000','#434343','#666666','#999999','#b7b7b7','#cccccc','#d9d9d9','#eeeeee','#f3f3f3','#ffffff',
+        '#980000','#ff0000','#ff9900','#ffff00','#00ff00','#00ffff','#4a86e8','#0000ff','#9900ff','#ff00ff',
+        '#e6b8af','#f4cccc','#fce5cd','#fff2cc','#d9ead3','#d0e0e3','#c9daf8','#cfe2f3','#d9d2e9','#ead1dc',
+        '#dd7e6b','#ea9999','#f9cb9c','#ffe599','#b6d7a8','#a2c4c9','#a4c2f4','#9fc5e8','#b4a7d6','#d5a6bd',
+        '#cc4125','#e06666','#f6b26b','#ffd966','#93c47d','#76a5af','#6d9eeb','#6fa8dc','#8e7cc3','#c27ba0',
+        '#a61c00','#cc0000','#e69138','#f1c232','#6aa84f','#45818e','#3c78d8','#3d85c6','#674ea7','#a64d79',
+        '#85200c','#990000','#b45f06','#bf9000','#38761d','#134f5c','#1155cc','#0b5394','#351c75','#741b47',
+        '#5b0f00','#660000','#783f04','#7f6000','#274e13','#0c343d','#1c4587','#073763','#20124d','#4c1130',
+        '#ff6b00','#33404d'
+    ];
+    var seletorCorAberto = null;
+    function pintarSeletorCor(btn) {
+        if (btn) btn.querySelector('span').style.background = btn.getAttribute('data-cor');
+    }
+    function fecharPaleta() {
+        var paleta = document.getElementById('paletaCores');
+        if (paleta) paleta.hidden = true;
+        seletorCorAberto = null;
+    }
+    function abrirPaleta(btn) {
+        var paleta = document.getElementById('paletaCores');
+        if (!paleta) return;
+        if (seletorCorAberto === btn && !paleta.hidden) { fecharPaleta(); return; }
+        seletorCorAberto = btn;
+        paleta.innerHTML = PALETA_CORES.map(function (cor) {
+            return '<button type="button" data-paleta-cor="' + cor + '" style="background:' + cor + '" title="' + cor + '" aria-label="' + cor + '"></button>';
+        }).join('');
+        var modal = btn.closest('.modal-formatar');
+        var rBtn = btn.getBoundingClientRect();
+        var rModal = modal.getBoundingClientRect();
+        paleta.hidden = false;
+        var largura = paleta.offsetWidth;
+        var esquerda = Math.min(rBtn.left - rModal.left, rModal.width - largura - 10);
+        paleta.style.left = Math.max(10, esquerda) + 'px';
+        paleta.style.top = (rBtn.bottom - rModal.top + 6) + 'px';
+    }
+
+    // Configurações padrão do modelo dele (botão Padrão).
+    var PADRAO_FORMATAR = {
+        bordaExterna:    { aplicar: true,  estilo: 'SOLID_MEDIUM', cor: '#000000' },
+        bordaInterna:    { aplicar: true,  estilo: 'SOLID',        cor: '#ff6b00' },
+        bordaCabecalho:  { aplicar: true,  estilo: 'SOLID',        cor: '#000000' },
+        fundoCabecalho:  { aplicar: true,  cor: '#33404d' },
+        fundoCorpo:      { aplicar: false, cor: '#ffffff' },
+        textoCabecalho:  { aplicar: true,  cor: '#ffffff' },
+        textoCorpo:      { aplicar: false, cor: '#000000' },
+        alinhCabecalho:  { h: 'CENTER', v: 'MIDDLE' },
+        alinhCorpo:      { h: 'CENTER', v: 'MIDDLE' }
+    };
+    function aplicarPadraoFormatar() {
+        Object.keys(PADRAO_FORMATAR).forEach(function (chave) {
+            var cfg = PADRAO_FORMATAR[chave];
+            var elAplicar = document.getElementById(chave + 'Aplicar');
+            if (elAplicar) elAplicar.checked = cfg.aplicar;
+            var elEstilo = document.getElementById(chave + 'Estilo');
+            if (elEstilo) elEstilo.value = cfg.estilo;
+            var elCor = document.getElementById(chave + 'Cor');
+            if (elCor) { elCor.setAttribute('data-cor', cfg.cor); pintarSeletorCor(elCor); }
+            var elH = document.getElementById(chave + 'H');
+            if (elH) elH.value = cfg.h;
+            var elV = document.getElementById(chave + 'V');
+            if (elV) elV.value = cfg.v;
+        });
+        fecharPaleta();
+    }
     function abrirModalFormatar() {
         var aviso = document.getElementById('avisoFormatar');
         if (aviso) aviso.hidden = true;
+        document.querySelectorAll('.seletor-cor').forEach(pintarSeletorCor);
+        fecharPaleta();
         if (elModalFormatar) elModalFormatar.hidden = false;
     }
     function fecharModalFormatar() {
+        fecharPaleta();
         if (elModalFormatar) elModalFormatar.hidden = true;
     }
     function lerParteBorda(parte) {
         return {
             aplicar: document.getElementById('borda' + parte + 'Aplicar').checked,
             estilo: document.getElementById('borda' + parte + 'Estilo').value,
-            cor: document.getElementById('borda' + parte + 'Cor').value
+            cor: document.getElementById('borda' + parte + 'Cor').getAttribute('data-cor')
         };
     }
-    function aplicarBordas() {
+    function lerParteCor(chave) {
+        return {
+            aplicar: document.getElementById(chave + 'Aplicar').checked,
+            cor: document.getElementById(chave + 'Cor').getAttribute('data-cor')
+        };
+    }
+    function lerAlinhamento(chave) {
+        return {
+            h: document.getElementById(chave + 'H').value,
+            v: document.getElementById(chave + 'V').value
+        };
+    }
+    function aplicarFormatacao() {
         var btn = document.getElementById('btnAplicarFormatar');
         var aviso = document.getElementById('avisoFormatar');
-        var bordas = {
-            externa: lerParteBorda('Externa'),
-            interna: lerParteBorda('Interna'),
-            cabecalho: lerParteBorda('Cabecalho')
-        };
-        if (!bordas.externa.aplicar && !bordas.interna.aplicar && !bordas.cabecalho.aplicar) {
-            if (aviso) { aviso.textContent = 'Marque pelo menos uma parte para aplicar.'; aviso.className = 'aviso-no-modal erro'; aviso.hidden = false; }
-            return;
-        }
+        fecharPaleta();
         btn.disabled = true;
         btn.textContent = 'Aplicando...';
-        reqAPI('POST', { acao: 'formatarBordas', bordas: bordas }).then(function () {
+        reqAPI('POST', {
+            acao: 'formatarPlanilha',
+            bordas: {
+                externa: lerParteBorda('Externa'),
+                interna: lerParteBorda('Interna'),
+                cabecalho: lerParteBorda('Cabecalho')
+            },
+            fundo: {
+                cabecalho: lerParteCor('fundoCabecalho'),
+                corpo: lerParteCor('fundoCorpo')
+            },
+            texto: {
+                cabecalho: lerParteCor('textoCabecalho'),
+                corpo: lerParteCor('textoCorpo')
+            },
+            alinhamento: {
+                cabecalho: lerAlinhamento('alinhCabecalho'),
+                corpo: lerAlinhamento('alinhCorpo')
+            }
+        }).then(function () {
             fecharModalFormatar();
-            avisar('Bordas aplicadas nas 3 abas da planilha.');
+            avisar('Formatação aplicada nas 3 abas da planilha.');
         }).catch(function (e) {
             if (aviso) { aviso.textContent = 'Não deu para aplicar: ' + e.message; aviso.className = 'aviso-no-modal erro'; aviso.hidden = false; }
         }).then(function () {
@@ -1851,8 +1948,22 @@
     if (btnFecharFormatar) btnFecharFormatar.addEventListener('click', fecharModalFormatar);
     var btnCancelarFormatar = document.getElementById('btnCancelarFormatar');
     if (btnCancelarFormatar) btnCancelarFormatar.addEventListener('click', fecharModalFormatar);
+    var btnPadraoFormatar = document.getElementById('btnPadraoFormatar');
+    if (btnPadraoFormatar) btnPadraoFormatar.addEventListener('click', aplicarPadraoFormatar);
+    document.querySelectorAll('.seletor-cor').forEach(function (btn) {
+        pintarSeletorCor(btn);
+        btn.addEventListener('click', function () { abrirPaleta(btn); });
+    });
+    var elPaleta = document.getElementById('paletaCores');
+    if (elPaleta) elPaleta.addEventListener('click', function (e) {
+        var swatch = e.target.closest('[data-paleta-cor]');
+        if (!swatch || !seletorCorAberto) return;
+        seletorCorAberto.setAttribute('data-cor', swatch.getAttribute('data-paleta-cor'));
+        pintarSeletorCor(seletorCorAberto);
+        fecharPaleta();
+    });
     var btnAplicarFormatar = document.getElementById('btnAplicarFormatar');
-    if (btnAplicarFormatar) btnAplicarFormatar.addEventListener('click', aplicarBordas);
+    if (btnAplicarFormatar) btnAplicarFormatar.addEventListener('click', aplicarFormatacao);
     var btnCarrosselEsq = document.getElementById('btnCarrosselEsq');
     var btnCarrosselDir = document.getElementById('btnCarrosselDir');
     if (btnCarrosselEsq) btnCarrosselEsq.addEventListener('click', function () { moverCarrossel(-1, obrasDoMes().length); });
