@@ -44,3 +44,22 @@ body {
         transition-duration: 0.001ms !important;
     }
 }
+
+/* ============================================================
+   Home - modal de histórico de versões
+   Lista rola por dentro do modal de tamanho fixo, com a
+   scrollbar fina e praticamente invisível (padrão dos projetos).
+   ============================================================ */
+.historico-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+.historico-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+.historico-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.historico-scroll::-webkit-scrollbar-thumb {
+    background: transparent;
+}

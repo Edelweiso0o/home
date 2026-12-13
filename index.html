@@ -32,6 +32,8 @@
                 </div>
             </div>
             <div class="flex items-center space-x-3">
+                <button id="rotuloVersao" type="button" title="Última atualização: 13/12/2026 às 07:53"
+                        class="w-[76px] shrink-0 text-center bg-indigo-500/10 border border-indigo-500/30 hover:bg-indigo-500/20 hover:border-indigo-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 px-2 py-1.5 rounded-lg text-[11px] text-indigo-300 font-mono-code transition cursor-pointer">v2.0.0</button>
                 <div class="hidden sm:flex items-center space-x-2 bg-dark-bg px-3 py-1.5 rounded-lg border border-dark-border text-xs text-slate-400 font-mono-code">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span id="relogioLocal">00:00:00</span>
@@ -139,7 +141,7 @@
                             <div class="w-10 h-10 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 group-hover:scale-105 transition duration-200">
                                 <i class="fa-solid fa-clapperboard text-lg"></i>
                             </div>
-                            <span class="text-[10px] font-mono-code bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded border border-amber-500/20">Beta</span>
+                            <span class="text-[10px] font-mono-code bg-rose-500/10 text-rose-400 px-2 py-0.5 rounded border border-rose-500/20">Ativo</span>
                         </div>
                         <div>
                             <h4 class="font-bold text-white text-base group-hover:text-rose-400 transition">Assistidos</h4>
@@ -164,6 +166,23 @@
             <span>Local &amp; Web</span>
         </div>
     </footer>
+
+    <!-- Modal: histórico de versões (abre pelo rótulo da versão no cabeçalho) -->
+    <div id="modalHistorico" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modalHistoricoTitulo">
+        <div class="w-full max-w-[560px] h-[min(520px,calc(100vh-48px))] bg-dark-card border border-indigo-500/25 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-start justify-between px-5 py-4 border-b border-dark-border shrink-0">
+                <div>
+                    <h3 id="modalHistoricoTitulo" class="text-sm font-bold text-white uppercase tracking-wider">Histórico de versões</h3>
+                    <p class="text-[11px] text-slate-400 font-mono-code mt-0.5">Central de Projetos</p>
+                </div>
+                <button id="fecharHistorico" type="button" aria-label="Fechar histórico de versões"
+                        class="w-8 h-8 shrink-0 rounded-lg border border-dark-border bg-dark-bg text-slate-400 hover:text-white hover:border-indigo-500/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 transition cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="listaHistorico" class="historico-scroll flex-1 overflow-y-auto px-5 py-4 space-y-5"></div>
+        </div>
+    </div>
 
     <!-- Script da home (comportamento de interface) -->
     <script src="js/home.js"></script>
