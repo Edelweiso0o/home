@@ -1,12 +1,15 @@
 const API_URL = "/api/limpeza";
 
 // ---- versão do app (atualizada a cada release) ----
-const VERSAO = '2.7.0';
-const VERSAO_DATA = '2026-12-11T09:55:24-03:00';
+const VERSAO = '2.8.0';
+const VERSAO_DATA = '2026-12-13T10:10:46-03:00';
 
 // Histórico de versões em topicos, igual ao CHANGELOG do projeto.
 // A versão mais nova fica no topo; a lista rola dentro do modal.
 const HISTORICO_VERSOES = [
+    { versao: '2.8.0', data: '13/12/2026', topicos: [
+        'Ao iniciar uma missão, a lista rola de volta para o topo: a missão em andamento fica em primeiro e você vê ela iniciando, mesmo se estava lá no fim da lista.'
+    ] },
     { versao: '2.7.0', data: '11/12/2026', topicos: [
         'O rótulo de versão no cabeçalho virou clicável: clicar nele abre este histórico de versões (changelog), no mesmo padrao dos outros projetos.',
         'Modal de histórico com tamanho fixo, lista rolando por dentro e scrollbar fina quase invisível.',
@@ -1556,7 +1559,13 @@ function iniciarMissao(id) {
         
         salvarDadosLocalStorage();
         renderizarVisaoAtual();
-        
+
+        // A missao em andamento fica em primeiro: rola a fila de volta
+        // para o topo para ele ver a missao iniciando, mesmo se estava
+        // la no fim da lista.
+        const secaoFila = document.getElementById('secaoFilaMissoes');
+        if (secaoFila) secaoFila.scrollTo({ top: 0, behavior: 'smooth' });
+
         mostrarNotificacao("Missão Iniciada", `Cronômetro rodando para: ${missao.titulo}`, "sucesso", 2000);
 
         sincronizarComServidorEmSegundoPlano('atualizarEstadoMissao', { id: missao.id, estadoMissao: 'EmAndamento', horaExata: horaInicioExata });
