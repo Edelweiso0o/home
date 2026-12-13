@@ -1960,7 +1960,6 @@ body {
 }
 .cards-carrossel > .card {
     height: 100%;
-    min-height: 250px;
 }
 
 .card-top {
@@ -2235,17 +2234,7 @@ body {
     display: none;
 }
 
-.paginacao-historico {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin-top: 14px;
-}
 
-.paginacao-historico[hidden] {
-    display: none;
-}
 
 .secao-modal {
     grid-column: 1 / -1;

@@ -570,8 +570,6 @@
         return { temporada: maior.temporada, episodio: maior.episodio + 1 };
     }
 
-    var ITENS_HISTORICO_POR_PAGINA = 25;
-    var paginaHistorico = 0;
 
     var itens = [];
     var filtros = { busca: '', tipo: '', status: '', mes: '', ordem: 'recentes' };
@@ -981,11 +979,6 @@
         return lista;
     }
 
-    function moverHistorico(passo) {
-        paginaHistorico += passo;
-        desenharHistorico();
-    }
-
     function desenharHistorico() {
         var todos = episodiosDoHistorico();
         var total = todos.length;
@@ -993,13 +986,8 @@
         todos.forEach(function (t) { series[t.obra.id] = true; });
         var nSeries = Object.keys(series).length;
 
-        var paginas = Math.max(1, Math.ceil(total / ITENS_HISTORICO_POR_PAGINA));
-        if (paginaHistorico > paginas - 1) paginaHistorico = paginas - 1;
-        if (paginaHistorico < 0) paginaHistorico = 0;
-        var inicio = paginaHistorico * ITENS_HISTORICO_POR_PAGINA;
-        var pagina = todos.slice(inicio, inicio + ITENS_HISTORICO_POR_PAGINA);
-        // contagem por série no total filtrado (não só na página),
-        // para o separador não mentir quando a série se divide em páginas
+        // v7.18.0: sem paginação — o histórico mostra tudo, só na
+        // ordem escolhida.
         var totaisPorSerie = {};
         todos.forEach(function (t) { totaisPorSerie[t.obra.id] = (totaisPorSerie[t.obra.id] || 0) + 1; });
 
@@ -1012,20 +1000,10 @@
         // v7.9.0: o cabeçalho das colunas (#cabecalhoEps) é fixo, fora da
         // rolagem — aqui dentro só vão as linhas (ou a mensagem de vazio).
         elTabela.innerHTML = total
-            ? agruparLinhasEp(pagina, totaisPorSerie)
+            ? agruparLinhasEp(todos, totaisPorSerie)
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
         if (elCabecalhoEps) elCabecalhoEps.hidden = !total;
 
-        var pag = document.getElementById('paginacaoHistorico');
-        if (pag) {
-            pag.hidden = paginas <= 1;
-            var info = document.getElementById('histPaginaInfo');
-            if (info) info.textContent = 'Página ' + (paginaHistorico + 1) + ' de ' + paginas;
-            var ant = document.getElementById('btnHistAnterior');
-            var prox = document.getElementById('btnHistProximo');
-            if (ant) ant.disabled = paginaHistorico <= 0;
-            if (prox) prox.disabled = paginaHistorico >= paginas - 1;
-        }
     }
 
     function render() {
@@ -1512,6 +1490,7 @@
                 .then(function (r) { return aposPOST(r); })
                 .then(function () {
                     fecharAnotar();
+                    if (!elModalEps.hidden) desenharEps();
                     avisar('T' + temporada + 'E' + episodio + ' atualizado.');
                 })
                 .catch(function (e) { mostrarErroAnotar(e.message); })
@@ -1571,7 +1550,10 @@
         var item = acharItem(episodiosAbertos);
         if (!item) { fecharModalEps(); return; }
 
+        // v7.18.0: por data, mais recente primeiro (desempate T/E maior)
         var eps = (item.episodios || []).slice().sort(function (a, b) {
+            var d = String(b.data || '').localeCompare(String(a.data || ''));
+            if (d) return d;
             return (b.temporada - a.temporada) || (b.episodio - a.episodio);
         });
 
@@ -1640,12 +1622,17 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.17.0';
-    var VERSAO_DATA = '2026-12-13T05:33:00-03:00';
+    var VERSAO = '7.18.0';
+    var VERSAO_DATA = '2026-12-13T06:50:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.18.0', data: '13/12/2026', topicos: [
+            'Ordem "último episódio assistido" corrigida de verdade: a posição na planilha não chegava ao site e a lista caía na ordem alfabética.',
+            'Editar episódio atualiza o modal de episódios na hora; o modal ordena por data, mais recente primeiro.',
+            'Cards sem o espaço vazio embaixo e histórico sem paginação.'
+        ] },
         { versao: '7.17.0', data: '13/12/2026', topicos: [
             'Modal Formatar planilha ganhou autoajuste de largura das colunas (autofit pela coluna inteira + folga em %, padrão 5%). O modal não fecha mais ao aplicar.'
         ] },
@@ -1981,10 +1968,6 @@
     var btnCarrosselDir = document.getElementById('btnCarrosselDir');
     if (btnCarrosselEsq) btnCarrosselEsq.addEventListener('click', function () { moverCarrossel(-1, obrasDoMes().length); });
     if (btnCarrosselDir) btnCarrosselDir.addEventListener('click', function () { moverCarrossel(1, obrasDoMes().length); });
-    var btnHistAnterior = document.getElementById('btnHistAnterior');
-    var btnHistProximo = document.getElementById('btnHistProximo');
-    if (btnHistAnterior) btnHistAnterior.addEventListener('click', function () { moverHistorico(-1); });
-    if (btnHistProximo) btnHistProximo.addEventListener('click', function () { moverHistorico(1); });
     window.addEventListener('resize', function () { desenharAgora(); });
 
 
@@ -2097,7 +2080,6 @@
 
     // mudar qualquer filtro volta o histórico à página 1
     function aplicarFiltros() {
-        paginaHistorico = 0;
         desenharAgora();
         desenharHistorico();
     }

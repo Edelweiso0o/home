@@ -589,7 +589,7 @@ function obraParaTela(o, eps, mapaTemporadas) {
       minutos: e.duracaoMin,
       ano: limpa.ano,
       nota: e.nota,
-      ordem: e._linha, // v7.11.0: posição na planilha — desempate de recência (anotado depois = linha maior)
+      ordem: _l, // v7.18.0: posicao na planilha. Era e._linha, mas a desestruturacao acima remove _linha do objeto — a ordem nunca chegava ao front e a lista caia no desempate alfabetico.
     })),
   };
 }
