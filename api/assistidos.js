@@ -8,6 +8,10 @@ import { google } from 'googleapis';
 //             no Vercel; sem fallback para nenhuma outra variável)
 // Abas REAIS (minúsculas, já existentes — esta API NÃO cria aba nenhuma):
 //
+//   Layout (v7.16.0): linha 1 e coluna A vazias; o cabecalho comeca
+//   em B2 e os dados na linha 3. A API migra sozinha uma unica vez
+//   (insere linha+coluna) se a tabela ainda estiver no A1.
+//
 //   obras:      id | tipo | titulo | titulo_original | ano | plataforma |
 //               total_episodios | status | nota | comentario |
 //               criado_em | atualizado_em | temporadas | ep_por_temporada
@@ -144,12 +148,56 @@ function novoIdUnico(prefixo, existentes) {
   throw new Error('Não foi possível gerar um id único.');
 }
 
+// ------------------------------------------------------------ layout B2
+// v7.16.0: linha 1 e coluna A vazias, cabecalho em B2, dados da linha 3.
+// Migracao automatica e unica: se o cabecalho ainda estiver no A1,
+// insere 1 linha no topo e 1 coluna a esquerda empurrando a tabela
+// inteira; se ja estiver no B2, nao mexe. Roda antes de qualquer
+// leitura/escrita, uma vez por instancia quente da funcao.
+let layoutPromise = null;
+function garantirLayout(sheets, spreadsheetId) {
+  if (!layoutPromise) {
+    layoutPromise = (async () => {
+      const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties' });
+      const abas = {};
+      (meta.data.sheets || []).forEach(sh => {
+        if (sh.properties) abas[sh.properties.title] = sh.properties.sheetId;
+      });
+      const tabelas = [
+        { aba: ABA_OBRAS, cabecalho: 'id' },
+        { aba: ABA_EPS, cabecalho: 'id' },
+        { aba: ABA_TEMPORADAS, cabecalho: 'obra_id' },
+      ];
+      for (const t of tabelas) {
+        const sheetId = abas[t.aba];
+        if (sheetId === undefined) continue;
+        const r = await sheets.spreadsheets.values.get({
+          spreadsheetId, range: `${t.aba}!A1:B2`,
+        });
+        const v = r.data.values || [];
+        const a1 = texto(v[0] && v[0][0]);
+        const b2 = texto(v[1] && v[1][1]);
+        if (a1 === t.cabecalho && b2 !== t.cabecalho) {
+          await sheets.spreadsheets.batchUpdate({
+            spreadsheetId,
+            requestBody: { requests: [
+              { insertDimension: { range: { sheetId, dimension: 'ROWS', startIndex: 0, endIndex: 1 }, inheritFromBefore: false } },
+              { insertDimension: { range: { sheetId, dimension: 'COLUMNS', startIndex: 0, endIndex: 1 }, inheritFromBefore: false } },
+            ] },
+          });
+        }
+      }
+    })().catch(e => { layoutPromise = null; throw e; });
+  }
+  return layoutPromise;
+}
+
 // ------------------------------------------------------------ leitura
 
 async function lerObras(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!A2:N` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:O` });
   return (r.data.values || []).map((row, i) => ({
-    _linha: i + 2,
+    _linha: i + 3,
     id: texto(row[0]),
     tipo: texto(row[1]) || 'serie',
     titulo: texto(row[2]),
@@ -167,9 +215,9 @@ async function lerObras(sheets, spreadsheetId) {
 }
 
 async function lerEpisodios(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!A2:L` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!B3:L` });
   return (r.data.values || []).map((row, i) => ({
-    _linha: i + 2,
+    _linha: i + 3,
     id: texto(row[0]),
     obraId: texto(row[1]),
     obraTitulo: texto(row[2]),
@@ -232,7 +280,7 @@ function totalMetaDe(obra, mapaTemporadas) {
 
 async function lerTemporadas(sheets, spreadsheetId) {
   try {
-    const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_TEMPORADAS}!A2:C` });
+    const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_TEMPORADAS}!B3:D` });
     const mapa = {};
     for (const row of (r.data.values || [])) {
       const obraId = texto(row[0]);
@@ -262,7 +310,7 @@ async function garantirAbaTemporadas(sheets, spreadsheetId) {
       requestBody: { requests: [{ addSheet: { properties: { title: ABA_TEMPORADAS } } }] },
     });
     await sheets.spreadsheets.values.update({
-      spreadsheetId, range: `${ABA_TEMPORADAS}!A1:C1`, valueInputOption: 'USER_ENTERED',
+      spreadsheetId, range: `${ABA_TEMPORADAS}!B2:D2`, valueInputOption: 'USER_ENTERED',
       requestBody: { values: [TEMPORADAS_COLS] },
     });
   } catch (e) {
@@ -274,10 +322,10 @@ async function garantirAbaTemporadas(sheets, spreadsheetId) {
 // (apaga as existentes e grava as novas; mapa vazio = só apaga).
 async function substituirTemporadas(sheets, spreadsheetId, obraId, mapa) {
   await garantirAbaTemporadas(sheets, spreadsheetId);
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_TEMPORADAS}!A2:C` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_TEMPORADAS}!B3:D` });
   const linhas = [];
   (r.data.values || []).forEach((row, i) => {
-    if (texto(row[0]) === String(obraId)) linhas.push(i + 2);
+    if (texto(row[0]) === String(obraId)) linhas.push(i + 3);
   });
   if (linhas.length) await apagarLinhas(sheets, spreadsheetId, ABA_TEMPORADAS, linhas);
   const novas = Object.entries(mapa || {})
@@ -285,7 +333,7 @@ async function substituirTemporadas(sheets, spreadsheetId, obraId, mapa) {
     .sort((a, b) => parseInt(a[1], 10) - parseInt(b[1], 10));
   if (novas.length) {
     await sheets.spreadsheets.values.append({
-      spreadsheetId, range: `${ABA_TEMPORADAS}!A1`, valueInputOption: 'USER_ENTERED',
+      spreadsheetId, range: `${ABA_TEMPORADAS}!B2`, valueInputOption: 'USER_ENTERED',
       insertDataOption: 'INSERT_ROWS', requestBody: { values: novas },
     });
   }
@@ -333,14 +381,14 @@ function linhaEpisodio(e) {
 }
 
 // v7.4.0 — localiza a linha pelo id NA HORA de escrever/apagar: lê a
-// coluna A da aba e devolve o número da linha onde o id está agora
+// coluna B da aba (v7.16.0: coluna A vazia, tabela a partir do B2) e devolve o número da linha onde o id está agora
 // (ou null se não achar). Nada mais escreve/apaga pelo _linha guardado
 // na leitura inicial — a planilha pode ter sido reordenada no meio.
 async function localizarLinha(sheets, spreadsheetId, aba, id) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${aba}!A2:A` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${aba}!B3:B` });
   const valores = r.data.values || [];
   for (let i = 0; i < valores.length; i++) {
-    if (texto(valores[i] && valores[i][0]) === String(id)) return i + 2;
+    if (texto(valores[i] && valores[i][0]) === String(id)) return i + 3;
   }
   return null;
 }
@@ -366,15 +414,15 @@ async function apagarPorId(sheets, spreadsheetId, aba, id) {
 async function gravarLinha(sheets, spreadsheetId, aba, linha, valores) {
   await sheets.spreadsheets.values.update({
     spreadsheetId,
-    range: `${aba}!A${linha}:${colLetra(valores.length)}${linha}`,
+    range: `${aba}!B${linha}:${colLetra(valores.length + 1)}${linha}`,
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: [valores] },
   });
 }
 
-// Apaga as linhas informadas (números reais da planilha, 1 = cabeçalho).
+// Apaga as linhas informadas (números reais da planilha, 2 = cabeçalho).
 async function apagarLinhas(sheets, spreadsheetId, aba, linhas) {
-  const nums = [...new Set(linhas)].filter(n => n > 1).sort((a, b) => b - a);
+  const nums = [...new Set(linhas)].filter(n => n > 2).sort((a, b) => b - a);
   if (!nums.length) return;
   const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties' });
   const alvo = (meta.data.sheets || []).find(s => s.properties && s.properties.title === aba);
@@ -540,6 +588,7 @@ export default async function handler(req, res) {
     const auth = getAuth();
     const sheets = google.sheets({ version: 'v4', auth });
     const spreadsheetId = idPlanilha();
+    await garantirLayout(sheets, spreadsheetId);
 
     if (req.method === 'GET') {
       const [obras, eps, mapaTemporadas] = await Promise.all([
@@ -667,7 +716,7 @@ export default async function handler(req, res) {
         await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
       } else {
         await sheets.spreadsheets.values.append({
-          spreadsheetId, range: `${ABA_OBRAS}!A1`, valueInputOption: 'USER_ENTERED',
+          spreadsheetId, range: `${ABA_OBRAS}!B2`, valueInputOption: 'USER_ENTERED',
           insertDataOption: 'INSERT_ROWS', requestBody: { values: [linhaObra(obra)] },
         });
       }
@@ -725,7 +774,7 @@ export default async function handler(req, res) {
       if (!ep.duracaoSeg || ep.duracaoSeg < 1) return res.status(400).json({ status: 'error', message: 'Informe a duração do episódio.' });
 
       await sheets.spreadsheets.values.append({
-        spreadsheetId, range: `${ABA_EPS}!A1`, valueInputOption: 'USER_ENTERED',
+        spreadsheetId, range: `${ABA_EPS}!B2`, valueInputOption: 'USER_ENTERED',
         insertDataOption: 'INSERT_ROWS', requestBody: { values: [linhaEpisodio(ep)] },
       });
 
@@ -884,9 +933,10 @@ export default async function handler(req, res) {
       tabelas.forEach(t => {
         const sheetId = idDaAba[t.aba];
         if (sheetId === undefined) return;
+        // v7.16.0: tabela a partir do B2 (linha 1 e coluna A livres).
         const faixa = {
-          sheetId, startRowIndex: 0, endRowIndex: t.linhas,
-          startColumnIndex: 0, endColumnIndex: t.colunas,
+          sheetId, startRowIndex: 1, endRowIndex: t.linhas + 1,
+          startColumnIndex: 1, endColumnIndex: t.colunas + 1,
         };
         if (bordaExterna) {
           requests.push({ updateBorders: {
@@ -897,13 +947,13 @@ export default async function handler(req, res) {
         }
         if (bordaInterna && t.linhas > 1) {
           requests.push({ updateBorders: {
-            range: { ...faixa, startRowIndex: 1 },
+            range: { ...faixa, startRowIndex: 2 },
             innerHorizontal: bordaInterna, innerVertical: bordaInterna,
           } });
         }
         if (bordaCabecalho) {
           requests.push({ updateBorders: {
-            range: { ...faixa, endRowIndex: 1 },
+            range: { ...faixa, endRowIndex: 2 },
             bottom: bordaCabecalho, innerVertical: bordaCabecalho,
           } });
         }
@@ -927,7 +977,7 @@ export default async function handler(req, res) {
         const fmtCab = formatoFaixa(fundoCab, textoCab, alinhCab, true);
         if (fmtCab) {
           requests.push({ repeatCell: {
-            range: { ...faixa, endRowIndex: 1 },
+            range: { ...faixa, endRowIndex: 2 },
             cell: { userEnteredFormat: fmtCab.fmt },
             fields: fmtCab.campos,
           } });
@@ -936,7 +986,7 @@ export default async function handler(req, res) {
           const fmtCorpo = formatoFaixa(fundoCorpo, textoCorpo, alinhCorpo, false);
           if (fmtCorpo) {
             requests.push({ repeatCell: {
-              range: { ...faixa, startRowIndex: 1 },
+              range: { ...faixa, startRowIndex: 2 },
               cell: { userEnteredFormat: fmtCorpo.fmt },
               fields: fmtCorpo.campos,
             } });
@@ -944,7 +994,7 @@ export default async function handler(req, res) {
             if (alinhCorpo) {
               t.titulos.forEach(col => {
                 requests.push({ repeatCell: {
-                  range: { sheetId, startRowIndex: 1, endRowIndex: t.linhas, startColumnIndex: col, endColumnIndex: col + 1 },
+                  range: { sheetId, startRowIndex: 2, endRowIndex: t.linhas + 1, startColumnIndex: col + 1, endColumnIndex: col + 2 },
                   cell: { userEnteredFormat: { horizontalAlignment: 'LEFT' } },
                   fields: 'userEnteredFormat.horizontalAlignment',
                 } });

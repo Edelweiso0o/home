@@ -1640,12 +1640,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.15.0';
-    var VERSAO_DATA = '2026-12-13T03:32:00-03:00';
+    var VERSAO = '7.16.0';
+    var VERSAO_DATA = '2026-12-13T04:06:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.16.0', data: '13/12/2026', topicos: [
+            'Planilha com linha 1 e coluna A vazias: a tabela começa no B2 (migração automática e única na primeira execução).'
+        ] },
         { versao: '7.15.0', data: '13/12/2026', topicos: [
             'Modal Formatar planilha ganhou cor de fundo, cor do texto e alinhamento (cabeçalho e corpo separados), paleta de cores tipo Google Planilhas e botão Padrão.'
         ] },
