@@ -127,6 +127,7 @@
             // v7.6.0 — totais por temporada { "1": 10, "2": 8 } ou null
             // (obra antiga sem linhas na aba `temporadas`)
             epsPorTemporada: o.epsPorTemporada || null,
+            metaDiaria: o.metaDiaria == null ? null : o.metaDiaria,
             epDuracaoMin: o.epDuracaoMin || 0,
             nota: o.nota,
             onde: o.plataforma || '',
@@ -775,6 +776,38 @@
                 '</div></div>';
         }
 
+        // v7.20.0 — meta diária por série (modelo inicial): hoje x/meta,
+        // dias na meta desde o primeiro episódio anotado e previsão de
+        // término no ritmo da meta.
+        var metaHTML = '';
+        if (item.metaDiaria > 0) {
+            var porDia = {};
+            eps.forEach(function (e) { if (e.data) porDia[e.data] = (porDia[e.data] || 0) + 1; });
+            var hoje = hojeISO();
+            var hojeQtd = porDia[hoje] || 0;
+            var datas = Object.keys(porDia).sort();
+            var diasTotal = 0, diasNaMeta = 0;
+            if (datas.length) {
+                var d0 = new Date(datas[0] + 'T12:00:00');
+                var d1 = new Date(hoje + 'T12:00:00');
+                diasTotal = Math.max(1, Math.round((d1 - d0) / 86400000) + 1);
+                datas.forEach(function (d) { if (porDia[d] >= item.metaDiaria) diasNaMeta++; });
+            }
+            var pctMeta = diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0;
+            var faltam = total > 0 ? Math.max(0, total - vistos) : null;
+            var previsao = '';
+            if (faltam != null && faltam > 0) {
+                var diasFaltam = Math.ceil(faltam / item.metaDiaria);
+                var dataFim = new Date(); dataFim.setDate(dataFim.getDate() + diasFaltam);
+                previsao = ' · faltam ' + faltam + ' eps · termina ~' + dataBR(dataFim.toISOString().slice(0, 10));
+            }
+            metaHTML = '<div class="meta-diaria' + (hojeQtd >= item.metaDiaria ? ' meta-batida' : '') + '">' +
+                '<i class="fa-solid fa-bullseye"></i> Hoje ' + hojeQtd + '/' + item.metaDiaria +
+                ' · na meta ' + diasNaMeta + '/' + diasTotal + ' dias (' + pctMeta + '%)' +
+                previsao +
+            '</div>';
+        }
+
         var ultimoHTML = ult
             ? '<div class="ultimo-ep">' +
                 '<span class="ultimo-ep-titulo">' +
@@ -810,6 +843,7 @@
                     (min > 0 ? '<span class="tag tag-tempo"><i class="fa-solid fa-clock"></i> ' + fmtHoras(min) + '</span>' : '') +
                 '</div>' +
                 progressoHTML +
+                metaHTML +
                 ultimoHTML +
                 '<div class="card-acoes-rapidas">' + botaoPrincipal +
                     '<button type="button" class="btn btn-ghost btn-mini" data-acao="abrirEps" data-id="' + escaparHTML(item.id) + '">' +
@@ -1028,7 +1062,8 @@
         // campos por temporada gerados em #listaEpsPorTemporada.
         epTotal: document.getElementById('obraEpTotal'),
         status: document.getElementById('obraStatus'),
-        nota: document.getElementById('obraNota')
+        nota: document.getElementById('obraNota'),
+        metaDiaria: document.getElementById('obraMetaDiaria')
     };
 
     // v7.6.0 — valor único antigo de "ep por temporada", só para
@@ -1061,6 +1096,7 @@
         obra.epTotal.value = '';
         obra.status.value = 'assistindo';
         obra.nota.value = '';
+        obra.metaDiaria.value = '';
         var secaoDetalhes = document.getElementById('secaoDetalhesObra');
         if (secaoDetalhes) secaoDetalhes.open = false;
         if (elErroObra) elErroObra.hidden = true;
@@ -1089,6 +1125,7 @@
             obra.epTotal.value = item.epTotal == null ? '' : item.epTotal;
             obra.status.value = item.status || 'assistindo';
             obra.nota.value = (item.nota === null || item.nota === undefined) ? '' : String(item.nota);
+            obra.metaDiaria.value = item.metaDiaria == null ? '' : item.metaDiaria;
             // obra com nota: abre a seção Detalhes sozinha,
             // para o dado não ficar escondido sem o usuário saber
             if (secaoDetalhes) secaoDetalhes.open = (item.nota !== null && item.nota !== undefined && item.nota !== '');
@@ -1322,7 +1359,8 @@
                 // o que já existe na coluna, sem zerar).
                 epsPorTemporada: lerEpsPorTemporada(),
                 status: obra.status.value,
-                nota: obra.nota.value === '' ? null : parseInt(obra.nota.value, 10)
+                nota: obra.nota.value === '' ? null : parseInt(obra.nota.value, 10),
+                metaDiaria: obra.metaDiaria.value === '' ? null : parseInt(obra.metaDiaria.value, 10)
             }
         };
         var criada = false;
@@ -1620,12 +1658,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.19.0';
-    var VERSAO_DATA = '2026-12-13T07:21:00-03:00';
+    var VERSAO = '7.20.0';
+    var VERSAO_DATA = '2026-12-14T09:59:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.20.0', data: '14/12/2026', topicos: [
+            'Meta diária por série (modelo inicial): campo eps/dia no modal da obra e, no card, hoje x/meta, dias na meta com % e previsão de término.'
+        ] },
         { versao: '7.19.0', data: '13/12/2026', topicos: [
             'Modal de episódios sem o botão Anotar e com scrollbar só no corpo da tabela.'
         ] },

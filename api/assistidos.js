@@ -39,6 +39,7 @@ const OBRAS_COLS = [
   'id', 'tipo', 'titulo', 'titulo_original', 'ano', 'plataforma',
   'total_episodios', 'status', 'nota', 'comentario', 'criado_em', 'atualizado_em',
   'temporadas', 'ep_por_temporada', // M e N (13ª e 14ª) — meta por temporada
+  'meta_diaria', // 15ª — v7.20.0: meta de ritmo, episódios por dia desta série
 ];
 const EPS_COLS = [
   'id', 'obra_id', 'obra_titulo', 'data_assistido', 'data_original',
@@ -195,7 +196,7 @@ function garantirLayout(sheets, spreadsheetId) {
 // ------------------------------------------------------------ leitura
 
 async function lerObras(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:O` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:P` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 3,
     id: texto(row[0]),
@@ -211,6 +212,7 @@ async function lerObras(sheets, spreadsheetId) {
     atualizadoEm: texto(row[11]),
     temporadas: texto(row[12]) === '' ? null : inteiro(row[12]),
     epPorTemporada: texto(row[13]) === '' ? null : inteiro(row[13]),
+    metaDiaria: texto(row[14]) === '' ? null : inteiro(row[14]),
   })).filter(o => o.id || o.titulo);
 }
 
@@ -356,6 +358,7 @@ function linhaObra(o) {
       case 'atualizado_em': return o.atualizadoEm;
       case 'temporadas': return o.temporadas == null ? '' : String(o.temporadas);
       case 'ep_por_temporada': return o.epPorTemporada == null ? '' : String(o.epPorTemporada);
+      case 'meta_diaria': return o.metaDiaria == null ? '' : String(o.metaDiaria);
       default: return '';
     }
   });
@@ -569,6 +572,7 @@ function obraParaTela(o, eps, mapaTemporadas) {
     epTotal: total,
     temporadas: limpa.temporadas,
     epPorTemporada: limpa.epPorTemporada,
+    metaDiaria: limpa.metaDiaria == null ? null : limpa.metaDiaria,
     epsPorTemporada: mapaDaObra, // v7.6.0 — { "1": 10, "2": 8 } ou null (sem linhas na aba `temporadas`)
     temporada: ultimaTemp || 1,
     epAtual: prog.epAtual,
@@ -691,6 +695,10 @@ export default async function handler(req, res) {
       }
       const notaNum = entrada.nota === '' || entrada.nota === null || entrada.nota === undefined ? null : numeroOuNull(entrada.nota);
       if (notaNum !== null && (notaNum < 1 || notaNum > 5)) return res.status(400).json({ status: 'error', message: 'Nota deve estar entre 1 e 5.' });
+      if (entrada.metaDiaria !== '' && entrada.metaDiaria !== null && entrada.metaDiaria !== undefined &&
+          (inteiro(entrada.metaDiaria) < 1 || inteiro(entrada.metaDiaria) > 50)) {
+        return res.status(400).json({ status: 'error', message: 'Meta diária deve estar entre 1 e 50 episódios.' });
+      }
       for (const campo of ['temporadas', 'epPorTemporada']) {
         const v = entrada[campo];
         if (v !== '' && v !== null && v !== undefined && inteiro(v) < 0) return res.status(400).json({ status: 'error', message: 'Temporadas e episódios por temporada não podem ser negativos.' });
@@ -731,6 +739,8 @@ export default async function handler(req, res) {
         totalEpisodios: totalFinal,
         temporadas: temporadasFinal,
         epPorTemporada: epPorTemporadaFinal,
+        metaDiaria: entrada.metaDiaria === undefined ? (existente ? existente.metaDiaria : null)
+          : (entrada.metaDiaria === '' || entrada.metaDiaria === null ? null : inteiro(entrada.metaDiaria)),
         status: STATUS.includes(entrada.status) ? entrada.status : (existente ? existente.status : 'assistindo'),
         nota: entrada.nota === undefined ? (existente ? existente.nota : null) : numeroOuNull(entrada.nota),
         criadoEm: existente ? existente.criadoEm : hojeISO(),

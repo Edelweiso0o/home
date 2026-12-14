@@ -2413,3 +2413,13 @@ body {
     background: var(--acento);
     background-clip: content-box;
 }
+
+/* v7.20.0: meta diária por série no card */
+.meta-diaria {
+    font-size: 12px;
+    color: var(--texto-fraco);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.meta-diaria.meta-batida { color: #4ade80; }
