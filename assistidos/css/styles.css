@@ -2455,3 +2455,18 @@ body {
 .bolinha-meta { background: #4ade80; }
 .bolinha-parcial { background: #facc15; }
 .bolinha-zero { background: var(--border-forte); }
+
+/* v7.23.0: modal da meta em lista, sem cards */
+.meta-lista { display: flex; flex-direction: column; }
+.meta-linha {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 2px;
+    border-bottom: 1px solid var(--border);
+}
+.meta-linha:last-child { border-bottom: 0; }
+.meta-linha .meta-rotulo { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--texto-fraco); }
+.meta-linha .meta-valor { font-size: 15px; font-weight: 700; text-align: right; white-space: nowrap; }
+.meta-linha .meta-detalhe { font-size: 12px; font-weight: 400; }

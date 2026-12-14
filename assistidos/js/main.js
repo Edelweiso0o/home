@@ -1603,9 +1603,9 @@
         var pctHoje = Math.min(100, Math.round(hojeQtd / meta * 100));
 
         function bloco(rotulo, valor, detalhe) {
-            return '<div class="meta-bloco"><span class="meta-rotulo">' + rotulo + '</span>' +
-                '<span class="meta-valor">' + valor + '</span>' +
-                (detalhe ? '<span class="meta-detalhe">' + detalhe + '</span>' : '') + '</div>';
+            return '<div class="meta-linha"><span class="meta-rotulo">' + rotulo + '</span>' +
+                '<span class="meta-valor">' + valor +
+                (detalhe ? ' <span class="meta-detalhe">' + detalhe + '</span>' : '') + '</span></div>';
         }
 
         var bolinhas = '';
@@ -1625,7 +1625,7 @@
                 '<span>' + (hojeQtd >= meta ? 'meta batida' : 'faltam ' + (meta - hojeQtd) + ' hoje') + '</span></div>' +
                 '<div class="barra"><span style="width:' + pctHoje + '%"></span></div>' +
             '</div>' +
-            '<div class="meta-grade">' +
+            '<div class="meta-lista">' +
                 bloco('Dias na meta', diasNaMeta + ' de ' + diasTotal, (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '% desde ' + dataBR(inicio)) +
                 bloco('Episódios restantes', faltam == null ? '—' : String(faltam), total > 0 ? vistos + ' de ' + total + ' vistos' : 'sem meta de temporadas') +
                 bloco('Previsão na meta', previsao(meta), 'ritmo de ' + meta + '/dia') +
@@ -1712,12 +1712,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.22.0';
-    var VERSAO_DATA = '2026-12-14T10:15:00-03:00';
+    var VERSAO = '7.23.0';
+    var VERSAO_DATA = '2026-12-14T10:46:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.23.0', data: '14/12/2026', topicos: [
+            'Modal da meta em lista simples, sem cards: rótulo à esquerda, valor à direita.'
+        ] },
         { versao: '7.22.0', data: '14/12/2026', topicos: [
             'Modal da meta enxuto: fora sequência, 7/30 dias e previsão no ritmo; bolinhas desde o início da fase atual (pausa maior que 30 dias reinicia a contagem).'
         ] },
