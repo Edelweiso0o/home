@@ -776,38 +776,6 @@
                 '</div></div>';
         }
 
-        // v7.20.0 — meta diária por série (modelo inicial): hoje x/meta,
-        // dias na meta desde o primeiro episódio anotado e previsão de
-        // término no ritmo da meta.
-        var metaHTML = '';
-        if (item.metaDiaria > 0) {
-            var porDia = {};
-            eps.forEach(function (e) { if (e.data) porDia[e.data] = (porDia[e.data] || 0) + 1; });
-            var hoje = hojeISO();
-            var hojeQtd = porDia[hoje] || 0;
-            var datas = Object.keys(porDia).sort();
-            var diasTotal = 0, diasNaMeta = 0;
-            if (datas.length) {
-                var d0 = new Date(datas[0] + 'T12:00:00');
-                var d1 = new Date(hoje + 'T12:00:00');
-                diasTotal = Math.max(1, Math.round((d1 - d0) / 86400000) + 1);
-                datas.forEach(function (d) { if (porDia[d] >= item.metaDiaria) diasNaMeta++; });
-            }
-            var pctMeta = diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0;
-            var faltam = total > 0 ? Math.max(0, total - vistos) : null;
-            var previsao = '';
-            if (faltam != null && faltam > 0) {
-                var diasFaltam = Math.ceil(faltam / item.metaDiaria);
-                var dataFim = new Date(); dataFim.setDate(dataFim.getDate() + diasFaltam);
-                previsao = ' · faltam ' + faltam + ' eps · termina ~' + dataBR(dataFim.toISOString().slice(0, 10));
-            }
-            metaHTML = '<div class="meta-diaria' + (hojeQtd >= item.metaDiaria ? ' meta-batida' : '') + '">' +
-                '<i class="fa-solid fa-bullseye"></i> Hoje ' + hojeQtd + '/' + item.metaDiaria +
-                ' · na meta ' + diasNaMeta + '/' + diasTotal + ' dias (' + pctMeta + '%)' +
-                previsao +
-            '</div>';
-        }
-
         var ultimoHTML = ult
             ? '<div class="ultimo-ep">' +
                 '<span class="ultimo-ep-titulo">' +
@@ -843,12 +811,16 @@
                     (min > 0 ? '<span class="tag tag-tempo"><i class="fa-solid fa-clock"></i> ' + fmtHoras(min) + '</span>' : '') +
                 '</div>' +
                 progressoHTML +
-                metaHTML +
                 ultimoHTML +
                 '<div class="card-acoes-rapidas">' + botaoPrincipal +
                     '<button type="button" class="btn btn-ghost btn-mini" data-acao="abrirEps" data-id="' + escaparHTML(item.id) + '">' +
                         '<i class="fa-solid fa-list-ol"></i> episódios (' + vistos + ')' +
                     '</button>' +
+                    (item.metaDiaria > 0
+                        ? '<button type="button" class="btn btn-ghost btn-mini" data-acao="metaDiaria" data-id="' + escaparHTML(item.id) + '">' +
+                            '<i class="fa-solid fa-bullseye"></i> meta' +
+                          '</button>'
+                        : '') +
                 '</div>' +
             '</article>';
     }
@@ -1584,6 +1556,99 @@
         elModalEps.hidden = false;
     }
 
+// ---- modal da meta diária (v7.21.0) ----
+    var elModalMetaDiaria = document.getElementById('modalMetaDiaria');
+
+    function fecharModalMetaDiaria() { elModalMetaDiaria.hidden = true; }
+
+    function abrirMetaDiaria(id) {
+        var item = acharItem(id);
+        if (!item || !(item.metaDiaria > 0)) return;
+        var meta = item.metaDiaria;
+        var eps = item.episodios || [];
+        var porDia = {};
+        eps.forEach(function (e) { if (e.data) porDia[e.data] = (porDia[e.data] || 0) + 1; });
+        var hoje = hojeISO();
+        function isoDe(d) {
+            var m = String(d.getMonth() + 1).padStart(2, '0');
+            var dia = String(d.getDate()).padStart(2, '0');
+            return d.getFullYear() + '-' + m + '-' + dia;
+        }
+        function diasAtras(n) { var d = new Date(); d.setDate(d.getDate() - n); return isoDe(d); }
+        var datas = Object.keys(porDia).sort();
+        var diasTotal = 0, diasNaMeta = 0, diasAssistiu = datas.length;
+        if (datas.length) {
+            diasTotal = Math.max(1, Math.round((new Date(hoje + 'T12:00:00') - new Date(datas[0] + 'T12:00:00')) / 86400000) + 1);
+            datas.forEach(function (d) { if (porDia[d] >= meta) diasNaMeta++; });
+        }
+        // sequência atual: dias seguidos batendo, terminando hoje ou ontem
+        var sequencia = 0;
+        for (var i = (porDia[hoje] >= meta ? 0 : 1); ; i++) {
+            if (porDia[diasAtras(i)] >= meta) sequencia++;
+            else break;
+        }
+        function janela(n) {
+            var soma = 0, naMeta = 0;
+            for (var i = 0; i < n; i++) {
+                var q = porDia[diasAtras(i)] || 0;
+                soma += q;
+                if (q >= meta) naMeta++;
+            }
+            return { soma: soma, media: soma / n, naMeta: naMeta, pct: Math.round(naMeta / n * 100) };
+        }
+        var j7 = janela(7), j30 = janela(30);
+        var vistos = epsUnicos(item);
+        var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
+        var faltam = total > 0 ? Math.max(0, total - vistos) : null;
+        function previsao(ritmo) {
+            if (faltam == null || faltam <= 0 || !(ritmo > 0)) return '—';
+            var dias = Math.ceil(faltam / ritmo);
+            var d = new Date(); d.setDate(d.getDate() + dias);
+            return dataBR(isoDe(d)) + ' (' + dias + ' dias)';
+        }
+        var hojeQtd = porDia[hoje] || 0;
+        var pctHoje = Math.min(100, Math.round(hojeQtd / meta * 100));
+
+        function bloco(rotulo, valor, detalhe) {
+            return '<div class="meta-bloco"><span class="meta-rotulo">' + rotulo + '</span>' +
+                '<span class="meta-valor">' + valor + '</span>' +
+                (detalhe ? '<span class="meta-detalhe">' + detalhe + '</span>' : '') + '</div>';
+        }
+
+        var bolinhas = '';
+        for (var b = 34; b >= 0; b--) {
+            var dataB = diasAtras(b);
+            var qB = porDia[dataB] || 0;
+            var classe = qB >= meta ? 'bolinha-meta' : (qB > 0 ? 'bolinha-parcial' : 'bolinha-zero');
+            bolinhas += '<span class="bolinha ' + classe + '" title="' + dataBR(dataB) + ': ' + qB + ' eps"></span>';
+        }
+
+        document.getElementById('metaDiariaTitulo').textContent = item.titulo;
+        document.getElementById('metaDiariaSub').textContent =
+            'Meta diária: ' + meta + (meta === 1 ? ' episódio' : ' episódios') + ' por dia';
+        document.getElementById('metaDiariaConteudo').innerHTML =
+            '<div class="meta-hoje">' +
+                '<div class="progresso-texto"><span>Hoje: ' + hojeQtd + ' de ' + meta + '</span>' +
+                '<span>' + (hojeQtd >= meta ? 'meta batida' : 'faltam ' + (meta - hojeQtd) + ' hoje') + '</span></div>' +
+                '<div class="barra"><span style="width:' + pctHoje + '%"></span></div>' +
+            '</div>' +
+            '<div class="meta-grade">' +
+                bloco('Sequência atual', sequencia + (sequencia === 1 ? ' dia' : ' dias'), 'seguidos na meta') +
+                bloco('Dias na meta', diasNaMeta + ' de ' + diasTotal, (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '% desde o 1º episódio') +
+                bloco('Últimos 7 dias', j7.naMeta + '/7 na meta', 'média ' + j7.media.toFixed(1).replace('.', ',') + ' eps/dia') +
+                bloco('Últimos 30 dias', j30.naMeta + '/30 na meta', 'média ' + j30.media.toFixed(1).replace('.', ',') + ' eps/dia') +
+                bloco('Episódios restantes', faltam == null ? '—' : String(faltam), total > 0 ? vistos + ' de ' + total + ' vistos' : 'sem meta de temporadas') +
+                bloco('Previsão na meta', previsao(meta), 'ritmo de ' + meta + '/dia') +
+                bloco('Previsão no ritmo atual', previsao(j30.media), 'média dos últimos 30 dias') +
+                bloco('Dias assistindo', String(diasAssistiu), 'dias com episódio anotado') +
+            '</div>' +
+            '<p class="meta-legenda">Últimos 35 dias — <span class="bolinha bolinha-meta"></span> bateu a meta ' +
+            '<span class="bolinha bolinha-parcial"></span> assistiu sem bater ' +
+            '<span class="bolinha bolinha-zero"></span> não assistiu</p>' +
+            '<div class="meta-bolinhas">' + bolinhas + '</div>';
+        elModalMetaDiaria.hidden = false;
+    }
+
     function desenharEps() {
         var item = acharItem(episodiosAbertos);
         if (!item) { fecharModalEps(); return; }
@@ -1658,12 +1723,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.20.0';
-    var VERSAO_DATA = '2026-12-14T09:59:00-03:00';
+    var VERSAO = '7.21.0';
+    var VERSAO_DATA = '2026-12-14T10:06:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.21.0', data: '14/12/2026', topicos: [
+            'Meta diária sai do card e ganha botão "meta" com modal detalhado: hoje, sequência, dias na meta, últimos 7/30 dias, restantes, previsões e mapa dos últimos 35 dias.'
+        ] },
         { versao: '7.20.0', data: '14/12/2026', topicos: [
             'Meta diária por série (modelo inicial): campo eps/dia no modal da obra e, no card, hoje x/meta, dias na meta com % e previsão de término.'
         ] },
@@ -2048,6 +2116,8 @@
     document.getElementById('btnCancelarObra').addEventListener('click', fecharModalObra);
     document.getElementById('btnFecharAnotar').addEventListener('click', fecharAnotar);
     document.getElementById('btnFecharEps').addEventListener('click', fecharModalEps);
+    document.getElementById('btnFecharMetaDiaria').addEventListener('click', fecharModalMetaDiaria);
+    document.getElementById('btnOkMetaDiaria').addEventListener('click', fecharModalMetaDiaria);
 
     elFormObra.addEventListener('submit', salvarObra);
     elFormAnotar.addEventListener('submit', salvarAnotar);
@@ -2099,6 +2169,7 @@
         if (elModalVersao && !elModalVersao.hidden) fecharModalVersao();
         else if (elModalMeta && !elModalMeta.hidden) fecharModalMeta();
         else if (!elModalAnotar.hidden) fecharAnotar();
+        else if (elModalMetaDiaria && !elModalMetaDiaria.hidden) fecharModalMetaDiaria();
         else if (!elModalEps.hidden) fecharModalEps();
         else if (!elModalObra.hidden) fecharModalObra();
     });
@@ -2110,6 +2181,7 @@
         var id = botao.getAttribute('data-id');
         if (acao === 'editar') abrirModalObra(acharItem(id));
         else if (acao === 'abrirEps') abrirEps(id);
+        else if (acao === 'metaDiaria') abrirMetaDiaria(id);
         else if (acao === 'anotar') { fecharModalEps(); abrirAnotar(id); }
         else if (acao === 'editarEp') editarEp(botao.getAttribute('data-ep'));
         else if (acao === 'excluirEp') excluirEp(botao.getAttribute('data-ep'));

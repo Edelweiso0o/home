@@ -2423,3 +2423,35 @@ body {
     text-overflow: ellipsis;
 }
 .meta-diaria.meta-batida { color: #4ade80; }
+
+/* v7.21.0: modal da meta diária */
+.modal-meta-diaria { max-width: 640px; width: min(640px, 96vw); }
+.meta-hoje { margin-bottom: 14px; }
+.meta-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+}
+.meta-bloco {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--card);
+}
+.meta-rotulo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-mudo); }
+.meta-valor { font-size: 18px; font-weight: 700; color: var(--texto); }
+.meta-detalhe { font-size: 12px; color: var(--texto-fraco); }
+.meta-legenda { font-size: 12px; color: var(--texto-fraco); margin: 14px 0 8px; }
+.meta-bolinhas { display: flex; flex-wrap: wrap; gap: 5px; }
+.bolinha {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    vertical-align: -1px;
+}
+.bolinha-meta { background: #4ade80; }
+.bolinha-parcial { background: #facc15; }
+.bolinha-zero { background: var(--border-forte); }

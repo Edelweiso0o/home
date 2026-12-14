@@ -365,6 +365,27 @@
         </div>
     </div>
 
+    <!-- ============ Modal: meta diária da série (v7.21.0) ============ -->
+    <div class="modal-overlay" id="modalMetaDiaria" hidden>
+        <div class="modal modal-meta-diaria" role="dialog" aria-modal="true" aria-labelledby="metaDiariaTitulo">
+            <div class="modal-header">
+                <div>
+                    <h2 id="metaDiariaTitulo">Meta diária</h2>
+                    <p class="modal-sub" id="metaDiariaSub"></p>
+                </div>
+                <button type="button" class="btn-icon" id="btnFecharMetaDiaria" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body modal-body-1">
+                <div id="metaDiariaConteudo"></div>
+            </div>
+            <div class="versoes-rodape">
+                <button type="button" class="btn btn-ghost" id="btnOkMetaDiaria">Fechar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ===================== Modal: episódios de uma obra ===================== -->
     <div class="modal-overlay" id="modalEps" hidden>
         <div class="modal modal-larga" role="dialog" aria-modal="true" aria-labelledby="epsTitulo">
