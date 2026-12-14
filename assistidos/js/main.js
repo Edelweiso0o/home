@@ -1576,27 +1576,20 @@
         }
         function diasAtras(n) { var d = new Date(); d.setDate(d.getDate() - n); return isoDe(d); }
         var datas = Object.keys(porDia).sort();
-        var diasTotal = 0, diasNaMeta = 0, diasAssistiu = datas.length;
-        if (datas.length) {
-            diasTotal = Math.max(1, Math.round((new Date(hoje + 'T12:00:00') - new Date(datas[0] + 'T12:00:00')) / 86400000) + 1);
-            datas.forEach(function (d) { if (porDia[d] >= meta) diasNaMeta++; });
+        // v7.22.0: só a fase atual conta — se houve uma pausa maior que
+        // 30 dias sem assistir, o início é o primeiro dia depois dela
+        // (episódios antigos de uma tentativa anterior não entram).
+        var inicio = datas.length ? datas[0] : hoje;
+        for (var g = 1; g < datas.length; g++) {
+            var pausa = Math.round((new Date(datas[g] + 'T12:00:00') - new Date(datas[g - 1] + 'T12:00:00')) / 86400000);
+            if (pausa > 30) inicio = datas[g];
         }
-        // sequência atual: dias seguidos batendo, terminando hoje ou ontem
-        var sequencia = 0;
-        for (var i = (porDia[hoje] >= meta ? 0 : 1); ; i++) {
-            if (porDia[diasAtras(i)] >= meta) sequencia++;
-            else break;
+        var datasFase = datas.filter(function (d) { return d >= inicio; });
+        var diasTotal = 0, diasNaMeta = 0, diasAssistiu = datasFase.length;
+        if (datasFase.length) {
+            diasTotal = Math.max(1, Math.round((new Date(hoje + 'T12:00:00') - new Date(inicio + 'T12:00:00')) / 86400000) + 1);
+            datasFase.forEach(function (d) { if (porDia[d] >= meta) diasNaMeta++; });
         }
-        function janela(n) {
-            var soma = 0, naMeta = 0;
-            for (var i = 0; i < n; i++) {
-                var q = porDia[diasAtras(i)] || 0;
-                soma += q;
-                if (q >= meta) naMeta++;
-            }
-            return { soma: soma, media: soma / n, naMeta: naMeta, pct: Math.round(naMeta / n * 100) };
-        }
-        var j7 = janela(7), j30 = janela(30);
         var vistos = epsUnicos(item);
         var total = item.epTotal == null ? null : parseInt(item.epTotal, 10);
         var faltam = total > 0 ? Math.max(0, total - vistos) : null;
@@ -1616,7 +1609,7 @@
         }
 
         var bolinhas = '';
-        for (var b = 34; b >= 0; b--) {
+        for (var b = diasTotal - 1; b >= 0; b--) {
             var dataB = diasAtras(b);
             var qB = porDia[dataB] || 0;
             var classe = qB >= meta ? 'bolinha-meta' : (qB > 0 ? 'bolinha-parcial' : 'bolinha-zero');
@@ -1633,16 +1626,12 @@
                 '<div class="barra"><span style="width:' + pctHoje + '%"></span></div>' +
             '</div>' +
             '<div class="meta-grade">' +
-                bloco('Sequência atual', sequencia + (sequencia === 1 ? ' dia' : ' dias'), 'seguidos na meta') +
-                bloco('Dias na meta', diasNaMeta + ' de ' + diasTotal, (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '% desde o 1º episódio') +
-                bloco('Últimos 7 dias', j7.naMeta + '/7 na meta', 'média ' + j7.media.toFixed(1).replace('.', ',') + ' eps/dia') +
-                bloco('Últimos 30 dias', j30.naMeta + '/30 na meta', 'média ' + j30.media.toFixed(1).replace('.', ',') + ' eps/dia') +
+                bloco('Dias na meta', diasNaMeta + ' de ' + diasTotal, (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '% desde ' + dataBR(inicio)) +
                 bloco('Episódios restantes', faltam == null ? '—' : String(faltam), total > 0 ? vistos + ' de ' + total + ' vistos' : 'sem meta de temporadas') +
                 bloco('Previsão na meta', previsao(meta), 'ritmo de ' + meta + '/dia') +
-                bloco('Previsão no ritmo atual', previsao(j30.media), 'média dos últimos 30 dias') +
                 bloco('Dias assistindo', String(diasAssistiu), 'dias com episódio anotado') +
             '</div>' +
-            '<p class="meta-legenda">Últimos 35 dias — <span class="bolinha bolinha-meta"></span> bateu a meta ' +
+            '<p class="meta-legenda">Desde o início (' + dataBR(inicio) + ') — <span class="bolinha bolinha-meta"></span> bateu a meta ' +
             '<span class="bolinha bolinha-parcial"></span> assistiu sem bater ' +
             '<span class="bolinha bolinha-zero"></span> não assistiu</p>' +
             '<div class="meta-bolinhas">' + bolinhas + '</div>';
@@ -1723,12 +1712,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.21.0';
-    var VERSAO_DATA = '2026-12-14T10:06:00-03:00';
+    var VERSAO = '7.22.0';
+    var VERSAO_DATA = '2026-12-14T10:15:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.22.0', data: '14/12/2026', topicos: [
+            'Modal da meta enxuto: fora sequência, 7/30 dias e previsão no ritmo; bolinhas desde o início da fase atual (pausa maior que 30 dias reinicia a contagem).'
+        ] },
         { versao: '7.21.0', data: '14/12/2026', topicos: [
             'Meta diária sai do card e ganha botão "meta" com modal detalhado: hoje, sequência, dias na meta, últimos 7/30 dias, restantes, previsões e mapa dos últimos 35 dias.'
         ] },
