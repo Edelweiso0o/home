@@ -1626,14 +1626,11 @@
                 '<div class="barra"><span style="width:' + pctHoje + '%"></span></div>' +
             '</div>' +
             '<div class="meta-lista">' +
-                bloco('Dias na meta', diasNaMeta + ' de ' + diasTotal, (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '% desde ' + dataBR(inicio)) +
-                bloco('Episódios restantes', faltam == null ? '—' : String(faltam), total > 0 ? vistos + ' de ' + total + ' vistos' : 'sem meta de temporadas') +
-                bloco('Previsão na meta', previsao(meta), 'ritmo de ' + meta + '/dia') +
-                bloco('Dias assistindo', String(diasAssistiu), 'dias com episódio anotado') +
+                bloco('Dias na meta', diasNaMeta + '/' + diasTotal + ' (' + (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '%)') +
+                bloco('Restam', faltam == null ? '—' : faltam + ' eps') +
+                bloco('Termina em', previsao(meta)) +
             '</div>' +
-            '<p class="meta-legenda">Desde o início (' + dataBR(inicio) + ') — <span class="bolinha bolinha-meta"></span> bateu a meta ' +
-            '<span class="bolinha bolinha-parcial"></span> assistiu sem bater ' +
-            '<span class="bolinha bolinha-zero"></span> não assistiu</p>' +
+            '<p class="meta-legenda">Desde ' + dataBR(inicio) + '</p>' +
             '<div class="meta-bolinhas">' + bolinhas + '</div>';
         elModalMetaDiaria.hidden = false;
     }
@@ -1712,12 +1709,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.23.0';
-    var VERSAO_DATA = '2026-12-14T10:46:00-03:00';
+    var VERSAO = '7.24.0';
+    var VERSAO_DATA = '2026-12-15T04:43:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.24.0', data: '15/12/2026', topicos: [
+            'Modal da meta mínimo: hoje, dias na meta, restantes, previsão e bolinhas. Sem texto sobrando.'
+        ] },
         { versao: '7.23.0', data: '14/12/2026', topicos: [
             'Modal da meta em lista simples, sem cards: rótulo à esquerda, valor à direita.'
         ] },
