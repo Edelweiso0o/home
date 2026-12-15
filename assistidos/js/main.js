@@ -1699,6 +1699,36 @@
 
         // v7.19.0: sem botão Anotar; cabeçalho fixo e scrollbar só no
         // corpo da tabela.
+        // v7.28.0: controle por temporada no topo do modal
+        var temporadasHTML = '';
+        var mapaTemp = item.epsPorTemporada || {};
+        var chavesTemp = Object.keys(mapaTemp).map(Number).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; });
+        if (chavesTemp.length) {
+            var vistosPorTemp = {};
+            eps.forEach(function (e) {
+                if (!vistosPorTemp[e.temporada]) vistosPorTemp[e.temporada] = {};
+                vistosPorTemp[e.temporada][e.episodio] = true;
+            });
+            var concluidas = 0;
+            var linhasTemp = chavesTemp.map(function (t) {
+                var totalT = parseInt(mapaTemp[t], 10) || 0;
+                var vistosT = vistosPorTemp[t] ? Object.keys(vistosPorTemp[t]).length : 0;
+                var faltamT = Math.max(0, totalT - vistosT);
+                var pctT = totalT > 0 ? Math.min(100, Math.round(vistosT / totalT * 100)) : 0;
+                if (totalT > 0 && faltamT === 0) concluidas++;
+                return '<div class="temp-linha' + (faltamT === 0 && totalT > 0 ? ' temp-concluida' : '') + '">' +
+                    '<span class="temp-nome">T' + t + '</span>' +
+                    '<span class="temp-barra"><span style="width:' + pctT + '%"></span></span>' +
+                    '<span class="temp-info">' + vistosT + '/' + totalT + ' · ' + pctT + '%' +
+                    (faltamT > 0 ? ' · faltam ' + faltamT : ' · concluída') + '</span>' +
+                '</div>';
+            }).join('');
+            temporadasHTML = '<div class="temp-resumo">' +
+                '<p class="temp-titulo">Temporadas: ' + concluidas + '/' + chavesTemp.length + ' concluídas</p>' +
+                linhasTemp +
+            '</div>';
+        }
+
         var listaHTML = eps.length
             ? '<div class="linha-ep linha-ep-cab"><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
               '<div class="eps-corpo">' +
@@ -1706,7 +1736,7 @@
               '</div>'
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
 
-        document.getElementById('epsConteudo').innerHTML = listaHTML;
+        document.getElementById('epsConteudo').innerHTML = temporadasHTML + listaHTML;
     }
 
     // ---- achar / editar / excluir um episódio pelo id do registro ----
@@ -1756,12 +1786,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.27.1';
-    var VERSAO_DATA = '2026-12-15T05:01:00-03:00';
+    var VERSAO = '7.28.0';
+    var VERSAO_DATA = '2026-12-15T14:06:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.28.0', data: '15/12/2026', topicos: [
+            'Controle por temporada no modal de episódios: concluídas, vistos/total, % e faltantes por temporada.'
+        ] },
         { versao: '7.27.1', data: '15/12/2026', topicos: [
             'Calendário da meta: só o mês com inicial maiúscula, o "de" fica minúsculo.'
         ] },

@@ -2572,3 +2572,31 @@ body {
 @media (max-width: 560px) {
     .meta-cardzinhos { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* v7.28.0: controle por temporada no modal de episódios */
+.temp-resumo {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    background: var(--card);
+}
+.temp-titulo { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--texto); }
+.temp-linha {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 0;
+    font-size: 12px;
+}
+.temp-nome { font-weight: 700; color: var(--texto-fraco); }
+.temp-barra {
+    height: 6px; border-radius: 3px;
+    background: var(--border);
+    overflow: hidden;
+    display: block;
+}
+.temp-barra span { display: block; height: 100%; background: var(--acento); border-radius: 3px; }
+.temp-concluida .temp-barra span { background: #4ade80; }
+.temp-info { color: var(--texto-fraco); white-space: nowrap; font-variant-numeric: tabular-nums; }
