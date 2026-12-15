@@ -1602,11 +1602,15 @@
         var hojeQtd = porDia[hoje] || 0;
         var pctHoje = Math.min(100, Math.round(hojeQtd / meta * 100));
 
-        function bloco(rotulo, valor, detalhe) {
-            return '<div class="meta-linha"><span class="meta-rotulo">' + rotulo + '</span>' +
-                '<span class="meta-valor">' + valor +
-                (detalhe ? ' <span class="meta-detalhe">' + detalhe + '</span>' : '') + '</span></div>';
+        function bloco(rotulo, valor) {
+            return '<div class="meta-card"><span class="meta-rotulo">' + rotulo + '</span>' +
+                '<span class="meta-valor">' + valor + '</span></div>';
         }
+        var pips = '';
+        for (var p = 0; p < meta; p++) {
+            pips += '<span class="pip' + (p < hojeQtd ? ' pip-cheio' : '') + '"></span>';
+        }
+        if (hojeQtd > meta) pips += '<span class="meta-extra">+' + (hojeQtd - meta) + '</span>';
 
         var bolinhas = '';
         for (var b = diasTotal - 1; b >= 0; b--) {
@@ -1620,12 +1624,10 @@
         document.getElementById('metaDiariaSub').textContent =
             'Meta diária: ' + meta + (meta === 1 ? ' episódio' : ' episódios') + ' por dia';
         document.getElementById('metaDiariaConteudo').innerHTML =
-            '<div class="meta-hoje">' +
-                '<div class="progresso-texto"><span>Hoje: ' + hojeQtd + ' de ' + meta + '</span>' +
-                '<span>' + (hojeQtd >= meta ? 'meta batida' : 'faltam ' + (meta - hojeQtd) + ' hoje') + '</span></div>' +
-                '<div class="barra"><span style="width:' + pctHoje + '%"></span></div>' +
-            '</div>' +
-            '<div class="meta-lista">' +
+            '<div class="meta-cards">' +
+                '<div class="meta-card"><span class="meta-rotulo">Hoje</span>' +
+                    '<span class="meta-pips">' + pips + '</span>' +
+                    '<span class="meta-detalhe">' + hojeQtd + ' de ' + meta + '</span></div>' +
                 bloco('Dias na meta', diasNaMeta + '/' + diasTotal + ' (' + (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '%)') +
                 bloco('Restam', faltam == null ? '—' : faltam + ' eps') +
                 bloco('Termina em', previsao(meta)) +
@@ -1709,12 +1711,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.24.0';
-    var VERSAO_DATA = '2026-12-15T04:43:00-03:00';
+    var VERSAO = '7.25.0';
+    var VERSAO_DATA = '2026-12-15T04:46:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.25.0', data: '15/12/2026', topicos: [
+            'Modal da meta em 4 cards limpos; o hoje vira bolinhas preenchidas, sem barra.'
+        ] },
         { versao: '7.24.0', data: '15/12/2026', topicos: [
             'Modal da meta mínimo: hoje, dias na meta, restantes, previsão e bolinhas. Sem texto sobrando.'
         ] },

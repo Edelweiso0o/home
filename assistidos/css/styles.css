@@ -2470,3 +2470,36 @@ body {
 .meta-linha .meta-rotulo { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--texto-fraco); }
 .meta-linha .meta-valor { font-size: 15px; font-weight: 700; text-align: right; white-space: nowrap; }
 .meta-linha .meta-detalhe { font-size: 12px; font-weight: 400; }
+
+/* v7.25.0: modal da meta em cards limpos, hoje em bolinhas */
+.meta-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.meta-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 10px;
+    background: var(--card);
+    text-align: center;
+    min-height: 84px;
+    box-sizing: border-box;
+}
+.meta-card .meta-rotulo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-mudo); }
+.meta-card .meta-valor { font-size: 17px; font-weight: 700; color: var(--texto); }
+.meta-card .meta-detalhe { font-size: 12px; color: var(--texto-fraco); }
+.meta-pips { display: flex; align-items: center; gap: 6px; min-height: 17px; }
+.pip {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--border-forte);
+    box-sizing: border-box;
+}
+.pip-cheio { background: #4ade80; border-color: #4ade80; }
+.meta-extra { font-size: 13px; font-weight: 700; color: #4ade80; }
