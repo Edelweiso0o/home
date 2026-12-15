@@ -821,6 +821,11 @@
                             '<i class="fa-solid fa-bullseye"></i> meta' +
                           '</button>'
                         : '') +
+                    (item.epsPorTemporada && Object.keys(item.epsPorTemporada).length
+                        ? '<button type="button" class="btn btn-ghost btn-mini" data-acao="temporadas" data-id="' + escaparHTML(item.id) + '">' +
+                            '<i class="fa-solid fa-layer-group"></i> temporadas' +
+                          '</button>'
+                        : '') +
                 '</div>' +
             '</article>';
     }
@@ -1682,30 +1687,20 @@
         elModalMetaDiaria.hidden = false;
     }
 
-    function desenharEps() {
-        var item = acharItem(episodiosAbertos);
-        if (!item) { fecharModalEps(); return; }
+// ---- modal de temporadas (v7.29.0) ----
+    var elModalTemporadas = document.getElementById('modalTemporadas');
 
-        // v7.18.0: por data, mais recente primeiro (desempate T/E maior)
-        var eps = (item.episodios || []).slice().sort(function (a, b) {
-            var d = String(b.data || '').localeCompare(String(a.data || ''));
-            if (d) return d;
-            return (b.temporada - a.temporada) || (b.episodio - a.episodio);
-        });
+    function fecharModalTemporadas() { elModalTemporadas.hidden = true; }
 
-        document.getElementById('epsTitulo').textContent = item.titulo;
-        document.getElementById('epsSub').textContent =
-            eps.length + (item.epTotal ? ' de ' + item.epTotal : '') + ' episódios · ' + fmtHoras(minutosObra(item)) + ' assistidas';
-
-        // v7.19.0: sem botão Anotar; cabeçalho fixo e scrollbar só no
-        // corpo da tabela.
-        // v7.28.0: controle por temporada no topo do modal
+    function abrirTemporadas(id) {
+        var item = acharItem(id);
+        if (!item) return;
         var temporadasHTML = '';
         var mapaTemp = item.epsPorTemporada || {};
         var chavesTemp = Object.keys(mapaTemp).map(Number).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; });
         if (chavesTemp.length) {
             var vistosPorTemp = {};
-            eps.forEach(function (e) {
+            (item.episodios || []).forEach(function (e) {
                 if (!vistosPorTemp[e.temporada]) vistosPorTemp[e.temporada] = {};
                 vistosPorTemp[e.temporada][e.episodio] = true;
             });
@@ -1729,6 +1724,30 @@
             '</div>';
         }
 
+        document.getElementById('temporadasTitulo').textContent = item.titulo;
+        document.getElementById('temporadasSub').textContent = 'Controle por temporada';
+        document.getElementById('temporadasConteudo').innerHTML =
+            temporadasHTML || '<p class="vazio-mini">Sem meta por temporada definida.</p>';
+        elModalTemporadas.hidden = false;
+    }
+
+    function desenharEps() {
+        var item = acharItem(episodiosAbertos);
+        if (!item) { fecharModalEps(); return; }
+
+        // v7.18.0: por data, mais recente primeiro (desempate T/E maior)
+        var eps = (item.episodios || []).slice().sort(function (a, b) {
+            var d = String(b.data || '').localeCompare(String(a.data || ''));
+            if (d) return d;
+            return (b.temporada - a.temporada) || (b.episodio - a.episodio);
+        });
+
+        document.getElementById('epsTitulo').textContent = item.titulo;
+        document.getElementById('epsSub').textContent =
+            eps.length + (item.epTotal ? ' de ' + item.epTotal : '') + ' episódios · ' + fmtHoras(minutosObra(item)) + ' assistidas';
+
+        // v7.19.0: sem botão Anotar; cabeçalho fixo e scrollbar só no
+        // corpo da tabela.
         var listaHTML = eps.length
             ? '<div class="linha-ep linha-ep-cab"><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
               '<div class="eps-corpo">' +
@@ -1736,7 +1755,7 @@
               '</div>'
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
 
-        document.getElementById('epsConteudo').innerHTML = temporadasHTML + listaHTML;
+        document.getElementById('epsConteudo').innerHTML = listaHTML;
     }
 
     // ---- achar / editar / excluir um episódio pelo id do registro ----
@@ -1786,12 +1805,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.28.0';
-    var VERSAO_DATA = '2026-12-15T14:06:00-03:00';
+    var VERSAO = '7.29.0';
+    var VERSAO_DATA = '2026-12-15T14:10:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.29.0', data: '15/12/2026', topicos: [
+            'Controle por temporada sai do modal de episódios e ganha modal próprio, com botão "temporadas" no card.'
+        ] },
         { versao: '7.28.0', data: '15/12/2026', topicos: [
             'Controle por temporada no modal de episódios: concluídas, vistos/total, % e faltantes por temporada.'
         ] },
@@ -2205,6 +2227,8 @@
     document.getElementById('btnFecharEps').addEventListener('click', fecharModalEps);
     document.getElementById('btnFecharMetaDiaria').addEventListener('click', fecharModalMetaDiaria);
     document.getElementById('btnOkMetaDiaria').addEventListener('click', fecharModalMetaDiaria);
+    document.getElementById('btnFecharTemporadas').addEventListener('click', fecharModalTemporadas);
+    document.getElementById('btnOkTemporadas').addEventListener('click', fecharModalTemporadas);
 
     elFormObra.addEventListener('submit', salvarObra);
     elFormAnotar.addEventListener('submit', salvarAnotar);
@@ -2256,6 +2280,7 @@
         if (elModalVersao && !elModalVersao.hidden) fecharModalVersao();
         else if (elModalMeta && !elModalMeta.hidden) fecharModalMeta();
         else if (!elModalAnotar.hidden) fecharAnotar();
+        else if (elModalTemporadas && !elModalTemporadas.hidden) fecharModalTemporadas();
         else if (elModalMetaDiaria && !elModalMetaDiaria.hidden) fecharModalMetaDiaria();
         else if (!elModalEps.hidden) fecharModalEps();
         else if (!elModalObra.hidden) fecharModalObra();
@@ -2269,6 +2294,7 @@
         if (acao === 'editar') abrirModalObra(acharItem(id));
         else if (acao === 'abrirEps') abrirEps(id);
         else if (acao === 'metaDiaria') abrirMetaDiaria(id);
+        else if (acao === 'temporadas') abrirTemporadas(id);
         else if (acao === 'anotar') { fecharModalEps(); abrirAnotar(id); }
         else if (acao === 'editarEp') editarEp(botao.getAttribute('data-ep'));
         else if (acao === 'excluirEp') excluirEp(botao.getAttribute('data-ep'));

@@ -2600,3 +2600,7 @@ body {
 .temp-barra span { display: block; height: 100%; background: var(--acento); border-radius: 3px; }
 .temp-concluida .temp-barra span { background: #4ade80; }
 .temp-info { color: var(--texto-fraco); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* v7.29.0: modal de temporadas */
+.modal-temporadas { max-width: 560px; width: min(560px, 96vw); }
+.modal-temporadas .temp-resumo { border: 0; background: transparent; padding: 0; margin: 0; }

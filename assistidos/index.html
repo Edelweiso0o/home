@@ -386,6 +386,27 @@
         </div>
     </div>
 
+    <!-- ============ Modal: temporadas da série (v7.29.0) ============ -->
+    <div class="modal-overlay" id="modalTemporadas" hidden>
+        <div class="modal modal-temporadas" role="dialog" aria-modal="true" aria-labelledby="temporadasTitulo">
+            <div class="modal-header">
+                <div>
+                    <h2 id="temporadasTitulo">Temporadas</h2>
+                    <p class="modal-sub" id="temporadasSub"></p>
+                </div>
+                <button type="button" class="btn-icon" id="btnFecharTemporadas" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body modal-body-1">
+                <div id="temporadasConteudo"></div>
+            </div>
+            <div class="versoes-rodape">
+                <button type="button" class="btn btn-ghost" id="btnOkTemporadas">Fechar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ===================== Modal: episódios de uma obra ===================== -->
     <div class="modal-overlay" id="modalEps" hidden>
         <div class="modal modal-larga" role="dialog" aria-modal="true" aria-labelledby="epsTitulo">
