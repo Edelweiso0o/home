@@ -1925,12 +1925,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.33.1';
-    var VERSAO_DATA = '2026-12-15T15:30:00-03:00';
+    var VERSAO = '7.33.2';
+    var VERSAO_DATA = '2026-12-15T15:33:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.33.2', data: '15/12/2026', topicos: [
+            'Prévia de mover datas por cima, de verdade dessa vez.'
+        ] },
         { versao: '7.33.1', data: '15/12/2026', topicos: [
             'Prévia de mover datas abre por cima do modal de episódios.'
         ] },

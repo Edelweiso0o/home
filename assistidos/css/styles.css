@@ -2703,4 +2703,4 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 .previa-nova { color: #4ade80; font-weight: 700; }
 
 /* v7.33.1: prévia por cima do modal de episódios */
-#modalPreviaDatas { z-index: 120; }
+#modalPreviaDatas { z-index: 999; }
