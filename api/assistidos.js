@@ -30,19 +30,19 @@ import { google } from 'googleapis';
 // sejam a linha que a própria ação pediu para mudar.
 // =====================================================================
 
-const ABA_OBRAS = 'obras';
-const ABA_EPS = 'episodios';
-const ABA_TEMPORADAS = 'temporadas'; // v7.6.0 — totais de episódios por temporada
+const ABA_OBRAS = 'Obras';
+const ABA_EPS = 'Episódios';
+const ABA_TEMPORADAS = 'Temporadas'; // v7.6.0 — totais de episódios por temporada
 
 // Colunas reais das abas (1-based, na ordem da planilha)
 const OBRAS_COLS = [
   'id', 'tipo', 'titulo', 'titulo_original', 'ano', 'plataforma',
-  'total_episodios', 'status', 'nota', 'comentario', 'criado_em', 'atualizado_em',
+  'total_episodios', 'status', 'nota', 'criado_em', 'atualizado_em',
   'temporadas', 'ep_por_temporada', // M e N (13ª e 14ª) — meta por temporada
   'meta_diaria', // 15ª — v7.20.0: meta de ritmo, episódios por dia desta série
 ];
 const EPS_COLS = [
-  'id', 'obra_id', 'obra_titulo', 'data_assistido', 'data_original',
+  'id', 'obra_id', 'obra_titulo', 'data_assistido',
   'temporada', 'episodio', 'nome_episodio', 'duracao_min', 'plataforma',
   'duracao_seg', // coluna K (11ª) — o id é a 1ª
 ];
@@ -127,26 +127,13 @@ function colLetra(n) {
 // 0, 1, i, l, o. IDs antigos (o001, e00001...) continuam valendo.
 // Aleatoriedade: crypto.getRandomValues quando disponível (Node/Vercel);
 // senão Math.random (só fallback; a unicidade é checada antes de gravar).
-const ALFABETO_ID = 'abcdefghjkmnpqrstuvwxyz23456789';
-function gerarId(prefixo) {
-  let s = '';
-  if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
-    const buf = new Uint8Array(6);
-    globalThis.crypto.getRandomValues(buf);
-    for (const b of buf) s += ALFABETO_ID[b % ALFABETO_ID.length];
-  } else {
-    for (let i = 0; i < 6; i++) s += ALFABETO_ID[Math.floor(Math.random() * ALFABETO_ID.length)];
-  }
-  return `${prefixo}-${s}`;
-}
-// Gera um id único contra os registros já lidos; até 10 tentativas.
+// v7.34.0: IDs numéricos a partir de 1001, sequência pelo maior existente.
 function novoIdUnico(prefixo, existentes) {
-  const ids = new Set((existentes || []).map(x => String(x.id)));
-  for (let t = 0; t < 10; t++) {
-    const id = gerarId(prefixo);
-    if (!ids.has(id)) return id;
-  }
-  throw new Error('Não foi possível gerar um id único.');
+  const maior = (existentes || []).reduce((m, x) => {
+    const n = parseInt(String(x.id), 10);
+    return Number.isFinite(n) && n > m ? n : m;
+  }, 1000);
+  return String(maior + 1);
 }
 
 // ------------------------------------------------------------ layout B2
@@ -165,9 +152,9 @@ function garantirLayout(sheets, spreadsheetId) {
         if (sh.properties) abas[sh.properties.title] = sh.properties.sheetId;
       });
       const tabelas = [
-        { aba: ABA_OBRAS, cabecalho: 'id' },
-        { aba: ABA_EPS, cabecalho: 'id' },
-        { aba: ABA_TEMPORADAS, cabecalho: 'obra_id' },
+        { aba: ABA_OBRAS, cabecalho: 'ID' },
+        { aba: ABA_EPS, cabecalho: 'ID' },
+        { aba: ABA_TEMPORADAS, cabecalho: 'Obra ID' },
       ];
       for (const t of tabelas) {
         const sheetId = abas[t.aba];
@@ -196,7 +183,7 @@ function garantirLayout(sheets, spreadsheetId) {
 // ------------------------------------------------------------ leitura
 
 async function lerObras(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:P` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:O` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 3,
     id: texto(row[0]),
@@ -208,29 +195,28 @@ async function lerObras(sheets, spreadsheetId) {
     totalEpisodios: texto(row[6]) === '' ? null : inteiro(row[6]),
     status: texto(row[7]) || 'assistindo',
     nota: numeroOuNull(row[8]),
-    criadoEm: texto(row[10]),
-    atualizadoEm: texto(row[11]),
-    temporadas: texto(row[12]) === '' ? null : inteiro(row[12]),
-    epPorTemporada: texto(row[13]) === '' ? null : inteiro(row[13]),
-    metaDiaria: texto(row[14]) === '' ? null : inteiro(row[14]),
+    criadoEm: texto(row[9]),
+    atualizadoEm: texto(row[10]),
+    temporadas: texto(row[11]) === '' ? null : inteiro(row[11]),
+    epPorTemporada: texto(row[12]) === '' ? null : inteiro(row[12]),
+    metaDiaria: texto(row[13]) === '' ? null : inteiro(row[13]),
   })).filter(o => o.id || o.titulo);
 }
 
 async function lerEpisodios(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!B3:L` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!B3:K` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 3,
     id: texto(row[0]),
     obraId: texto(row[1]),
     obraTitulo: texto(row[2]),
     data: dataISO(row[3]),
-    dataOriginal: texto(row[4]),
-    temporada: inteiro(row[5]) || 1,
-    episodio: inteiro(row[6]),
-    nome: texto(row[7]),
-    duracaoMin: inteiro(row[8]),
-    plataforma: texto(row[9]),
-    duracaoSeg: inteiro(row[10]),
+    temporada: inteiro(row[4]) || 1,
+    episodio: inteiro(row[5]),
+    nome: texto(row[6]),
+    duracaoMin: inteiro(row[7]),
+    plataforma: texto(row[8]),
+    duracaoSeg: inteiro(row[9]),
   })).filter(e => e.id && e.obraId);
 }
 
@@ -313,7 +299,7 @@ async function garantirAbaTemporadas(sheets, spreadsheetId) {
     });
     await sheets.spreadsheets.values.update({
       spreadsheetId, range: `${ABA_TEMPORADAS}!B2:D2`, valueInputOption: 'USER_ENTERED',
-      requestBody: { values: [TEMPORADAS_COLS] },
+      requestBody: { values: [['Obra ID', 'Temporada', 'Total Episódios']] },
     });
   } catch (e) {
     throw new Error('A aba "temporadas" não existe na planilha e não foi possível criá-la automaticamente. Crie manualmente uma aba chamada "temporadas" com o cabeçalho obra_id | temporada | total_episodios e tente de novo.');
@@ -353,7 +339,6 @@ function linhaObra(o) {
       case 'total_episodios': return o.totalEpisodios == null ? '' : String(o.totalEpisodios);
       case 'status': return o.status;
       case 'nota': return o.nota == null ? '' : String(o.nota);
-      case 'comentario': return ''; // v7.11.0: campo Comentário removido — a coluna fica na posição dela gravando vazio, para não deslocar as seguintes
       case 'criado_em': return o.criadoEm;
       case 'atualizado_em': return o.atualizadoEm;
       case 'temporadas': return o.temporadas == null ? '' : String(o.temporadas);
@@ -371,7 +356,6 @@ function linhaEpisodio(e) {
       case 'obra_id': return e.obraId;
       case 'obra_titulo': return ''; // v7.4.0: obra_titulo não é mais gravado — o título é derivado da obra na leitura
       case 'data_assistido': return e.data;
-      case 'data_original': return e.dataOriginal;
       case 'temporada': return String(e.temporada);
       case 'episodio': return String(e.episodio);
       case 'nome_episodio': return e.nome;
@@ -807,7 +791,6 @@ export default async function handler(req, res) {
         obraId: obra.id,
         obraTitulo: obra.titulo,
         data: dataISO(dados.data) || hojeISO(),
-        dataOriginal: '',
         temporada,
         episodio,
         nome: texto(dados.nome) || texto(dados.nomeEpisodio),
@@ -990,7 +973,7 @@ export default async function handler(req, res) {
         .reduce((soma, porTemp) => soma + Object.keys(porTemp || {}).length, 0);
       const tabelas = [
         { aba: ABA_OBRAS, linhas: obras.length + 1, colunas: OBRAS_COLS.length, titulos: [2, 3] },
-        { aba: ABA_EPS, linhas: eps.length + 1, colunas: EPS_COLS.length, titulos: [2, 7] },
+        { aba: ABA_EPS, linhas: eps.length + 1, colunas: EPS_COLS.length, titulos: [2, 6] },
         { aba: ABA_TEMPORADAS, linhas: linhasTemporadas + 1, colunas: TEMPORADAS_COLS.length, titulos: [] },
       ];
 
