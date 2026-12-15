@@ -2627,3 +2627,39 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
     padding-left: 4px;
     padding-right: 4px;
 }
+
+/* v7.31.0: modelos do modal de temporadas */
+.temp-topo {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 10px;
+}
+.temp-topo .temp-titulo { margin: 0; }
+#selectModeloTemp {
+    background: var(--card); color: var(--texto);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 8px; font-size: 13px;
+}
+.temp-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 8px;
+}
+.temp-card {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 6px; background: var(--card); text-align: center;
+}
+.temp-card-nome { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-mudo); }
+.temp-card b { font-size: 18px; color: var(--texto); }
+.temp-card span { font-size: 12px; color: var(--texto-fraco); }
+.temp-card.temp-concluida b { color: #4ade80; }
+.temp-bolinhas-linha {
+    display: grid; grid-template-columns: 36px 1fr auto;
+    align-items: center; gap: 10px; padding: 4px 0;
+}
+.temp-bolinhas { display: flex; flex-wrap: wrap; gap: 3px; }
+.temp-bolinha {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--border); display: block;
+}
+.temp-bolinha-vista { background: var(--acento); }

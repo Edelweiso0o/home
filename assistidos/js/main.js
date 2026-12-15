@@ -1695,39 +1695,81 @@
     function abrirTemporadas(id) {
         var item = acharItem(id);
         if (!item) return;
-        var temporadasHTML = '';
         var mapaTemp = item.epsPorTemporada || {};
         var chavesTemp = Object.keys(mapaTemp).map(Number).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; });
-        if (chavesTemp.length) {
-            var vistosPorTemp = {};
-            (item.episodios || []).forEach(function (e) {
-                if (!vistosPorTemp[e.temporada]) vistosPorTemp[e.temporada] = {};
-                vistosPorTemp[e.temporada][e.episodio] = true;
-            });
-            var concluidas = 0;
-            var linhasTemp = chavesTemp.map(function (t) {
-                var totalT = parseInt(mapaTemp[t], 10) || 0;
-                var vistosT = vistosPorTemp[t] ? Object.keys(vistosPorTemp[t]).length : 0;
-                var faltamT = Math.max(0, totalT - vistosT);
-                var pctT = totalT > 0 ? Math.min(100, Math.round(vistosT / totalT * 100)) : 0;
-                if (totalT > 0 && faltamT === 0) concluidas++;
-                return '<div class="temp-linha' + (faltamT === 0 && totalT > 0 ? ' temp-concluida' : '') + '">' +
-                    '<span class="temp-nome">T' + t + '</span>' +
-                    '<span class="temp-barra"><span style="width:' + pctT + '%"></span></span>' +
-                    '<span class="temp-info">' + vistosT + '/' + totalT + ' · ' + pctT + '%' +
-                    (faltamT > 0 ? ' · faltam ' + faltamT : ' · concluída') + '</span>' +
-                '</div>';
+        var vistosPorTemp = {};
+        (item.episodios || []).forEach(function (e) {
+            if (!vistosPorTemp[e.temporada]) vistosPorTemp[e.temporada] = {};
+            vistosPorTemp[e.temporada][e.episodio] = true;
+        });
+        var dados = chavesTemp.map(function (t) {
+            var totalT = parseInt(mapaTemp[t], 10) || 0;
+            var vistosT = vistosPorTemp[t] ? Object.keys(vistosPorTemp[t]).length : 0;
+            return {
+                t: t, total: totalT, vistos: vistosT,
+                faltam: Math.max(0, totalT - vistosT),
+                pct: totalT > 0 ? Math.min(100, Math.round(vistosT / totalT * 100)) : 0
+            };
+        });
+        var concluidas = dados.filter(function (d) { return d.total > 0 && d.faltam === 0; }).length;
+
+        // v7.31.0: três modelos de apresentação, select pra comparar
+        function modeloBarras() {
+            return dados.map(function (d) {
+                return '<div class="temp-linha' + (d.faltam === 0 && d.total > 0 ? ' temp-concluida' : '') + '">' +
+                    '<span class="temp-nome">T' + d.t + '</span>' +
+                    '<span class="temp-barra"><span style="width:' + d.pct + '%"></span></span>' +
+                    '<span class="temp-info">' + d.vistos + '/' + d.total + ' · ' + d.pct + '%' +
+                    (d.faltam > 0 ? ' · faltam ' + d.faltam : ' · concluída') + '</span></div>';
             }).join('');
-            temporadasHTML = '<div class="temp-resumo">' +
-                '<p class="temp-titulo">Temporadas: ' + concluidas + '/' + chavesTemp.length + ' concluídas</p>' +
-                linhasTemp +
-            '</div>';
+        }
+        function modeloCards() {
+            return '<div class="temp-cards">' + dados.map(function (d) {
+                return '<div class="temp-card' + (d.faltam === 0 && d.total > 0 ? ' temp-concluida' : '') + '">' +
+                    '<span class="temp-card-nome">T' + d.t + '</span>' +
+                    '<b>' + d.pct + '%</b>' +
+                    '<span>' + d.vistos + '/' + d.total + ' eps</span>' +
+                    '<span>' + (d.faltam > 0 ? 'faltam ' + d.faltam : 'concluída') + '</span></div>';
+            }).join('') + '</div>';
+        }
+        function modeloBolinhas() {
+            return dados.map(function (d) {
+                var bolinhas = '';
+                for (var i = 1; i <= d.total; i++) {
+                    bolinhas += '<i class="temp-bolinha' + (i <= d.vistos ? ' temp-bolinha-vista' : '') + '"></i>';
+                }
+                return '<div class="temp-bolinhas-linha">' +
+                    '<span class="temp-nome">T' + d.t + '</span>' +
+                    '<span class="temp-bolinhas">' + bolinhas + '</span>' +
+                    '<span class="temp-info">' + d.vistos + '/' + d.total + '</span></div>';
+            }).join('');
+        }
+        var modelos = { barras: modeloBarras, cards: modeloCards, bolinhas: modeloBolinhas };
+        var modeloAtual = localStorage.getItem('assistidos.modeloTemporadas') || 'barras';
+        if (!modelos[modeloAtual]) modeloAtual = 'barras';
+
+        function desenharTemporadas() {
+            document.getElementById('temporadasConteudo').innerHTML = dados.length
+                ? '<div class="temp-topo">' +
+                    '<p class="temp-titulo">Temporadas: ' + concluidas + '/' + dados.length + ' concluídas</p>' +
+                    '<select id="selectModeloTemp" aria-label="Modelo de apresentação">' +
+                        '<option value="barras"' + (modeloAtual === 'barras' ? ' selected' : '') + '>Barras</option>' +
+                        '<option value="cards"' + (modeloAtual === 'cards' ? ' selected' : '') + '>Cards</option>' +
+                        '<option value="bolinhas"' + (modeloAtual === 'bolinhas' ? ' selected' : '') + '>Bolinhas</option>' +
+                    '</select></div>' +
+                  modelos[modeloAtual]()
+                : '<p class="vazio-mini">Sem meta por temporada definida.</p>';
+            var sel = document.getElementById('selectModeloTemp');
+            if (sel) sel.addEventListener('change', function () {
+                modeloAtual = sel.value;
+                localStorage.setItem('assistidos.modeloTemporadas', modeloAtual);
+                desenharTemporadas();
+            });
         }
 
         document.getElementById('temporadasTitulo').textContent = item.titulo;
         document.getElementById('temporadasSub').textContent = 'Controle por temporada';
-        document.getElementById('temporadasConteudo').innerHTML =
-            temporadasHTML || '<p class="vazio-mini">Sem meta por temporada definida.</p>';
+        desenharTemporadas();
         elModalTemporadas.hidden = false;
     }
 
@@ -1805,12 +1847,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.30.0';
-    var VERSAO_DATA = '2026-12-15T14:15:00-03:00';
+    var VERSAO = '7.31.0';
+    var VERSAO_DATA = '2026-12-15T14:18:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.31.0', data: '15/12/2026', topicos: [
+            'Modal de temporadas com 3 modelos pra comparar: Barras, Cards e Bolinhas, com select no topo.'
+        ] },
         { versao: '7.30.0', data: '15/12/2026', topicos: [
             'Controles do card em duas linhas: Anotar em cima ocupando tudo, eps/meta/temp. embaixo dividindo o espaço.'
         ] },
