@@ -1801,7 +1801,7 @@
         var toolbarHTML = modoEditarDatas
             ? '<div class="eps-toolbar">' +
                 '<span class="fraco eps-sel-info">' + (qtdSel ? qtdSel + ' selecionado' + (qtdSel > 1 ? 's' : '') : 'Selecione os episódios') + '</span>' +
-                '<label>Mover <input type="text" inputmode="numeric" maxlength="4" id="moverDias" value="-1"> dias</label>' +
+                '<label>Mover <input type="text" inputmode="numeric" maxlength="2" id="moverDias" value="-1"> dias</label>' +
                 '<button type="button" class="btn btn-check btn-mini" id="btnPreviaMover"' + (qtdSel ? '' : ' disabled') + '>Ver prévia</button>' +
                 '<button type="button" class="btn btn-ghost btn-mini" id="btnSairEditarDatas">Cancelar</button>' +
               '</div>'
@@ -1842,7 +1842,7 @@
         if (campoMoverDias) campoMoverDias.addEventListener('input', function () {
             var v = campoMoverDias.value.replace(/[^0-9-]/g, '');
             var sinal = v.charAt(0) === '-' ? '-' : '';
-            campoMoverDias.value = sinal + v.replace(/-/g, '').slice(0, 3);
+            campoMoverDias.value = sinal + v.replace(/-/g, '').slice(0, 1);
         });
         var btnPrevia = document.getElementById('btnPreviaMover');
         if (btnPrevia) btnPrevia.addEventListener('click', function () {
@@ -1930,12 +1930,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.33.5';
-    var VERSAO_DATA = '2026-12-15T15:48:00-03:00';
+    var VERSAO = '7.33.6';
+    var VERSAO_DATA = '2026-12-15T15:50:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.33.6', data: '15/12/2026', topicos: [
+            'Campo de dias do Editar datas: um dígito só, de -9 a 9.'
+        ] },
         { versao: '7.33.5', data: '15/12/2026', topicos: [
             'Campo de dias do Editar datas: no máximo 3 dígitos.'
         ] },
