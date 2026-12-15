@@ -2704,3 +2704,7 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 
 /* v7.33.1: prévia por cima do modal de episódios */
 #modalPreviaDatas { z-index: 999; }
+
+/* v7.33.3: toolbar editar datas sem flicker */
+.eps-sel-info { display: inline-block; width: 170px; flex: 0 0 170px; }
+.eps-toolbar input[type="number"] { width: 110px; }

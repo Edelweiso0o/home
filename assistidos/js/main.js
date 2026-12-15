@@ -1800,7 +1800,7 @@
         var qtdSel = Object.keys(epsSelecionados).length;
         var toolbarHTML = modoEditarDatas
             ? '<div class="eps-toolbar">' +
-                '<span class="fraco">' + (qtdSel ? qtdSel + ' selecionado' + (qtdSel > 1 ? 's' : '') : 'Selecione os episódios') + '</span>' +
+                '<span class="fraco eps-sel-info">' + (qtdSel ? qtdSel + ' selecionado' + (qtdSel > 1 ? 's' : '') : 'Selecione os episódios') + '</span>' +
                 '<label>Mover <input type="number" id="moverDias" value="-1" step="1"> dias</label>' +
                 '<button type="button" class="btn btn-check btn-mini" id="btnPreviaMover"' + (qtdSel ? '' : ' disabled') + '>Ver prévia</button>' +
                 '<button type="button" class="btn btn-ghost btn-mini" id="btnSairEditarDatas">Cancelar</button>' +
@@ -1838,6 +1838,12 @@
             epsSelecionados = {};
             desenharEps();
         });
+        var campoMoverDias = document.getElementById('moverDias');
+        if (campoMoverDias) campoMoverDias.addEventListener('input', function () {
+            var v = campoMoverDias.value.replace(/[^0-9-]/g, '');
+            var sinal = v.charAt(0) === '-' ? '-' : '';
+            campoMoverDias.value = sinal + v.replace(/-/g, '').slice(0, 10);
+        });
         var btnPrevia = document.getElementById('btnPreviaMover');
         if (btnPrevia) btnPrevia.addEventListener('click', function () {
             var dias = parseInt(document.getElementById('moverDias').value, 10) || 0;
@@ -1854,7 +1860,6 @@
 
     function abrirPreviaDatas(item, eps, dias) {
         var mov = eps.filter(function (e) { return epsSelecionados[e.id]; })
-            .slice().sort(function (a, b) { return (a.temporada - b.temporada) || (a.episodio - b.episodio); })
             .map(function (e) {
                 var d = new Date(e.data + 'T12:00:00');
                 d.setDate(d.getDate() + dias);
@@ -1925,12 +1930,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.33.2';
-    var VERSAO_DATA = '2026-12-15T15:33:00-03:00';
+    var VERSAO = '7.33.3';
+    var VERSAO_DATA = '2026-12-15T15:40:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.33.3', data: '15/12/2026', topicos: [
+            'Editar datas: contador com largura fixa, campo de dias limitado a 10 dígitos e prévia na mesma ordem do modal de episódios.'
+        ] },
         { versao: '7.33.2', data: '15/12/2026', topicos: [
             'Prévia de mover datas por cima, de verdade dessa vez.'
         ] },
