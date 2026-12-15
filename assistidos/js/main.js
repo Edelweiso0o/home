@@ -1801,7 +1801,7 @@
         var toolbarHTML = modoEditarDatas
             ? '<div class="eps-toolbar">' +
                 '<span class="fraco eps-sel-info">' + (qtdSel ? qtdSel + ' selecionado' + (qtdSel > 1 ? 's' : '') : 'Selecione os episódios') + '</span>' +
-                '<label>Mover <input type="number" id="moverDias" value="-1" step="1"> dias</label>' +
+                '<label>Mover <input type="text" inputmode="numeric" maxlength="11" id="moverDias" value="-1"> dias</label>' +
                 '<button type="button" class="btn btn-check btn-mini" id="btnPreviaMover"' + (qtdSel ? '' : ' disabled') + '>Ver prévia</button>' +
                 '<button type="button" class="btn btn-ghost btn-mini" id="btnSairEditarDatas">Cancelar</button>' +
               '</div>'
@@ -1930,12 +1930,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.33.3';
-    var VERSAO_DATA = '2026-12-15T15:40:00-03:00';
+    var VERSAO = '7.33.4';
+    var VERSAO_DATA = '2026-12-15T15:44:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.33.4', data: '15/12/2026', topicos: [
+            'Campo de dias do Editar datas limitado de verdade a 10 dígitos.'
+        ] },
         { versao: '7.33.3', data: '15/12/2026', topicos: [
             'Editar datas: contador com largura fixa, campo de dias limitado a 10 dígitos e prévia na mesma ordem do modal de episódios.'
         ] },
