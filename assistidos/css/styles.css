@@ -2503,3 +2503,35 @@ body {
 }
 .pip-cheio { background: #4ade80; border-color: #4ade80; }
 .meta-extra { font-size: 13px; font-weight: 700; color: #4ade80; }
+
+/* v7.26.0: meta diária em calendário tipo agenda */
+.meta-resumo { font-size: 13px; color: var(--texto-fraco); margin: 0 0 12px; text-align: center; }
+.meta-resumo b { color: var(--texto); }
+.cal-topo {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+}
+.cal-mes { font-size: 14px; font-weight: 700; text-transform: capitalize; }
+.cal-semana, .cal-grade {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+}
+.cal-semana span {
+    text-align: center; font-size: 11px; color: var(--texto-mudo);
+    padding: 2px 0;
+}
+.cal-dia {
+    display: flex; align-items: center; justify-content: center;
+    aspect-ratio: 1.4;
+    border-radius: 8px;
+    font-size: 13px;
+    background: var(--card);
+    color: var(--texto-fraco);
+}
+.cal-vazio { background: transparent; }
+.cal-meta { background: rgba(74, 222, 128, .22); color: #4ade80; font-weight: 700; }
+.cal-parcial { background: rgba(250, 204, 21, .18); color: #facc15; font-weight: 700; }
+.cal-zero { color: var(--texto-mudo); }
+.cal-fora { opacity: .35; }
+.cal-hoje { outline: 2px solid var(--acento); outline-offset: -2px; }

@@ -1602,38 +1602,56 @@
         var hojeQtd = porDia[hoje] || 0;
         var pctHoje = Math.min(100, Math.round(hojeQtd / meta * 100));
 
-        function bloco(rotulo, valor) {
-            return '<div class="meta-card"><span class="meta-rotulo">' + rotulo + '</span>' +
-                '<span class="meta-valor">' + valor + '</span></div>';
+        // v7.26.0: calendário tipo agenda — mês atual com navegação,
+        // dia pintado conforme a meta.
+        var mesesNomes = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+        function calendarioHTML(desloc) {
+            var ref = new Date(); ref.setDate(1); ref.setMonth(ref.getMonth() + desloc);
+            var ano = ref.getFullYear(), mes = ref.getMonth();
+            var primeiroDiaSemana = new Date(ano, mes, 1).getDay();
+            var diasNoMes = new Date(ano, mes + 1, 0).getDate();
+            var celulas = '';
+            for (var v = 0; v < primeiroDiaSemana; v++) celulas += '<span class="cal-dia cal-vazio"></span>';
+            for (var d = 1; d <= diasNoMes; d++) {
+                var iso = ano + '-' + String(mes + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+                var q = porDia[iso] || 0;
+                var classe = 'cal-dia';
+                if (iso < inicio || iso > hoje) classe += ' cal-fora';
+                else if (q >= meta) classe += ' cal-meta';
+                else if (q > 0) classe += ' cal-parcial';
+                else classe += ' cal-zero';
+                if (iso === hoje) classe += ' cal-hoje';
+                celulas += '<span class="' + classe + '" title="' + dataBR(iso) + ': ' + q + ' eps">' + d + '</span>';
+            }
+            return '<div class="cal-topo">' +
+                    '<button type="button" class="btn-icon btn-mini" data-cal="-1" aria-label="Mês anterior"><i class="fa-solid fa-chevron-left"></i></button>' +
+                    '<span class="cal-mes">' + mesesNomes[mes] + ' de ' + ano + '</span>' +
+                    '<button type="button" class="btn-icon btn-mini" data-cal="1" aria-label="Próximo mês"><i class="fa-solid fa-chevron-right"></i></button>' +
+                '</div>' +
+                '<div class="cal-semana"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>' +
+                '<div class="cal-grade">' + celulas + '</div>';
         }
-        var pips = '';
-        for (var p = 0; p < meta; p++) {
-            pips += '<span class="pip' + (p < hojeQtd ? ' pip-cheio' : '') + '"></span>';
-        }
-        if (hojeQtd > meta) pips += '<span class="meta-extra">+' + (hojeQtd - meta) + '</span>';
 
-        var bolinhas = '';
-        for (var b = diasTotal - 1; b >= 0; b--) {
-            var dataB = diasAtras(b);
-            var qB = porDia[dataB] || 0;
-            var classe = qB >= meta ? 'bolinha-meta' : (qB > 0 ? 'bolinha-parcial' : 'bolinha-zero');
-            bolinhas += '<span class="bolinha ' + classe + '" title="' + dataBR(dataB) + ': ' + qB + ' eps"></span>';
+        var deslocMes = 0;
+        function desenharMeta() {
+            document.getElementById('metaDiariaConteudo').innerHTML =
+                '<p class="meta-resumo">Hoje <b>' + hojeQtd + '/' + meta + '</b>' +
+                ' · na meta <b>' + diasNaMeta + '/' + diasTotal + ' dias (' + (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '%)</b>' +
+                (faltam != null ? ' · restam <b>' + faltam + ' eps</b> · termina <b>' + previsao(meta) + '</b>' : '') +
+                '</p>' +
+                calendarioHTML(deslocMes);
+            document.querySelectorAll('#metaDiariaConteudo [data-cal]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    deslocMes += parseInt(btn.getAttribute('data-cal'), 10);
+                    desenharMeta();
+                });
+            });
         }
 
         document.getElementById('metaDiariaTitulo').textContent = item.titulo;
         document.getElementById('metaDiariaSub').textContent =
             'Meta diária: ' + meta + (meta === 1 ? ' episódio' : ' episódios') + ' por dia';
-        document.getElementById('metaDiariaConteudo').innerHTML =
-            '<div class="meta-cards">' +
-                '<div class="meta-card"><span class="meta-rotulo">Hoje</span>' +
-                    '<span class="meta-pips">' + pips + '</span>' +
-                    '<span class="meta-detalhe">' + hojeQtd + ' de ' + meta + '</span></div>' +
-                bloco('Dias na meta', diasNaMeta + '/' + diasTotal + ' (' + (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '%)') +
-                bloco('Restam', faltam == null ? '—' : faltam + ' eps') +
-                bloco('Termina em', previsao(meta)) +
-            '</div>' +
-            '<p class="meta-legenda">Desde ' + dataBR(inicio) + '</p>' +
-            '<div class="meta-bolinhas">' + bolinhas + '</div>';
+        desenharMeta();
         elModalMetaDiaria.hidden = false;
     }
 
@@ -1711,12 +1729,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.25.0';
-    var VERSAO_DATA = '2026-12-15T04:46:00-03:00';
+    var VERSAO = '7.26.0';
+    var VERSAO_DATA = '2026-12-15T04:49:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.26.0', data: '15/12/2026', topicos: [
+            'Modal da meta vira calendário tipo agenda: mês navegável, dia verde bateu, amarelo parcial, hoje destacado.'
+        ] },
         { versao: '7.25.0', data: '15/12/2026', topicos: [
             'Modal da meta em 4 cards limpos; o hoje vira bolinhas preenchidas, sem barra.'
         ] },
