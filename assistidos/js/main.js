@@ -1805,12 +1805,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.29.0';
-    var VERSAO_DATA = '2026-12-15T14:10:00-03:00';
+    var VERSAO = '7.29.1';
+    var VERSAO_DATA = '2026-12-15T14:13:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.29.1', data: '15/12/2026', topicos: [
+            'Com modal aberto, a roda do mouse não rola mais o histórico atrás dele.'
+        ] },
         { versao: '7.29.0', data: '15/12/2026', topicos: [
             'Controle por temporada sai do modal de episódios e ganha modal próprio, com botão "temporadas" no card.'
         ] },

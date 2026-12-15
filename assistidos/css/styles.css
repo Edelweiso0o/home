@@ -2604,3 +2604,7 @@ body {
 /* v7.29.0: modal de temporadas */
 .modal-temporadas { max-width: 560px; width: min(560px, 96vw); }
 .modal-temporadas .temp-resumo { border: 0; background: transparent; padding: 0; margin: 0; }
+
+/* v7.29.1: com modal aberto, o scroll não vaza pra página atrás */
+body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
+.modal-overlay, .modal, .eps-corpo, .tabela-eps { overscroll-behavior: contain; }
