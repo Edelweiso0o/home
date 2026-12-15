@@ -1616,13 +1616,19 @@
                 var iso = ano + '-' + String(mes + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
                 var q = porDia[iso] || 0;
                 var classe = 'cal-dia';
-                if (iso < inicio || iso > hoje) classe += ' cal-fora';
-                else if (q >= meta) classe += ' cal-meta';
-                else if (q > 0) classe += ' cal-parcial';
-                else classe += ' cal-zero';
+                var ponto = '';
+                var estado = '';
+                if (iso < inicio || iso > hoje) { classe += ' cal-fora'; }
+                else if (q >= meta) { ponto = '<i class="cal-ponto cal-ponto-meta"></i>'; estado = ' · meta batida'; }
+                else if (q > 0) { ponto = '<i class="cal-ponto cal-ponto-parcial"></i>'; estado = ' · abaixo da meta'; }
+                else { estado = ' · não assistiu'; }
                 if (iso === hoje) classe += ' cal-hoje';
-                celulas += '<span class="' + classe + '" title="' + dataBR(iso) + ': ' + q + ' eps">' + d + '</span>';
+                var titulo = dataBR(iso) + ' — ' + q + (q === 1 ? ' episódio' : ' episódios') + estado;
+                celulas += '<span class="' + classe + '" title="' + titulo + '"><b>' + d + '</b>' + ponto + '</span>';
             }
+            // v7.27.0: sempre 6 linhas, todo mês do mesmo tamanho
+            var totalCelulas = primeiroDiaSemana + diasNoMes;
+            for (var f = totalCelulas; f < 42; f++) celulas += '<span class="cal-dia cal-vazio"></span>';
             return '<div class="cal-topo">' +
                     '<button type="button" class="btn-icon btn-mini" data-cal="-1" aria-label="Mês anterior"><i class="fa-solid fa-chevron-left"></i></button>' +
                     '<span class="cal-mes">' + mesesNomes[mes] + ' de ' + ano + '</span>' +
@@ -1632,17 +1638,38 @@
                 '<div class="cal-grade">' + celulas + '</div>';
         }
 
-        var deslocMes = 0;
+        // meses navegáveis: só os que têm episódio na fase atual
+        var mesesComEps = [];
+        datasFase.forEach(function (d) {
+            var m = d.slice(0, 7);
+            if (mesesComEps.indexOf(m) === -1) mesesComEps.push(m);
+        });
+        var mesAtual = hoje.slice(0, 7);
+        if (mesesComEps.indexOf(mesAtual) === -1) mesesComEps.push(mesAtual);
+        mesesComEps.sort();
+        var indiceMes = mesesComEps.indexOf(mesAtual);
+        function deslocDoMes(ym) {
+            var a = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1;
+            var agora = new Date();
+            return (a - agora.getFullYear()) * 12 + (m - agora.getMonth());
+        }
+        function cardzinho(rotulo, valor) {
+            return '<div class="meta-cardzinho"><span>' + rotulo + '</span><b>' + valor + '</b></div>';
+        }
         function desenharMeta() {
             document.getElementById('metaDiariaConteudo').innerHTML =
-                '<p class="meta-resumo">Hoje <b>' + hojeQtd + '/' + meta + '</b>' +
-                ' · na meta <b>' + diasNaMeta + '/' + diasTotal + ' dias (' + (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '%)</b>' +
-                (faltam != null ? ' · restam <b>' + faltam + ' eps</b> · termina <b>' + previsao(meta) + '</b>' : '') +
-                '</p>' +
-                calendarioHTML(deslocMes);
+                '<div class="meta-cardzinhos">' +
+                    cardzinho('Hoje', hojeQtd + '/' + meta) +
+                    cardzinho('Na meta', diasNaMeta + '/' + diasTotal + ' (' + (diasTotal ? Math.round(diasNaMeta / diasTotal * 100) : 0) + '%)') +
+                    cardzinho('Restam', faltam == null ? '—' : faltam + ' eps') +
+                    cardzinho('Termina', previsao(meta)) +
+                '</div>' +
+                calendarioHTML(deslocDoMes(mesesComEps[indiceMes]));
             document.querySelectorAll('#metaDiariaConteudo [data-cal]').forEach(function (btn) {
+                var passo = parseInt(btn.getAttribute('data-cal'), 10);
+                btn.disabled = indiceMes + passo < 0 || indiceMes + passo >= mesesComEps.length;
                 btn.addEventListener('click', function () {
-                    deslocMes += parseInt(btn.getAttribute('data-cal'), 10);
+                    indiceMes = Math.max(0, Math.min(mesesComEps.length - 1, indiceMes + passo));
                     desenharMeta();
                 });
             });
@@ -1729,12 +1756,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.26.0';
-    var VERSAO_DATA = '2026-12-15T04:49:00-03:00';
+    var VERSAO = '7.27.0';
+    var VERSAO_DATA = '2026-12-15T04:55:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.27.0', data: '15/12/2026', topicos: [
+            'Modal da meta: cardzinhos em cima e calendário embaixo, sempre 6 linhas, navegação só em meses com episódios, novo estilo com ponto no dia.'
+        ] },
         { versao: '7.26.0', data: '15/12/2026', topicos: [
             'Modal da meta vira calendário tipo agenda: mês navegável, dia verde bateu, amarelo parcial, hoje destacado.'
         ] },
