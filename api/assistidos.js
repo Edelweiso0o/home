@@ -38,7 +38,7 @@ const ABA_TEMPORADAS = 'Temporadas'; // v7.6.0 — totais de episódios por temp
 const OBRAS_COLS = [
   'id', 'tipo', 'titulo', 'titulo_original', 'ano', 'plataforma',
   'total_episodios', 'status', 'nota',
-  'temporadas', 'ep_por_temporada', // M e N (13ª e 14ª) — meta por temporada
+  'temporadas',
   'meta_diaria', // 15ª — v7.20.0: meta de ritmo, episódios por dia desta série
 ];
 const EPS_COLS = [
@@ -183,7 +183,7 @@ function garantirLayout(sheets, spreadsheetId) {
 // ------------------------------------------------------------ leitura
 
 async function lerObras(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:M` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:L` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 3,
     id: texto(row[0]),
@@ -196,8 +196,7 @@ async function lerObras(sheets, spreadsheetId) {
     status: texto(row[7]) || 'assistindo',
     nota: numeroOuNull(row[8]),
     temporadas: texto(row[9]) === '' ? null : inteiro(row[9]),
-    epPorTemporada: texto(row[10]) === '' ? null : inteiro(row[10]),
-    metaDiaria: texto(row[11]) === '' ? null : inteiro(row[11]),
+    metaDiaria: texto(row[10]) === '' ? null : inteiro(row[10]),
   })).filter(o => o.id || o.titulo);
 }
 
@@ -261,7 +260,7 @@ function totalPorTemporadas(mapa) {
 function totalMetaDe(obra, mapaTemporadas) {
   const mapa = mapaTemporadas ? mapaTemporadas[obra.id] : null;
   if (mapa != null) return totalPorTemporadas(mapa);
-  return totalDerivado(obra.temporadas, obra.epPorTemporada);
+  return null;
 }
 
 async function lerTemporadas(sheets, spreadsheetId) {
@@ -338,7 +337,6 @@ function linhaObra(o) {
       case 'status': return o.status;
       case 'nota': return o.nota == null ? '' : String(o.nota);
       case 'temporadas': return o.temporadas == null ? '' : String(o.temporadas);
-      case 'ep_por_temporada': return o.epPorTemporada == null ? '' : String(o.epPorTemporada);
       case 'meta_diaria': return o.metaDiaria == null ? '' : String(o.metaDiaria);
       default: return '';
     }
@@ -477,13 +475,6 @@ function segDe(e) {
 function unicos(eps) {
   return new Set((eps || []).map(e => `${e.temporada}|${e.episodio}`)).size;
 }
-// v7.3.0 — meta derivada: temporadas × episódios por temporada.
-// Sem os dois, sem meta (null).
-function totalDerivado(temporadas, epPorTemporada) {
-  const t = temporadas == null ? 0 : inteiro(temporadas);
-  const e = epPorTemporada == null ? 0 : inteiro(epPorTemporada);
-  return (t > 0 && e > 0) ? t * e : null;
-}
 
 // Progresso = registros da obra. "episodio atual" quando o total não é
 // conhecido é o maior episódio visto na temporada corrente.
@@ -549,7 +540,6 @@ function obraParaTela(o, eps, mapaTemporadas) {
     totalEpisodios: total,
     epTotal: total,
     temporadas: limpa.temporadas,
-    epPorTemporada: limpa.epPorTemporada,
     metaDiaria: limpa.metaDiaria == null ? null : limpa.metaDiaria,
     epsPorTemporada: mapaDaObra, // v7.6.0 — { "1": 10, "2": 8 } ou null (sem linhas na aba `temporadas`)
     temporada: ultimaTemp || 1,
@@ -677,7 +667,7 @@ export default async function handler(req, res) {
           (inteiro(entrada.metaDiaria) < 1 || inteiro(entrada.metaDiaria) > 50)) {
         return res.status(400).json({ status: 'error', message: 'Meta diária deve estar entre 1 e 50 episódios.' });
       }
-      for (const campo of ['temporadas', 'epPorTemporada']) {
+      for (const campo of ['temporadas']) {
         const v = entrada[campo];
         if (v !== '' && v !== null && v !== undefined && inteiro(v) < 0) return res.status(400).json({ status: 'error', message: 'Temporadas e episódios por temporada não podem ser negativos.' });
       }
@@ -701,11 +691,9 @@ export default async function handler(req, res) {
       }
       const temporadasFinal = entrada.temporadas === null || entrada.temporadas === '' || entrada.temporadas === undefined
         ? (existente ? existente.temporadas : null) : inteiro(entrada.temporadas);
-      const epPorTemporadaFinal = entrada.epPorTemporada === null || entrada.epPorTemporada === '' || entrada.epPorTemporada === undefined
-        ? (existente ? existente.epPorTemporada : null) : inteiro(entrada.epPorTemporada);
       const totalFinal = mapaNovo !== null
         ? totalPorTemporadas(mapaNovo)
-        : totalMetaDe({ id: existente ? existente.id : '', temporadas: temporadasFinal, epPorTemporada: epPorTemporadaFinal }, mapaTemporadas);
+        : totalMetaDe({ id: existente ? existente.id : '' }, mapaTemporadas);
 
       const obra = {
         id: existente ? existente.id : novoIdUnico('o', obras),
@@ -716,7 +704,6 @@ export default async function handler(req, res) {
         plataforma: entrada.plataforma !== undefined ? texto(entrada.plataforma) : (existente ? existente.plataforma : ''),
         totalEpisodios: totalFinal,
         temporadas: temporadasFinal,
-        epPorTemporada: epPorTemporadaFinal,
         metaDiaria: entrada.metaDiaria === undefined ? (existente ? existente.metaDiaria : null)
           : (entrada.metaDiaria === '' || entrada.metaDiaria === null ? null : inteiro(entrada.metaDiaria)),
         status: STATUS.includes(entrada.status) ? entrada.status : (existente ? existente.status : 'assistindo'),

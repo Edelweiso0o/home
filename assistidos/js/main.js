@@ -123,7 +123,6 @@
             temporada: o.temporada || 1,
             epTotal: o.epTotal == null ? null : o.epTotal,
             temporadas: o.temporadas == null ? null : o.temporadas,
-            epPorTemporada: o.epPorTemporada == null ? null : o.epPorTemporada,
             // v7.6.0 — totais por temporada { "1": 10, "2": 8 } ou null
             // (obra antiga sem linhas na aba `temporadas`)
             epsPorTemporada: o.epsPorTemporada || null,
@@ -1047,7 +1046,6 @@
 
     // v7.6.0 — valor único antigo de "ep por temporada", só para
     // pré-preencher os campos por temporada de obras antigas sem mapa.
-    var epsPorTemporadaAntigo = null;
 
     // v7.12.0: ano de-até. Final vazio = "presente", exceto obra
     // completa, que grava só o ano inicial.
@@ -1070,7 +1068,6 @@
         var elDuracaoMedia = document.getElementById('obraDuracaoMedia');
         if (elDuracaoMedia) elDuracaoMedia.textContent = 'Duração média: — (nenhum episódio anotado ainda)';
         obra.temporadas.value = '';
-        epsPorTemporadaAntigo = null;
         gerarCamposPorTemporada(null);
         obra.epTotal.value = '';
         obra.status.value = 'assistindo';
@@ -1097,7 +1094,6 @@
             // v7.6.0 — pré-preenche os campos por temporada com o mapa salvo;
             // obra antiga sem mapa usa o valor único antigo em todas as
             // temporadas (para o usuário ajustar, sem apagar nada).
-            epsPorTemporadaAntigo = item.epPorTemporada == null ? null : item.epPorTemporada;
             var mapaSalvo = (item.epsPorTemporada && Object.keys(item.epsPorTemporada).length)
                 ? item.epsPorTemporada : null;
             gerarCamposPorTemporada(mapaSalvo);
@@ -1192,7 +1188,6 @@
             var v = '';
             if (valores && valores[String(i)] != null) v = valores[String(i)];
             else if (atuais[String(i)] != null) v = atuais[String(i)];
-            else if (epsPorTemporadaAntigo != null) v = epsPorTemporadaAntigo;
             html += '<div class="campo"><label for="epsTemp' + i + '">T' + i + '</label>' +
                 '<input type="number" id="epsTemp' + i + '" data-temporada="' + i + '" min="0" max="999" placeholder="Ex: 10"' +
                 (v === '' || v == null ? '' : ' value="' + v + '"') + '></div>';
@@ -1928,12 +1923,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.34.1';
-    var VERSAO_DATA = '2026-12-15T17:07:00-03:00';
+    var VERSAO = '7.34.2';
+    var VERSAO_DATA = '2026-12-15T17:11:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.34.2', data: '15/12/2026', topicos: [
+            'Coluna EP/Temp removida; Temporadas continua em Obras.'
+        ] },
         { versao: '7.34.1', data: '15/12/2026', topicos: [
             'Colunas Criado Em e Atualizado Em removidas da planilha e do código.'
         ] },
