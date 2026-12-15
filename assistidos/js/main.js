@@ -741,8 +741,10 @@
             '</div>';
         }
 
-        // modal de episódios de uma obra: T/E > Título > Data > Duração > Plataforma > Ações
+        // modal de episódios de uma obra: [x] T/E > Título > Data > Duração > Plataforma > Ações
         return '<div class="linha-ep">' +
+            '<input type="checkbox" class="ep-selecionar" data-ep="' + escaparHTML(e.id) + '"' +
+                (epsSelecionados[e.id] ? ' checked' : '') + ' aria-label="Selecionar episódio">' +
             '<span class="mono ep-cod">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
             '<span class="ep-nome">' + (e.nome ? escaparHTML(e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
             '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
@@ -1553,7 +1555,7 @@
     // ---- modal de episódios de uma obra ----
     var elModalEps = document.getElementById('modalEps');
 
-    function fecharModalEps() { elModalEps.hidden = true; episodiosAbertos = null; }
+    function fecharModalEps() { elModalEps.hidden = true; episodiosAbertos = null; epsSelecionados = {}; }
 
     function abrirEps(id) {
         episodiosAbertos = id;
@@ -1773,6 +1775,8 @@
         elModalTemporadas.hidden = false;
     }
 
+    var epsSelecionados = {};
+
     function desenharEps() {
         var item = acharItem(episodiosAbertos);
         if (!item) { fecharModalEps(); return; }
@@ -1790,14 +1794,66 @@
 
         // v7.19.0: sem botão Anotar; cabeçalho fixo e scrollbar só no
         // corpo da tabela.
+        var qtdSel = Object.keys(epsSelecionados).length;
+        var toolbarHTML = '<div class="eps-toolbar">' +
+            '<span class="fraco">' + (qtdSel ? qtdSel + ' selecionado' + (qtdSel > 1 ? 's' : '') : 'Selecione episódios pra mover a data') + '</span>' +
+            '<label>Mover <input type="number" id="moverDias" value="-1" step="1"> dias</label>' +
+            '<button type="button" class="btn btn-ghost btn-mini" id="btnPreviaMover"' + (qtdSel ? '' : ' disabled') + '>Prévia</button>' +
+            '<button type="button" class="btn btn-check btn-mini" id="btnAplicarMover" disabled>Aplicar</button>' +
+            '<span class="eps-previa" id="previaMover"></span>' +
+        '</div>';
+
         var listaHTML = eps.length
-            ? '<div class="linha-ep linha-ep-cab"><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
+            ? toolbarHTML +
+              '<div class="linha-ep linha-ep-cab"><span></span><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
               '<div class="eps-corpo">' +
               eps.map(function (e) { return linhaEpHTML({ obra: item, ep: e }, false); }).join('') +
               '</div>'
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
 
         document.getElementById('epsConteudo').innerHTML = listaHTML;
+
+        document.querySelectorAll('#epsConteudo .ep-selecionar').forEach(function (chk) {
+            chk.addEventListener('change', function () {
+                if (chk.checked) epsSelecionados[chk.getAttribute('data-ep')] = true;
+                else delete epsSelecionados[chk.getAttribute('data-ep')];
+                desenharEps();
+            });
+        });
+        var btnPrevia = document.getElementById('btnPreviaMover');
+        var btnAplicar = document.getElementById('btnAplicarMover');
+        var campoDias = document.getElementById('moverDias');
+        function datasMovidas() {
+            var dias = parseInt(campoDias.value, 10) || 0;
+            return eps.filter(function (e) { return epsSelecionados[e.id]; }).map(function (e) {
+                var d = new Date(e.data + 'T12:00:00');
+                d.setDate(d.getDate() + dias);
+                return { ep: e, nova: d.toISOString().slice(0, 10) };
+            });
+        }
+        if (btnPrevia) btnPrevia.addEventListener('click', function () {
+            var mov = datasMovidas();
+            var dias = parseInt(campoDias.value, 10) || 0;
+            var previa = document.getElementById('previaMover');
+            if (!dias) { previa.textContent = 'Informe quantos dias (ex.: -1).'; btnAplicar.disabled = true; return; }
+            previa.textContent = mov.map(function (m) {
+                return 'T' + m.ep.temporada + 'E' + m.ep.episodio + ': ' + dataBR(m.ep.data) + ' → ' + dataBR(m.nova);
+            }).join(' · ');
+            btnAplicar.disabled = false;
+        });
+        if (campoDias) campoDias.addEventListener('input', function () { btnAplicar.disabled = true; });
+        if (btnAplicar) btnAplicar.addEventListener('click', function () {
+            var dias = parseInt(campoDias.value, 10) || 0;
+            btnAplicar.disabled = true;
+            reqAPI('POST', { acao: 'moverDatas', ids: Object.keys(epsSelecionados), dias: dias })
+                .then(function (r) { return aposPOST(r); })
+                .then(function () {
+                    epsSelecionados = {};
+                    desenharEps();
+                    avisar('Datas movidas e salvas na planilha.');
+                })
+                .catch(function (e) { avisar(e.message, true); btnAplicar.disabled = false; });
+        });
     }
 
     // ---- achar / editar / excluir um episódio pelo id do registro ----
@@ -1847,12 +1903,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.31.0';
-    var VERSAO_DATA = '2026-12-15T14:18:00-03:00';
+    var VERSAO = '7.32.0';
+    var VERSAO_DATA = '2026-12-15T15:16:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.32.0', data: '15/12/2026', topicos: [
+            'Modal de episódios: selecionar vários e mover a data em lote, com prévia antes de salvar na planilha.'
+        ] },
         { versao: '7.31.0', data: '15/12/2026', topicos: [
             'Modal de temporadas com 3 modelos pra comparar: Barras, Cards e Bolinhas, com select no topo.'
         ] },

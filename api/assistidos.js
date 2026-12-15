@@ -886,6 +886,24 @@ export default async function handler(req, res) {
     }
 
     // ---- desmarcar um episódio ----
+    // v7.32.0 — mover a data de vários episódios de uma vez (dias +/−)
+    if (acao === 'moverDatas') {
+      const ids = Array.isArray(dados.ids) ? dados.ids.map(String) : [];
+      const dias = inteiro(dados.dias);
+      if (!ids.length) return res.status(400).json({ status: 'error', message: 'Selecione ao menos um episódio.' });
+      if (!dias || dias < -365 || dias > 365) return res.status(400).json({ status: 'error', message: 'Informe quantos dias mover (de -365 a 365, sem zero).' });
+      const alvo = eps.filter(e => ids.includes(e.id));
+      if (!alvo.length) return res.status(404).json({ status: 'error', message: 'Nenhum episódio encontrado.' });
+      for (const ep of alvo) {
+        const d = new Date(ep.data + 'T12:00:00');
+        d.setDate(d.getDate() + dias);
+        ep.data = d.toISOString().slice(0, 10);
+        await gravarLinhaPorId(sheets, spreadsheetId, ABA_EPS, ep.id, linhaEpisodio(ep));
+      }
+      const obra = obras.find(o => o.id === alvo[0].obraId);
+      return res.status(200).json({ status: 'success', obra: obra ? obraParaTela(obra, eps, mapaTemporadas) : null, resumo: resumoDe(obras, eps), movidos: alvo.length });
+    }
+
     if (acao === 'desmarcarEp') {
       const ep = eps.find(e => e.id === dados.id);
       if (!ep) return res.status(404).json({ status: 'error', message: 'Registro não encontrado.' });
