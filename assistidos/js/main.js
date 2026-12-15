@@ -1805,7 +1805,9 @@
 
         var listaHTML = eps.length
             ? toolbarHTML +
-              '<div class="linha-ep linha-ep-cab"><span></span><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
+              '<div class="linha-ep linha-ep-cab"><span>' +
+              (modoEditarDatas ? '<input type="checkbox" id="chkTodosEps" title="Marcar todos"' + (qtdSel === eps.length && eps.length ? ' checked' : '') + '>' : '') +
+              '</span><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
               '<div class="eps-corpo">' +
               eps.map(function (e) { return linhaEpHTML({ obra: item, ep: e }, false); }).join('') +
               '</div>'
@@ -1820,6 +1822,15 @@
                 desenharEps();
             });
         });
+        var chkTodos = document.getElementById('chkTodosEps');
+        if (chkTodos) {
+            chkTodos.indeterminate = qtdSel > 0 && qtdSel < eps.length;
+            chkTodos.addEventListener('change', function () {
+                epsSelecionados = {};
+                if (chkTodos.checked) eps.forEach(function (e) { epsSelecionados[e.id] = true; });
+                desenharEps();
+            });
+        }
         var btnEditar = document.getElementById('btnEditarDatas');
         if (btnEditar) btnEditar.addEventListener('click', function () {
             modoEditarDatas = true;
@@ -1923,12 +1934,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.34.2';
-    var VERSAO_DATA = '2026-12-15T17:11:00-03:00';
+    var VERSAO = '7.34.3';
+    var VERSAO_DATA = '2026-12-15T18:02:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.34.3', data: '15/12/2026', topicos: [
+            'Editar datas: check no cabeçalho marca/desmarca todos os episódios.'
+        ] },
         { versao: '7.34.2', data: '15/12/2026', topicos: [
             'Coluna EP/Temp removida; Temporadas continua em Obras.'
         ] },
