@@ -814,7 +814,7 @@
                 ultimoHTML +
                 '<div class="card-acoes-rapidas">' + botaoPrincipal +
                     '<button type="button" class="btn btn-ghost btn-mini" data-acao="abrirEps" data-id="' + escaparHTML(item.id) + '">' +
-                        '<i class="fa-solid fa-list-ol"></i> episódios (' + vistos + ')' +
+                        '<i class="fa-solid fa-list-ol"></i> eps (' + vistos + ')' +
                     '</button>' +
                     (item.metaDiaria > 0
                         ? '<button type="button" class="btn btn-ghost btn-mini" data-acao="metaDiaria" data-id="' + escaparHTML(item.id) + '">' +
@@ -823,7 +823,7 @@
                         : '') +
                     (item.epsPorTemporada && Object.keys(item.epsPorTemporada).length
                         ? '<button type="button" class="btn btn-ghost btn-mini" data-acao="temporadas" data-id="' + escaparHTML(item.id) + '">' +
-                            '<i class="fa-solid fa-layer-group"></i> temporadas' +
+                            '<i class="fa-solid fa-layer-group"></i> temp.' +
                           '</button>'
                         : '') +
                 '</div>' +
@@ -1805,12 +1805,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.29.1';
-    var VERSAO_DATA = '2026-12-15T14:13:00-03:00';
+    var VERSAO = '7.30.0';
+    var VERSAO_DATA = '2026-12-15T14:15:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.30.0', data: '15/12/2026', topicos: [
+            'Controles do card em duas linhas: Anotar em cima ocupando tudo, eps/meta/temp. embaixo dividindo o espaço.'
+        ] },
         { versao: '7.29.1', data: '15/12/2026', topicos: [
             'Com modal aberto, a roda do mouse não rola mais o histórico atrás dele.'
         ] },
