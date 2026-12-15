@@ -37,7 +37,7 @@ const ABA_TEMPORADAS = 'Temporadas'; // v7.6.0 — totais de episódios por temp
 // Colunas reais das abas (1-based, na ordem da planilha)
 const OBRAS_COLS = [
   'id', 'tipo', 'titulo', 'titulo_original', 'ano', 'plataforma',
-  'total_episodios', 'status', 'nota', 'criado_em', 'atualizado_em',
+  'total_episodios', 'status', 'nota',
   'temporadas', 'ep_por_temporada', // M e N (13ª e 14ª) — meta por temporada
   'meta_diaria', // 15ª — v7.20.0: meta de ritmo, episódios por dia desta série
 ];
@@ -183,7 +183,7 @@ function garantirLayout(sheets, spreadsheetId) {
 // ------------------------------------------------------------ leitura
 
 async function lerObras(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:O` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:M` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 3,
     id: texto(row[0]),
@@ -195,11 +195,9 @@ async function lerObras(sheets, spreadsheetId) {
     totalEpisodios: texto(row[6]) === '' ? null : inteiro(row[6]),
     status: texto(row[7]) || 'assistindo',
     nota: numeroOuNull(row[8]),
-    criadoEm: texto(row[9]),
-    atualizadoEm: texto(row[10]),
-    temporadas: texto(row[11]) === '' ? null : inteiro(row[11]),
-    epPorTemporada: texto(row[12]) === '' ? null : inteiro(row[12]),
-    metaDiaria: texto(row[13]) === '' ? null : inteiro(row[13]),
+    temporadas: texto(row[9]) === '' ? null : inteiro(row[9]),
+    epPorTemporada: texto(row[10]) === '' ? null : inteiro(row[10]),
+    metaDiaria: texto(row[11]) === '' ? null : inteiro(row[11]),
   })).filter(o => o.id || o.titulo);
 }
 
@@ -339,8 +337,6 @@ function linhaObra(o) {
       case 'total_episodios': return o.totalEpisodios == null ? '' : String(o.totalEpisodios);
       case 'status': return o.status;
       case 'nota': return o.nota == null ? '' : String(o.nota);
-      case 'criado_em': return o.criadoEm;
-      case 'atualizado_em': return o.atualizadoEm;
       case 'temporadas': return o.temporadas == null ? '' : String(o.temporadas);
       case 'ep_por_temporada': return o.epPorTemporada == null ? '' : String(o.epPorTemporada);
       case 'meta_diaria': return o.metaDiaria == null ? '' : String(o.metaDiaria);
@@ -550,8 +546,6 @@ function obraParaTela(o, eps, mapaTemporadas) {
     ano: limpa.ano,
     plataforma: limpa.plataforma,
     nota: limpa.nota,
-    criadoEm: limpa.criadoEm,
-    atualizadoEm: limpa.atualizadoEm,
     totalEpisodios: total,
     epTotal: total,
     temporadas: limpa.temporadas,
@@ -727,8 +721,6 @@ export default async function handler(req, res) {
           : (entrada.metaDiaria === '' || entrada.metaDiaria === null ? null : inteiro(entrada.metaDiaria)),
         status: STATUS.includes(entrada.status) ? entrada.status : (existente ? existente.status : 'assistindo'),
         nota: entrada.nota === undefined ? (existente ? existente.nota : null) : numeroOuNull(entrada.nota),
-        criadoEm: existente ? existente.criadoEm : hojeISO(),
-        atualizadoEm: agoraISO(),
       };
 
       // Completa sozinho quando todos os episódios ÚNICOS já foram vistos.
@@ -822,7 +814,6 @@ export default async function handler(req, res) {
       else if (obra.status === 'quero_ver') novoStatus = 'assistindo';
       if (novoStatus !== obra.status) {
         obra.status = novoStatus;
-        obra.atualizadoEm = agoraISO();
         await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
       }
 
@@ -898,8 +889,7 @@ export default async function handler(req, res) {
         const totalMeta = totalMetaDe(obra, mapaTemporadas);
         if (obra.status === 'completo' && (totalMeta == null || unicos(restantes) < totalMeta)) {
           obra.status = 'assistindo';
-          obra.atualizadoEm = agoraISO();
-          await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
+            await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
         }
       }
       const epsDepois = eps.filter(e => e.id !== ep.id);

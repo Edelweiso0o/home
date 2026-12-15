@@ -146,8 +146,6 @@
                     nota: e.nota, ordem: e.ordem || 0
                 };
             }),
-            criadoEm: o.criadoEm || '',
-            atualizadoEm: o.atualizadoEm || ''
         };
     }
 
@@ -1930,12 +1928,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.34.0';
-    var VERSAO_DATA = '2026-12-15T17:00:00-03:00';
+    var VERSAO = '7.34.1';
+    var VERSAO_DATA = '2026-12-15T17:07:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.34.1', data: '15/12/2026', topicos: [
+            'Colunas Criado Em e Atualizado Em removidas da planilha e do código.'
+        ] },
         { versao: '7.34.0', data: '15/12/2026', topicos: [
             'Planilha padronizada: abas e cabeçalhos Propercase sem _, Comentário e Data Original removidas, IDs numéricos desde 1001.'
         ] },
