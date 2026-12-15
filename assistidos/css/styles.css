@@ -2682,3 +2682,22 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 }
 .eps-previa { color: var(--texto-fraco); font-size: 12px; flex-basis: 100%; }
 .eps-previa:empty { display: none; }
+
+/* v7.33.0: modal de prévia mover datas */
+.modal-previa-datas { max-width: 520px; width: min(520px, 96vw); }
+.previa-tabela { display: flex; flex-direction: column; }
+.previa-linha {
+    display: grid;
+    grid-template-columns: 80px 1fr 24px 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+}
+.previa-linha:last-child { border-bottom: 0; }
+.previa-cab {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--texto-mudo); padding-bottom: 6px;
+}
+.previa-nova { color: #4ade80; font-weight: 700; }

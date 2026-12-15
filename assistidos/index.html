@@ -407,6 +407,28 @@
         </div>
     </div>
 
+    <!-- ============ Modal: prévia mover datas (v7.33.0) ============ -->
+    <div class="modal-overlay" id="modalPreviaDatas" hidden>
+        <div class="modal modal-previa-datas" role="dialog" aria-modal="true" aria-labelledby="previaDatasTitulo">
+            <div class="modal-header">
+                <div>
+                    <h2 id="previaDatasTitulo">Mover datas</h2>
+                    <p class="modal-sub" id="previaDatasSub"></p>
+                </div>
+                <button type="button" class="btn-icon" id="btnFecharPreviaDatas" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body modal-body-1">
+                <div id="previaDatasConteudo"></div>
+            </div>
+            <div class="versoes-rodape">
+                <button type="button" class="btn btn-ghost" id="btnCancelarPreviaDatas">Cancelar</button>
+                <button type="button" class="btn btn-check" id="btnConfirmarPreviaDatas">Aplicar e salvar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ===================== Modal: episódios de uma obra ===================== -->
     <div class="modal-overlay" id="modalEps" hidden>
         <div class="modal modal-larga" role="dialog" aria-modal="true" aria-labelledby="epsTitulo">

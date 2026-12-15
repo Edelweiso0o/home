@@ -743,8 +743,10 @@
 
         // modal de episódios de uma obra: [x] T/E > Título > Data > Duração > Plataforma > Ações
         return '<div class="linha-ep">' +
-            '<input type="checkbox" class="ep-selecionar" data-ep="' + escaparHTML(e.id) + '"' +
-                (epsSelecionados[e.id] ? ' checked' : '') + ' aria-label="Selecionar episódio">' +
+            (modoEditarDatas
+                ? '<input type="checkbox" class="ep-selecionar" data-ep="' + escaparHTML(e.id) + '"' +
+                    (epsSelecionados[e.id] ? ' checked' : '') + ' aria-label="Selecionar episódio">'
+                : '<span></span>') +
             '<span class="mono ep-cod">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
             '<span class="ep-nome">' + (e.nome ? escaparHTML(e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
             '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
@@ -1555,7 +1557,7 @@
     // ---- modal de episódios de uma obra ----
     var elModalEps = document.getElementById('modalEps');
 
-    function fecharModalEps() { elModalEps.hidden = true; episodiosAbertos = null; epsSelecionados = {}; }
+    function fecharModalEps() { elModalEps.hidden = true; episodiosAbertos = null; epsSelecionados = {}; modoEditarDatas = false; }
 
     function abrirEps(id) {
         episodiosAbertos = id;
@@ -1776,6 +1778,7 @@
     }
 
     var epsSelecionados = {};
+    var modoEditarDatas = false;
 
     function desenharEps() {
         var item = acharItem(episodiosAbertos);
@@ -1795,13 +1798,17 @@
         // v7.19.0: sem botão Anotar; cabeçalho fixo e scrollbar só no
         // corpo da tabela.
         var qtdSel = Object.keys(epsSelecionados).length;
-        var toolbarHTML = '<div class="eps-toolbar">' +
-            '<span class="fraco">' + (qtdSel ? qtdSel + ' selecionado' + (qtdSel > 1 ? 's' : '') : 'Selecione episódios pra mover a data') + '</span>' +
-            '<label>Mover <input type="number" id="moverDias" value="-1" step="1"> dias</label>' +
-            '<button type="button" class="btn btn-ghost btn-mini" id="btnPreviaMover"' + (qtdSel ? '' : ' disabled') + '>Prévia</button>' +
-            '<button type="button" class="btn btn-check btn-mini" id="btnAplicarMover" disabled>Aplicar</button>' +
-            '<span class="eps-previa" id="previaMover"></span>' +
-        '</div>';
+        var toolbarHTML = modoEditarDatas
+            ? '<div class="eps-toolbar">' +
+                '<span class="fraco">' + (qtdSel ? qtdSel + ' selecionado' + (qtdSel > 1 ? 's' : '') : 'Selecione os episódios') + '</span>' +
+                '<label>Mover <input type="number" id="moverDias" value="-1" step="1"> dias</label>' +
+                '<button type="button" class="btn btn-check btn-mini" id="btnPreviaMover"' + (qtdSel ? '' : ' disabled') + '>Ver prévia</button>' +
+                '<button type="button" class="btn btn-ghost btn-mini" id="btnSairEditarDatas">Cancelar</button>' +
+              '</div>'
+            : '<div class="eps-toolbar">' +
+                '<button type="button" class="btn btn-ghost btn-mini" id="btnEditarDatas">' +
+                '<i class="fa-solid fa-calendar-days"></i> Editar datas</button>' +
+              '</div>';
 
         var listaHTML = eps.length
             ? toolbarHTML +
@@ -1820,40 +1827,55 @@
                 desenharEps();
             });
         });
+        var btnEditar = document.getElementById('btnEditarDatas');
+        if (btnEditar) btnEditar.addEventListener('click', function () {
+            modoEditarDatas = true;
+            desenharEps();
+        });
+        var btnSair = document.getElementById('btnSairEditarDatas');
+        if (btnSair) btnSair.addEventListener('click', function () {
+            modoEditarDatas = false;
+            epsSelecionados = {};
+            desenharEps();
+        });
         var btnPrevia = document.getElementById('btnPreviaMover');
-        var btnAplicar = document.getElementById('btnAplicarMover');
-        var campoDias = document.getElementById('moverDias');
-        function datasMovidas() {
-            var dias = parseInt(campoDias.value, 10) || 0;
-            return eps.filter(function (e) { return epsSelecionados[e.id]; }).map(function (e) {
+        if (btnPrevia) btnPrevia.addEventListener('click', function () {
+            var dias = parseInt(document.getElementById('moverDias').value, 10) || 0;
+            if (!dias) { avisar('Informe quantos dias mover (ex.: -1).', true); return; }
+            abrirPreviaDatas(item, eps, dias);
+        });
+    }
+
+    // ---- modal de prévia: mover datas (v7.33.0) ----
+    var elModalPreviaDatas = document.getElementById('modalPreviaDatas');
+    var previaDatasAtual = null;
+
+    function fecharPreviaDatas() { elModalPreviaDatas.hidden = true; previaDatasAtual = null; }
+
+    function abrirPreviaDatas(item, eps, dias) {
+        var mov = eps.filter(function (e) { return epsSelecionados[e.id]; })
+            .slice().sort(function (a, b) { return (a.temporada - b.temporada) || (a.episodio - b.episodio); })
+            .map(function (e) {
                 var d = new Date(e.data + 'T12:00:00');
                 d.setDate(d.getDate() + dias);
                 return { ep: e, nova: d.toISOString().slice(0, 10) };
             });
-        }
-        if (btnPrevia) btnPrevia.addEventListener('click', function () {
-            var mov = datasMovidas();
-            var dias = parseInt(campoDias.value, 10) || 0;
-            var previa = document.getElementById('previaMover');
-            if (!dias) { previa.textContent = 'Informe quantos dias (ex.: -1).'; btnAplicar.disabled = true; return; }
-            previa.textContent = mov.map(function (m) {
-                return 'T' + m.ep.temporada + 'E' + m.ep.episodio + ': ' + dataBR(m.ep.data) + ' → ' + dataBR(m.nova);
-            }).join(' · ');
-            btnAplicar.disabled = false;
-        });
-        if (campoDias) campoDias.addEventListener('input', function () { btnAplicar.disabled = true; });
-        if (btnAplicar) btnAplicar.addEventListener('click', function () {
-            var dias = parseInt(campoDias.value, 10) || 0;
-            btnAplicar.disabled = true;
-            reqAPI('POST', { acao: 'moverDatas', ids: Object.keys(epsSelecionados), dias: dias })
-                .then(function (r) { return aposPOST(r); })
-                .then(function () {
-                    epsSelecionados = {};
-                    desenharEps();
-                    avisar('Datas movidas e salvas na planilha.');
-                })
-                .catch(function (e) { avisar(e.message, true); btnAplicar.disabled = false; });
-        });
+        previaDatasAtual = { dias: dias, ids: mov.map(function (m) { return m.ep.id; }) };
+        document.getElementById('previaDatasSub').textContent =
+            item.titulo + ' · mover ' + mov.length + (mov.length === 1 ? ' episódio' : ' episódios') +
+            ' em ' + (dias > 0 ? '+' : '') + dias + (Math.abs(dias) === 1 ? ' dia' : ' dias');
+        document.getElementById('previaDatasConteudo').innerHTML =
+            '<div class="previa-tabela">' +
+                '<div class="previa-linha previa-cab"><span>Episódio</span><span>Data atual</span><span></span><span>Nova data</span></div>' +
+                mov.map(function (m) {
+                    return '<div class="previa-linha">' +
+                        '<span class="mono">T' + m.ep.temporada + 'E' + m.ep.episodio + '</span>' +
+                        '<span class="mono">' + dataBR(m.ep.data) + '</span>' +
+                        '<span class="fraco">→</span>' +
+                        '<span class="mono previa-nova">' + dataBR(m.nova) + '</span></div>';
+                }).join('') +
+            '</div>';
+        elModalPreviaDatas.hidden = false;
     }
 
     // ---- achar / editar / excluir um episódio pelo id do registro ----
@@ -1903,12 +1925,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.32.0';
-    var VERSAO_DATA = '2026-12-15T15:16:00-03:00';
+    var VERSAO = '7.33.0';
+    var VERSAO_DATA = '2026-12-15T15:27:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.33.0', data: '15/12/2026', topicos: [
+            'Editar datas vira modo próprio no modal de episódios, com prévia em modal separado e tabela certinha.'
+        ] },
         { versao: '7.32.0', data: '15/12/2026', topicos: [
             'Modal de episódios: selecionar vários e mover a data em lote, com prévia antes de salvar na planilha.'
         ] },
@@ -2339,6 +2364,24 @@
     document.getElementById('btnOkMetaDiaria').addEventListener('click', fecharModalMetaDiaria);
     document.getElementById('btnFecharTemporadas').addEventListener('click', fecharModalTemporadas);
     document.getElementById('btnOkTemporadas').addEventListener('click', fecharModalTemporadas);
+    document.getElementById('btnFecharPreviaDatas').addEventListener('click', fecharPreviaDatas);
+    document.getElementById('btnCancelarPreviaDatas').addEventListener('click', fecharPreviaDatas);
+    document.getElementById('btnConfirmarPreviaDatas').addEventListener('click', function () {
+        if (!previaDatasAtual) return;
+        var btn = document.getElementById('btnConfirmarPreviaDatas');
+        btn.disabled = true;
+        reqAPI('POST', { acao: 'moverDatas', ids: previaDatasAtual.ids, dias: previaDatasAtual.dias })
+            .then(function (r) { return aposPOST(r); })
+            .then(function () {
+                fecharPreviaDatas();
+                epsSelecionados = {};
+                modoEditarDatas = false;
+                desenharEps();
+                avisar('Datas movidas e salvas na planilha.');
+            })
+            .catch(function (e) { avisar(e.message, true); })
+            .finally(function () { btn.disabled = false; });
+    });
 
     elFormObra.addEventListener('submit', salvarObra);
     elFormAnotar.addEventListener('submit', salvarAnotar);
@@ -2390,6 +2433,7 @@
         if (elModalVersao && !elModalVersao.hidden) fecharModalVersao();
         else if (elModalMeta && !elModalMeta.hidden) fecharModalMeta();
         else if (!elModalAnotar.hidden) fecharAnotar();
+        else if (elModalPreviaDatas && !elModalPreviaDatas.hidden) fecharPreviaDatas();
         else if (elModalTemporadas && !elModalTemporadas.hidden) fecharModalTemporadas();
         else if (elModalMetaDiaria && !elModalMetaDiaria.hidden) fecharModalMetaDiaria();
         else if (!elModalEps.hidden) fecharModalEps();
