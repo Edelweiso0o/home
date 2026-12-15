@@ -2511,7 +2511,7 @@ body {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 8px;
 }
-.cal-mes { font-size: 14px; font-weight: 700; text-transform: capitalize; }
+.cal-mes { font-size: 14px; font-weight: 700; }
 .cal-semana, .cal-grade {
     display: grid;
     grid-template-columns: repeat(7, 1fr);

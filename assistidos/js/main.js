@@ -1631,7 +1631,7 @@
             for (var f = totalCelulas; f < 42; f++) celulas += '<span class="cal-dia cal-vazio"></span>';
             return '<div class="cal-topo">' +
                     '<button type="button" class="btn-icon btn-mini" data-cal="-1" aria-label="Mês anterior"><i class="fa-solid fa-chevron-left"></i></button>' +
-                    '<span class="cal-mes">' + mesesNomes[mes] + ' de ' + ano + '</span>' +
+                    '<span class="cal-mes">' + mesesNomes[mes].charAt(0).toUpperCase() + mesesNomes[mes].slice(1) + ' de ' + ano + '</span>' +
                     '<button type="button" class="btn-icon btn-mini" data-cal="1" aria-label="Próximo mês"><i class="fa-solid fa-chevron-right"></i></button>' +
                 '</div>' +
                 '<div class="cal-semana"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>' +
@@ -1756,12 +1756,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.27.0';
-    var VERSAO_DATA = '2026-12-15T04:55:00-03:00';
+    var VERSAO = '7.27.1';
+    var VERSAO_DATA = '2026-12-15T05:01:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.27.1', data: '15/12/2026', topicos: [
+            'Calendário da meta: só o mês com inicial maiúscula, o "de" fica minúsculo.'
+        ] },
         { versao: '7.27.0', data: '15/12/2026', topicos: [
             'Modal da meta: cardzinhos em cima e calendário embaixo, sempre 6 linhas, navegação só em meses com episódios, novo estilo com ponto no dia.'
         ] },
