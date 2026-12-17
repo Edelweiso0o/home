@@ -802,6 +802,7 @@
                     '<h3 class="card-titulo">' + escaparHTML(item.titulo || 'Sem título') + '</h3>' +
                     '<div class="card-acoes">' +
                         '<button type="button" class="btn-icon btn-mini" data-acao="editar" data-id="' + escaparHTML(item.id) + '" title="Editar série"><i class="fa-solid fa-pen"></i></button>' +
+                        '<button type="button" class="btn-icon btn-mini" data-acao="excluirObra" data-id="' + escaparHTML(item.id) + '" title="Excluir série"><i class="fa-solid fa-trash"></i></button>' +
                     '</div>' +
                 '</div>' +
                 '<div class="card-meta">' +
@@ -1913,6 +1914,17 @@
         desmarcarEp(epId);
     }
 
+    function excluirObra(id) {
+        var item = acharItem(id);
+        if (!item) { avisar('Série não encontrada. Recarregue a página.'); return; }
+        var qtd = (item.episodios || []).length;
+        if (!window.confirm('Excluir "' + item.titulo + '" e todos os ' + qtd + ' episódio(s) anotados?\n\nIsso apaga a série e os episódios da planilha e não tem volta.')) return;
+        reqAPI('POST', { acao: 'excluirObra', id: id })
+            .then(aposPOST)
+            .then(function () { avisar('Série excluída.'); })
+            .catch(function (e) { alert('Não foi possível excluir: ' + e.message); });
+    }
+
     function desmarcarEp(epId) {
         reqAPI('POST', { acao: 'desmarcarEp', id: epId })
             .then(aposPOST)
@@ -1934,12 +1946,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.34.3';
-    var VERSAO_DATA = '2026-12-15T18:02:00-03:00';
+    var VERSAO = '7.35.0';
+    var VERSAO_DATA = '2026-12-17T14:40:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.35.0', data: '17/12/2026', topicos: [
+            'Botão de excluir no card: apaga a série, os episódios e as temporadas da planilha, com confirmação.'
+        ] },
         { versao: '7.34.3', data: '15/12/2026', topicos: [
             'Editar datas: check no cabeçalho marca/desmarca todos os episódios.'
         ] },
@@ -2485,6 +2500,7 @@
         var acao = botao.getAttribute('data-acao');
         var id = botao.getAttribute('data-id');
         if (acao === 'editar') abrirModalObra(acharItem(id));
+        else if (acao === 'excluirObra') excluirObra(id);
         else if (acao === 'abrirEps') abrirEps(id);
         else if (acao === 'metaDiaria') abrirMetaDiaria(id);
         else if (acao === 'temporadas') abrirTemporadas(id);

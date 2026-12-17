@@ -865,6 +865,18 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: 'success', obra: obra ? obraParaTela(obra, eps, mapaTemporadas) : null, resumo: resumoDe(obras, eps), movidos: alvo.length });
     }
 
+    if (acao === 'excluirObra') {
+      const obra = obras.find(o => o.id === dados.id);
+      if (!obra) return res.status(404).json({ status: 'error', message: 'Obra não encontrada.' });
+      const epsObra = eps.filter(e => e.obraId === obra.id);
+      if (epsObra.length) await apagarLinhas(sheets, spreadsheetId, ABA_EPS, epsObra.map(e => e._linha));
+      await substituirTemporadas(sheets, spreadsheetId, obra.id, {});
+      await apagarPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id);
+      const obrasFinais = obras.filter(o => o.id !== obra.id);
+      const epsFinais = eps.filter(e => e.obraId !== obra.id);
+      return res.status(200).json({ status: 'success', obra: null, excluida: obra.id, resumo: resumoDe(obrasFinais, epsFinais) });
+    }
+
     if (acao === 'desmarcarEp') {
       const ep = eps.find(e => e.id === dados.id);
       if (!ep) return res.status(404).json({ status: 'error', message: 'Registro não encontrado.' });
