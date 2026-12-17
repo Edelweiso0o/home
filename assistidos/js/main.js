@@ -1857,7 +1857,11 @@
               '</div>'
             : '<p class="vazio-mini">Nenhum episódio anotado ainda.</p>';
 
+        var corpoAntes = document.querySelector('#epsConteudo .eps-corpo');
+        var rolagemEps = corpoAntes ? corpoAntes.scrollTop : 0;
         document.getElementById('epsConteudo').innerHTML = listaHTML;
+        var corpoDepois = document.querySelector('#epsConteudo .eps-corpo');
+        if (corpoDepois && rolagemEps) corpoDepois.scrollTop = rolagemEps;
 
         document.querySelectorAll('#epsConteudo .ep-selecionar').forEach(function (chk) {
             chk.addEventListener('change', function () {
@@ -2010,12 +2014,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.36.0';
-    var VERSAO_DATA = '2026-12-17T14:54:00-03:00';
+    var VERSAO = '7.36.1';
+    var VERSAO_DATA = '2026-12-17T15:02:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.36.1', data: '17/12/2026', topicos: [
+            'Modal de episódios mantém a rolagem ao marcar/desmarcar; salvar datas mostra Salvando... no botão.'
+        ] },
         { versao: '7.36.0', data: '17/12/2026', topicos: [
             'Ao voltar para a janela/aba, busca os dados de novo: episódio salvo pelo script HBO aparece sem F5.'
         ] },
@@ -2493,7 +2500,9 @@
     document.getElementById('btnConfirmarPreviaDatas').addEventListener('click', function () {
         if (!previaDatasAtual) return;
         var btn = document.getElementById('btnConfirmarPreviaDatas');
+        var rotuloBtn = btn.innerHTML;
         btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando...';
         reqAPI('POST', { acao: 'moverDatas', ids: previaDatasAtual.ids, dias: previaDatasAtual.dias })
             .then(function (r) { return aposPOST(r); })
             .then(function () {
@@ -2504,7 +2513,7 @@
                 avisar('Datas movidas e salvas na planilha.');
             })
             .catch(function (e) { avisar(e.message, true); })
-            .finally(function () { btn.disabled = false; });
+            .finally(function () { btn.disabled = false; btn.innerHTML = rotuloBtn; });
     });
 
     elFormObra.addEventListener('submit', salvarObra);
