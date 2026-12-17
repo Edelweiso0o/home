@@ -1914,15 +1914,36 @@
         desmarcarEp(epId);
     }
 
+    // v7.35.1: painelzinho de confirmação no lugar do alert/confirm
+    var resolverConfirmar = null;
+    function confirmarPainel(titulo, texto, rotuloOk) {
+        document.getElementById('confirmarTitulo').textContent = titulo;
+        document.getElementById('confirmarTexto').textContent = texto;
+        document.getElementById('btnOkConfirmar').textContent = rotuloOk || 'Confirmar';
+        document.getElementById('modalConfirmar').hidden = false;
+        return new Promise(function (resolve) { resolverConfirmar = resolve; });
+    }
+    function fecharConfirmar(ok) {
+        document.getElementById('modalConfirmar').hidden = true;
+        if (resolverConfirmar) { var r = resolverConfirmar; resolverConfirmar = null; r(ok); }
+    }
+    document.getElementById('btnOkConfirmar').addEventListener('click', function () { fecharConfirmar(true); });
+    document.getElementById('btnCancelarConfirmar').addEventListener('click', function () { fecharConfirmar(false); });
+
     function excluirObra(id) {
         var item = acharItem(id);
         if (!item) { avisar('Série não encontrada. Recarregue a página.'); return; }
         var qtd = (item.episodios || []).length;
-        if (!window.confirm('Excluir "' + item.titulo + '" e todos os ' + qtd + ' episódio(s) anotados?\n\nIsso apaga a série e os episódios da planilha e não tem volta.')) return;
-        reqAPI('POST', { acao: 'excluirObra', id: id })
-            .then(aposPOST)
-            .then(function () { avisar('Série excluída.'); })
-            .catch(function (e) { alert('Não foi possível excluir: ' + e.message); });
+        confirmarPainel('Excluir série',
+            'Excluir "' + item.titulo + '" e todos os ' + qtd + ' episódio(s) anotados? Isso apaga a série e os episódios da planilha e não tem volta.',
+            'Excluir')
+        .then(function (ok) {
+            if (!ok) return;
+            return reqAPI('POST', { acao: 'excluirObra', id: id })
+                .then(aposPOST)
+                .then(function () { avisar('Série excluída.'); });
+        })
+        .catch(function (e) { avisar('Não foi possível excluir: ' + e.message); });
     }
 
     function desmarcarEp(epId) {
@@ -1946,12 +1967,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.35.0';
-    var VERSAO_DATA = '2026-12-17T14:40:00-03:00';
+    var VERSAO = '7.35.1';
+    var VERSAO_DATA = '2026-12-17T14:43:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.35.1', data: '17/12/2026', topicos: [
+            'Excluir série confirma num painelzinho do site, sem alert do navegador.'
+        ] },
         { versao: '7.35.0', data: '17/12/2026', topicos: [
             'Botão de excluir no card: apaga a série, os episódios e as temporadas da planilha, com confirmação.'
         ] },
@@ -2483,7 +2507,8 @@
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (elModalFormatar && !elModalFormatar.hidden) fecharModalFormatar();
+        if (!document.getElementById('modalConfirmar').hidden) fecharConfirmar(false);
+        else if (elModalFormatar && !elModalFormatar.hidden) fecharModalFormatar();
         if (elModalVersao && !elModalVersao.hidden) fecharModalVersao();
         else if (elModalMeta && !elModalMeta.hidden) fecharModalMeta();
         else if (!elModalAnotar.hidden) fecharAnotar();

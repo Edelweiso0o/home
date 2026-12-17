@@ -2708,3 +2708,9 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 /* v7.33.3: toolbar editar datas sem flicker */
 .eps-sel-info { display: inline-block; width: 170px; flex: 0 0 170px; }
 .eps-toolbar input[type="number"] { width: 110px; }
+
+/* v7.35.1: painel de confirmação */
+.modal-confirmar-overlay { z-index: 999; }
+.modal-confirmar { max-width: 420px; }
+.btn-perigo { background: #e11d48; color: #fff; }
+.btn-perigo:hover { background: #be123c; }
