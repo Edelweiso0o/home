@@ -198,6 +198,7 @@
     function carregar() {
         if (!obterChaveAPI()) { abrirModalChave(); return; }
         reqAPI('GET').then(function (r) {
+            assinaturaDados = JSON.stringify(r.obras || []) + JSON.stringify(r.resumo || {});
             aplicarDados(r);
             var av = document.getElementById('avisoOffline');
             if (av) av.hidden = true;
@@ -215,6 +216,48 @@
     function recarregar() {
         return reqAPI('GET').then(function (r) { aplicarDados(r); return r; });
     }
+
+    // v7.36.0: episódio salvo por fora (script HBO) aparece ao voltar
+    // para a janela/aba, sem F5 e sem polling.
+    var assinaturaDados = '';
+    var atualizandoAoVoltar = false;
+    var atualizacaoPendente = false;
+    var ultimoRetorno = 0;
+    function algumModalAberto() {
+        return !!document.querySelector('.modal-overlay:not([hidden])');
+    }
+    function atualizarAoVoltar() {
+        var agora = Date.now();
+        if (agora - ultimoRetorno < 1000 || atualizandoAoVoltar) return;
+        ultimoRetorno = agora;
+        if (!obterChaveAPI()) return;
+        if (algumModalAberto()) { atualizacaoPendente = true; return; }
+        atualizandoAoVoltar = true;
+        var rolagemJanela = window.scrollY;
+        var elHist = document.getElementById('tabelaEps');
+        var rolagemHist = elHist ? elHist.scrollTop : 0;
+        reqAPI('GET').then(function (r) {
+            var assinatura = JSON.stringify(r.obras || []) + JSON.stringify(r.resumo || {});
+            if (assinatura !== assinaturaDados) {
+                assinaturaDados = assinatura;
+                aplicarDados(r);
+                window.scrollTo(0, rolagemJanela);
+                if (elHist) elHist.scrollTop = rolagemHist;
+            }
+        }).catch(function () { /* silencioso: mantém o que está na tela */ })
+        .then(function () { atualizandoAoVoltar = false; });
+    }
+    window.addEventListener('focus', atualizarAoVoltar);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) atualizarAoVoltar();
+    });
+    setInterval(function () {
+        if (atualizacaoPendente && !algumModalAberto()) {
+            atualizacaoPendente = false;
+            ultimoRetorno = 0;
+            atualizarAoVoltar();
+        }
+    }, 2000);
 
     function escaparHTML(txt) {
         return String(txt == null ? '' : txt)
@@ -1967,12 +2010,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.35.1';
-    var VERSAO_DATA = '2026-12-17T14:43:00-03:00';
+    var VERSAO = '7.36.0';
+    var VERSAO_DATA = '2026-12-17T14:54:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.36.0', data: '17/12/2026', topicos: [
+            'Ao voltar para a janela/aba, busca os dados de novo: episódio salvo pelo script HBO aparece sem F5.'
+        ] },
         { versao: '7.35.1', data: '17/12/2026', topicos: [
             'Excluir série confirma num painelzinho do site, sem alert do navegador.'
         ] },
