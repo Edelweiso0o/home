@@ -853,14 +853,12 @@
 
         return '' +
             '<article class="card status-card-' + escaparHTML(item.status) + '" data-id="' + escaparHTML(item.id) + '">' +
-                '<div class="card-poster">' +
-                    (item.poster
-                        ? '<img src="' + escaparHTML(item.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
-                        : '<i class="fa-solid fa-clapperboard"></i>') +
-                '</div>' +
                 '<div class="card-top">' +
                     '<h3 class="card-titulo">' + escaparHTML(item.titulo || 'Sem título') + '</h3>' +
                     '<div class="card-acoes">' +
+                        (item.poster
+                            ? '<button type="button" class="btn-icon btn-mini btn-poster" data-acao="poster" data-id="' + escaparHTML(item.id) + '" title="Ver poster"><i class="fa-solid fa-image"></i></button>'
+                            : '') +
                         '<button type="button" class="btn-icon btn-mini" data-acao="editar" data-id="' + escaparHTML(item.id) + '" title="Editar série"><i class="fa-solid fa-pen"></i></button>' +
                         '<button type="button" class="btn-icon btn-mini" data-acao="excluirObra" data-id="' + escaparHTML(item.id) + '" title="Excluir série"><i class="fa-solid fa-trash"></i></button>' +
                     '</div>' +
@@ -2031,12 +2029,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.38.2';
-    var VERSAO_DATA = '2026-12-19T08:57:00-03:00';
+    var VERSAO = '7.38.3';
+    var VERSAO_DATA = '2026-12-19T09:07:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.38.3', data: '19/12/2026', topicos: [
+            'Poster fora do card: ícone discreto abre a imagem.'
+        ] },
         { versao: '7.38.2', data: '19/12/2026', topicos: [
             'Poster na esquerda do card, no formato vertical.'
         ] },
@@ -2611,7 +2612,8 @@
         if (!botao) return;
         var acao = botao.getAttribute('data-acao');
         var id = botao.getAttribute('data-id');
-        if (acao === 'editar') abrirModalObra(acharItem(id));
+        if (acao === 'poster') abrirPoster(id);
+        else if (acao === 'editar') abrirModalObra(acharItem(id));
         else if (acao === 'excluirObra') excluirObra(id);
         else if (acao === 'abrirEps') abrirEps(id);
         else if (acao === 'metaDiaria') abrirMetaDiaria(id);
@@ -2706,4 +2708,22 @@
     } else {
         abrirModalChave();
     }
-})();
+})();    function abrirPoster(id) {
+        var item = acharItem(id);
+        if (!item || !item.poster) return;
+        var fundo = document.createElement('div');
+        fundo.className = 'modal-overlay modal-poster';
+        fundo.innerHTML = '<div class="poster-caixa">' +
+            '<button type="button" class="btn-icon poster-fechar" title="Fechar"><i class="fa-solid fa-xmark"></i></button>' +
+            '<img src="' + escaparHTML(item.poster) + '" alt="Poster de ' + escaparHTML(item.titulo || '') + '">' +
+            '<div class="poster-titulo">' + escaparHTML(item.titulo || '') + '</div></div>';
+        function fechar() { fundo.remove(); document.removeEventListener('keydown', tecla); }
+        function tecla(e) { if (e.key === 'Escape') fechar(); }
+        fundo.addEventListener('click', function (e) {
+            if (e.target === fundo || e.target.closest('.poster-fechar')) fechar();
+        });
+        document.addEventListener('keydown', tecla);
+        document.body.appendChild(fundo);
+    }
+
+
