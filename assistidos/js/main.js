@@ -2029,12 +2029,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.38.3';
-    var VERSAO_DATA = '2026-12-19T09:07:00-03:00';
+    var VERSAO = '7.38.4';
+    var VERSAO_DATA = '2026-12-19T09:09:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.38.4', data: '19/12/2026', topicos: [
+            'Correção: ícone do poster não abria a imagem.'
+        ] },
         { versao: '7.38.3', data: '19/12/2026', topicos: [
             'Poster fora do card: ícone discreto abre a imagem.'
         ] },
@@ -2607,6 +2610,24 @@
         else if (!elModalObra.hidden) fecharModalObra();
     });
 
+    function abrirPoster(id) {
+        var item = acharItem(id);
+        if (!item || !item.poster) return;
+        var fundo = document.createElement('div');
+        fundo.className = 'modal-overlay modal-poster';
+        fundo.innerHTML = '<div class="poster-caixa">' +
+            '<button type="button" class="btn-icon poster-fechar" title="Fechar"><i class="fa-solid fa-xmark"></i></button>' +
+            '<img src="' + escaparHTML(item.poster) + '" alt="Poster de ' + escaparHTML(item.titulo || '') + '">' +
+            '<div class="poster-titulo">' + escaparHTML(item.titulo || '') + '</div></div>';
+        function fechar() { fundo.remove(); document.removeEventListener('keydown', tecla); }
+        function tecla(e) { if (e.key === 'Escape') fechar(); }
+        fundo.addEventListener('click', function (e) {
+            if (e.target === fundo || e.target.closest('.poster-fechar')) fechar();
+        });
+        document.addEventListener('keydown', tecla);
+        document.body.appendChild(fundo);
+    }
+
     function tratarCliqueAcao(e) {
         var botao = e.target.closest('[data-acao]');
         if (!botao) return;
@@ -2708,22 +2729,4 @@
     } else {
         abrirModalChave();
     }
-})();    function abrirPoster(id) {
-        var item = acharItem(id);
-        if (!item || !item.poster) return;
-        var fundo = document.createElement('div');
-        fundo.className = 'modal-overlay modal-poster';
-        fundo.innerHTML = '<div class="poster-caixa">' +
-            '<button type="button" class="btn-icon poster-fechar" title="Fechar"><i class="fa-solid fa-xmark"></i></button>' +
-            '<img src="' + escaparHTML(item.poster) + '" alt="Poster de ' + escaparHTML(item.titulo || '') + '">' +
-            '<div class="poster-titulo">' + escaparHTML(item.titulo || '') + '</div></div>';
-        function fechar() { fundo.remove(); document.removeEventListener('keydown', tecla); }
-        function tecla(e) { if (e.key === 'Escape') fechar(); }
-        fundo.addEventListener('click', function (e) {
-            if (e.target === fundo || e.target.closest('.poster-fechar')) fechar();
-        });
-        document.addEventListener('keydown', tecla);
-        document.body.appendChild(fundo);
-    }
-
-
+})();
