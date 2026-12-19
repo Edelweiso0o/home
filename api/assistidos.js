@@ -588,9 +588,30 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Api-Key');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
+  // v7.37.0: login usuário+senha conferido no servidor.
+  // Env: LOGIN_USUARIO / LOGIN_SENHA. Sem elas, vale qualquer usuário
+  // com a senha = API_KEY (não tranca ninguém fora). O token de sessão
+  // é derivado das credenciais e aceito no lugar da API_KEY (o script
+  // HBO continua usando a API_KEY direto).
   const chaveEsperada = process.env.API_KEY;
-  if (chaveEsperada && req.headers['x-api-key'] !== chaveEsperada) {
-    return res.status(401).json({ status: 'error', message: 'Não autorizado. Chave de acesso inválida.' });
+  const crypto = require('crypto');
+  const tokenSessao = () => crypto.createHash('sha256')
+    .update(String(process.env.LOGIN_USUARIO || '') + ':' + String(process.env.LOGIN_SENHA || chaveEsperada || '') + ':' + String(chaveEsperada || ''))
+    .digest('hex');
+  if (req.method === 'POST') {
+    const corpoLogin = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    if (corpoLogin.acao === 'login') {
+      const usuarioOk = !process.env.LOGIN_USUARIO || texto(corpoLogin.usuario) === process.env.LOGIN_USUARIO;
+      const senhaEsperada = process.env.LOGIN_SENHA || chaveEsperada;
+      if (!usuarioOk || !senhaEsperada || texto(corpoLogin.senha) !== senhaEsperada) {
+        return res.status(401).json({ status: 'error', message: 'Usuário ou senha incorretos.' });
+      }
+      return res.status(200).json({ status: 'success', token: tokenSessao() });
+    }
+  }
+  const chaveRecebida = req.headers['x-api-key'];
+  if (chaveEsperada && chaveRecebida !== chaveEsperada && chaveRecebida !== tokenSessao()) {
+    return res.status(401).json({ status: 'error', message: 'Não autorizado. Faça login novamente.' });
   }
 
   try {

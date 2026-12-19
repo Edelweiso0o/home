@@ -2714,3 +2714,25 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 .modal-confirmar { max-width: 420px; }
 .btn-perigo { background: #e11d48; color: #fff; }
 .btn-perigo:hover { background: #be123c; }
+
+/* v7.37.0: tela de login */
+.tela-login { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: radial-gradient(600px 400px at 50% 20%, rgba(244,63,94,.18), transparent 60%), var(--bg); }
+.tela-login[hidden] { display: none; }
+.login-card { width: 100%; max-width: 360px; background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+  padding: 32px 28px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.login-icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  background: rgba(244,63,94,.15); color: var(--acento-forte); font-size: 22px; margin: 0 auto 4px; }
+.login-card h2 { margin: 0; text-align: center; font-size: 1.4rem; }
+.login-sub { margin: 0 0 10px; text-align: center; color: var(--texto-fraco); font-size: .85rem; }
+.login-card label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-mudo); }
+.login-card input { width: 100%; box-sizing: border-box; background: var(--bg-alt); border: 1px solid var(--border);
+  border-radius: 10px; padding: 11px 12px; color: var(--texto); font-size: .95rem; }
+.login-card input:focus { outline: none; border-color: var(--acento); }
+.login-senha { position: relative; }
+.login-senha button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0;
+  color: var(--texto-mudo); cursor: pointer; padding: 6px; }
+.login-entrar { width: 100%; padding: 12px; margin-top: 8px; font-weight: 700; }
+#erroChave { margin: 0; color: #fb7185; font-size: .85rem; text-align: center; }
+@keyframes loginTreme { 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-4px)} 40%,60%{transform:translateX(4px)} }
+.login-treme { animation: loginTreme .45s ease; }

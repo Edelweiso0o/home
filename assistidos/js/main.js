@@ -20,8 +20,15 @@
     var ROTULOS_STATUS = { assistindo: 'Assistindo', completo: 'Completo', pausado: 'Pausado', largado: 'Largado', quero_ver: 'Quero ver' };
 
     var chaveEmMemoria = '';
+    try { chaveEmMemoria = localStorage.getItem('assistidos.sessao') || ''; } catch (e) {}
     function obterChaveAPI() { return chaveEmMemoria; }
-    function salvarChaveAPI(c) { chaveEmMemoria = String(c || '').trim(); }
+    function salvarChaveAPI(c) {
+        chaveEmMemoria = String(c || '').trim();
+        try {
+            if (chaveEmMemoria) localStorage.setItem('assistidos.sessao', chaveEmMemoria);
+            else localStorage.removeItem('assistidos.sessao');
+        } catch (e) {}
+    }
 
     function reqAPI(metodo, corpo) {
         var opcoes = {
@@ -31,7 +38,7 @@
         if (corpo) opcoes.body = JSON.stringify(corpo);
         return fetch(API_URL, opcoes).then(function (r) {
             if (r.status === 401) {
-                abrirModalChave('Sessão expirada ou senha incorreta. Entre novamente.');
+                salvarChaveAPI(''); abrirModalChave('Sessão expirada. Entre novamente.');
                 throw new Error('NAO_AUTORIZADO');
             }
             return r.json().then(function (j) {
@@ -58,7 +65,7 @@
         var senha = modal.querySelector('#inputChaveAcesso');
         if (senha) senha.value = '';
         modal.hidden = false;
-        setTimeout(function () { if (senha) senha.focus(); }, 80);
+        var usu = modal.querySelector('#inputUsuario'); setTimeout(function () { if (usu && !usu.value) usu.focus(); else if (senha) senha.focus(); }, 80);
     }
 
     function fecharModalChave() {
@@ -68,39 +75,43 @@
 
     function confirmarChaveAcesso(evento) {
         if (evento) evento.preventDefault();
+        var inputUsuario = document.getElementById('inputUsuario');
         var input = document.getElementById('inputChaveAcesso');
         var erro = document.getElementById('erroChave');
+        var card = document.getElementById('formChaveAcesso');
         if (!input) return;
-        var chave = input.value.trim();
-        if (!chave) {
-            if (erro) { erro.textContent = 'Digite a senha.'; erro.hidden = false; }
-            return;
-        }
-        if (erro) erro.hidden = true;
-        var botao = document.querySelector('#formChaveAcesso button[type="submit"]');
-        if (botao) { botao.disabled = true; botao.textContent = 'Entrando...'; }
-        function firmar() { if (botao) { botao.disabled = false; botao.textContent = 'Entrar'; } }
+        var usuario = inputUsuario ? inputUsuario.value.trim() : '';
+        var senha = input.value.trim();
         function falhar(msg) {
             firmar();
-            salvarChaveAPI('');
             if (erro) { erro.textContent = msg; erro.hidden = false; }
+            if (card) { card.classList.remove('login-treme'); void card.offsetWidth; card.classList.add('login-treme'); }
         }
-        fetch(API_URL, { method: 'GET', headers: { 'X-Api-Key': chave } }).then(function (r) {
-            return r.text().then(function (corpo) { return { status: r.status, corpo: corpo }; });
+        if (!usuario || !senha) return falhar('Digite usuário e senha.');
+        if (erro) erro.hidden = true;
+        var botao = document.querySelector('#formChaveAcesso button[type="submit"]');
+        if (botao) { botao.disabled = true; botao.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Entrando...'; }
+        function firmar() { if (botao) { botao.disabled = false; botao.textContent = 'Entrar'; } }
+        fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ acao: 'login', usuario: usuario, senha: senha })
+        }).then(function (r) {
+            return r.json().then(function (j) { return { status: r.status, corpo: j }; });
         }).then(function (res) {
-            if (res.status === 401) return falhar('Senha incorreta. Tente de novo.');
-            if (res.status >= 400) return falhar('Erro ' + res.status + ': ' + res.corpo.slice(0, 140));
-            var dados;
-            try { dados = JSON.parse(res.corpo); } catch (e) { return falhar('Resposta inválida do servidor.'); }
-            if (dados && dados.status === 'error') return falhar('API: ' + (dados.message || 'erro desconhecido'));
-            salvarChaveAPI(chave);
+            if (res.status === 401) return falhar('Usuário ou senha incorretos.');
+            if (res.status >= 400 || !res.corpo || !res.corpo.token) {
+                return falhar('Erro ao entrar: ' + ((res.corpo && res.corpo.message) || res.status));
+            }
+            salvarChaveAPI(res.corpo.token);
             firmar();
             fecharModalChave();
-            aplicarDados(dados);
+            carregar();
         }).catch(function (e) {
             falhar('Sem conexão: ' + (e && e.message ? e.message : 'falhou'));
         });
     }
+
 
     function cacheLocal(lista) {
         try { localStorage.setItem(CHAVE_STORAGE, JSON.stringify(lista)); } catch (e) {}
@@ -2014,12 +2025,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.36.1';
-    var VERSAO_DATA = '2026-12-17T15:02:00-03:00';
+    var VERSAO = '7.37.0';
+    var VERSAO_DATA = '2026-12-19T04:54:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.37.0', data: '19/12/2026', topicos: [
+            'Tela de login profissional com usuário e senha conferidos no servidor, sessão salva e botão Sair.'
+        ] },
         { versao: '7.36.1', data: '17/12/2026', topicos: [
             'Modal de episódios mantém a rolagem ao marcar/desmarcar; salvar datas mostra Salvando... no botão.'
         ] },
@@ -2652,10 +2666,26 @@
     });
 
     window.confirmarChaveAcesso = confirmarChaveAcesso;
+    var btnVerSenha = document.getElementById('btnVerSenha');
+    if (btnVerSenha) btnVerSenha.addEventListener('click', function () {
+        var campo = document.getElementById('inputChaveAcesso');
+        var mostrando = campo.type === 'text';
+        campo.type = mostrando ? 'password' : 'text';
+        btnVerSenha.innerHTML = '<i class="fa-solid fa-eye' + (mostrando ? '' : '-slash') + '"></i>';
+        campo.focus();
+    });
+    var btnSair = document.getElementById('btnSair');
+    if (btnSair) btnSair.addEventListener('click', function () {
+        salvarChaveAPI('');
+        abrirModalChave('Você saiu. Entre novamente para continuar.');
+    });
 
-    itens = lerCache();
-    render();
-    desenharResumo(null);
-    abrirModalChave();
-    if (obterChaveAPI()) carregar();
+    if (obterChaveAPI()) {
+        itens = lerCache();
+        render();
+        desenharResumo(null);
+        carregar();
+    } else {
+        abrirModalChave();
+    }
 })();

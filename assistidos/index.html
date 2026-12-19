@@ -34,6 +34,9 @@
                 <button type="button" class="btn btn-ghost btn-mini" id="btnAbrirFiltros" aria-expanded="false" aria-controls="painelFiltros">
                     <i class="fa-solid fa-filter"></i> Filtros
                 </button>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnSair" title="Sair">
+                    <i class="fa-solid fa-right-from-bracket"></i> Sair
+                </button>
                 <button type="button" class="btn btn-primary" id="btnNovaSerie">
                     <i class="fa-solid fa-plus"></i> Nova série
                 </button>
@@ -603,15 +606,21 @@
         <span id="toastTexto"></span>
     </div>
 
-    <!-- Modal da senha de acesso (mesmo esquema do modulo limpeza) -->
-    <div id="modalChaveAcesso" class="modal-chave" hidden>
-        <form id="formChaveAcesso" onsubmit="confirmarChaveAcesso(event)">
-            <h3><i class="fa-solid fa-lock"></i> Entrar</h3>
-            <p id="chaveMensagem"></p>
+    <!-- Tela de login (v7.37.0) -->
+    <div id="modalChaveAcesso" class="tela-login" hidden>
+        <form id="formChaveAcesso" class="login-card" onsubmit="confirmarChaveAcesso(event)">
+            <span class="login-icon"><i class="fa-solid fa-clapperboard"></i></span>
+            <h2>Assistidos</h2>
+            <p class="login-sub" id="chaveMensagem">Entre para acessar seu diário.</p>
+            <label for="inputUsuario">Usuário</label>
+            <input type="text" id="inputUsuario" autocomplete="username" placeholder="seu usuário">
             <label for="inputChaveAcesso">Senha</label>
-            <input type="password" id="inputChaveAcesso" autocomplete="current-password" placeholder="sua senha">
+            <div class="login-senha">
+                <input type="password" id="inputChaveAcesso" autocomplete="current-password" placeholder="sua senha">
+                <button type="button" id="btnVerSenha" title="Mostrar senha"><i class="fa-solid fa-eye"></i></button>
+            </div>
             <p id="erroChave" hidden></p>
-            <button type="submit" class="btn btn-primary">Entrar</button>
+            <button type="submit" class="btn btn-primary login-entrar">Entrar</button>
         </form>
     </div>
 
