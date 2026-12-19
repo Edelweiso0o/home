@@ -40,12 +40,14 @@ const OBRAS_COLS = [
   'id', 'tipo', 'titulo', 'titulo_original', 'ano', 'plataforma',
   'total_episodios', 'status', 'nota',
   'temporadas',
-  'meta_diaria', // 15ª — v7.20.0: meta de ritmo, episódios por dia desta série
+  'meta_diaria',
+  // v7.38.0 — metadados TVmaze via script HBO (preenche só vazio)
+  'canal_original', 'generos', 'pais', 'idioma', 'duracao_media_min', 'poster',
 ];
 const EPS_COLS = [
-  'id', 'obra_id', 'obra_titulo', 'data_assistido',
+  'id', 'obra_id', 'obra_titulo', 'data_assistido', 'data_original',
   'temporada', 'episodio', 'nome_episodio', 'duracao_min', 'plataforma',
-  'duracao_seg', // coluna K (11ª) — o id é a 1ª
+  'duracao_seg', 'nome_original_episodio',
 ];
 // v7.6.0 — aba `temporadas`: obra_id | temporada | total_episodios
 const TEMPORADAS_COLS = ['obra_id', 'temporada', 'total_episodios'];
@@ -184,7 +186,7 @@ function garantirLayout(sheets, spreadsheetId) {
 // ------------------------------------------------------------ leitura
 
 async function lerObras(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:L` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_OBRAS}!B3:R` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 3,
     id: texto(row[0]),
@@ -198,23 +200,31 @@ async function lerObras(sheets, spreadsheetId) {
     nota: numeroOuNull(row[8]),
     temporadas: texto(row[9]) === '' ? null : inteiro(row[9]),
     metaDiaria: texto(row[10]) === '' ? null : inteiro(row[10]),
+    canalOriginal: texto(row[11]),
+    generos: texto(row[12]),
+    pais: texto(row[13]),
+    idioma: texto(row[14]),
+    duracaoMediaMin: texto(row[15]) === '' ? null : inteiro(row[15]),
+    poster: texto(row[16]),
   })).filter(o => o.id || o.titulo);
 }
 
 async function lerEpisodios(sheets, spreadsheetId) {
-  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!B3:K` });
+  const r = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_EPS}!B3:M` });
   return (r.data.values || []).map((row, i) => ({
     _linha: i + 3,
     id: texto(row[0]),
     obraId: texto(row[1]),
     obraTitulo: texto(row[2]),
     data: dataISO(row[3]),
-    temporada: inteiro(row[4]) || 1,
-    episodio: inteiro(row[5]),
-    nome: texto(row[6]),
-    duracaoMin: inteiro(row[7]),
-    plataforma: texto(row[8]),
-    duracaoSeg: inteiro(row[9]),
+    dataOriginal: dataISO(row[4]),
+    temporada: inteiro(row[5]) || 1,
+    episodio: inteiro(row[6]),
+    nome: texto(row[7]),
+    duracaoMin: inteiro(row[8]),
+    plataforma: texto(row[9]),
+    duracaoSeg: inteiro(row[10]),
+    nomeOriginalEpisodio: texto(row[11]),
   })).filter(e => e.id && e.obraId);
 }
 
@@ -339,6 +349,12 @@ function linhaObra(o) {
       case 'nota': return o.nota == null ? '' : String(o.nota);
       case 'temporadas': return o.temporadas == null ? '' : String(o.temporadas);
       case 'meta_diaria': return o.metaDiaria == null ? '' : String(o.metaDiaria);
+      case 'canal_original': return o.canalOriginal || '';
+      case 'generos': return o.generos || '';
+      case 'pais': return o.pais || '';
+      case 'idioma': return o.idioma || '';
+      case 'duracao_media_min': return o.duracaoMediaMin == null ? '' : String(o.duracaoMediaMin);
+      case 'poster': return o.poster || '';
       default: return '';
     }
   });
@@ -351,12 +367,14 @@ function linhaEpisodio(e) {
       case 'obra_id': return e.obraId;
       case 'obra_titulo': return ''; // v7.4.0: obra_titulo não é mais gravado — o título é derivado da obra na leitura
       case 'data_assistido': return e.data;
+      case 'data_original': return e.dataOriginal || '';
       case 'temporada': return String(e.temporada);
       case 'episodio': return String(e.episodio);
       case 'nome_episodio': return e.nome;
       case 'duracao_min': return ''; // v7.3.0: duracao_min não é mais gravado
       case 'plataforma': return e.plataforma;
       case 'duracao_seg': return e.duracaoSeg ? String(e.duracaoSeg) : '';
+      case 'nome_original_episodio': return e.nomeOriginalEpisodio || '';
       default: return '';
     }
   });
@@ -542,6 +560,12 @@ function obraParaTela(o, eps, mapaTemporadas) {
     epTotal: total,
     temporadas: limpa.temporadas,
     metaDiaria: limpa.metaDiaria == null ? null : limpa.metaDiaria,
+    canalOriginal: limpa.canalOriginal || '',
+    generos: limpa.generos || '',
+    pais: limpa.pais || '',
+    idioma: limpa.idioma || '',
+    duracaoMediaMin: limpa.duracaoMediaMin == null ? null : limpa.duracaoMediaMin,
+    poster: limpa.poster || '',
     epsPorTemporada: mapaDaObra, // v7.6.0 — { "1": 10, "2": 8 } ou null (sem linhas na aba `temporadas`)
     temporada: ultimaTemp || 1,
     epAtual: prog.epAtual,
@@ -559,12 +583,44 @@ function obraParaTela(o, eps, mapaTemporadas) {
       duracaoSeg: e.duracaoSeg,
       plataforma: e.plataforma,
       data: e.data,
+      dataOriginal: e.dataOriginal || '',
+      nomeOriginalEpisodio: e.nomeOriginalEpisodio || '',
       minutos: e.duracaoMin,
       ano: limpa.ano,
       nota: e.nota,
       ordem: _l, // v7.18.0: posicao na planilha. Era e._linha, mas a desestruturacao acima remove _linha do objeto — a ordem nunca chegava ao front e a lista caia no desempate alfabetico.
     })),
   };
+}
+
+// v7.38.0 — metadados TVmaze: preenche só campo vazio, nunca
+// sobrescreve ajuste manual. Devolve true se algo mudou.
+function completarAno(atual, novo) {
+  const a = texto(atual), n = texto(novo);
+  if (!n) return a;
+  if (!a) return n;
+  const ma = a.match(/^(\d{4})(?:[–-](\d{4}|presente))?$/);
+  const mn = n.match(/^(\d{4})(?:[–-](\d{4}|presente))?$/);
+  if (!ma || !mn || ma[1] !== mn[1]) return a;
+  if (!ma[2] && mn[2]) return n;
+  if (ma[2] === 'presente' && mn[2] && mn[2] !== 'presente') return n;
+  return a;
+}
+function aplicarMetadados(obra, meta) {
+  if (!meta || typeof meta !== 'object') return false;
+  let mudou = false;
+  const anoNovo = completarAno(obra.ano, meta.ano);
+  if (anoNovo !== texto(obra.ano)) { obra.ano = anoNovo; mudou = true; }
+  for (const campo of ['canalOriginal', 'generos', 'pais', 'idioma']) {
+    if (!texto(obra[campo]) && texto(meta[campo])) { obra[campo] = texto(meta[campo]); mudou = true; }
+  }
+  if ((obra.duracaoMediaMin == null || !obra.duracaoMediaMin) && inteiro(meta.duracaoMediaMin) > 0) {
+    obra.duracaoMediaMin = inteiro(meta.duracaoMediaMin); mudou = true;
+  }
+  if (!texto(obra.poster) && /^https:\/\//.test(texto(meta.poster))) {
+    obra.poster = texto(meta.poster); mudou = true;
+  }
+  return mudou;
 }
 
 // ------------------------------------------------------------ handler
@@ -729,7 +785,14 @@ export default async function handler(req, res) {
           : (entrada.metaDiaria === '' || entrada.metaDiaria === null ? null : inteiro(entrada.metaDiaria)),
         status: STATUS.includes(entrada.status) ? entrada.status : (existente ? existente.status : 'assistindo'),
         nota: entrada.nota === undefined ? (existente ? existente.nota : null) : numeroOuNull(entrada.nota),
+        canalOriginal: existente ? existente.canalOriginal : '',
+        generos: existente ? existente.generos : '',
+        pais: existente ? existente.pais : '',
+        idioma: existente ? existente.idioma : '',
+        duracaoMediaMin: existente ? existente.duracaoMediaMin : null,
+        poster: existente ? existente.poster : '',
       };
+      aplicarMetadados(obra, entrada);
 
       // Completa sozinho quando todos os episódios ÚNICOS já foram vistos.
       const meus = eps.filter(e => e.obraId === obra.id);
@@ -791,6 +854,8 @@ export default async function handler(req, res) {
         obraId: obra.id,
         obraTitulo: obra.titulo,
         data: dataISO(dados.data) || hojeISO(),
+        dataOriginal: dados.dataOriginal === undefined || dados.dataOriginal === null || dados.dataOriginal === ''
+          ? '' : dataISO(dados.dataOriginal),
         temporada,
         episodio,
         nome: texto(dados.nome) || texto(dados.nomeEpisodio),
@@ -800,8 +865,10 @@ export default async function handler(req, res) {
         duracaoSeg: dados.segundos === undefined || dados.segundos === null || dados.segundos === ''
           ? (inteiro(dados.duracaoMin) * 60) : inteiro(dados.segundos),
         plataforma: texto(dados.plataforma) || obra.plataforma,
+        nomeOriginalEpisodio: texto(dados.nomeOriginalEpisodio),
       };
       if (!ep.duracaoSeg || ep.duracaoSeg < 1) return res.status(400).json({ status: 'error', message: 'Informe a duração do episódio.' });
+      if (dados.dataOriginal && !ep.dataOriginal) return res.status(400).json({ status: 'error', message: 'Data original inválida.' });
 
       await sheets.spreadsheets.values.append({
         spreadsheetId, range: `${ABA_EPS}!B2`, valueInputOption: 'USER_ENTERED',
@@ -825,6 +892,9 @@ export default async function handler(req, res) {
         await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
       }
 
+      if (aplicarMetadados(obra, dados.metadadosObra)) {
+        await gravarLinhaPorId(sheets, spreadsheetId, ABA_OBRAS, obra.id, linhaObra(obra));
+      }
       const epsDepois = [...eps, ep];
       const obrasFinais = obras.map(o => (o.id === obra.id ? obra : o));
       return res.status(200).json({ status: 'success', episodio: ep, obra: obraParaTela(obra, epsDepois, mapaTemporadas), resumo: resumoDe(obrasFinais, epsDepois) });
@@ -855,7 +925,13 @@ export default async function handler(req, res) {
       const obraDoEp = obras.find(o => o.id === ep.obraId);
       if (obraDoEp) ep.obraTitulo = obraDoEp.titulo;
       ep.data = dataFinal;
+      if (dados.dataOriginal !== undefined) {
+        const novaOriginal = dados.dataOriginal === null || dados.dataOriginal === '' ? '' : dataISO(dados.dataOriginal);
+        if (dados.dataOriginal && !novaOriginal) return res.status(400).json({ status: 'error', message: 'Data original inválida.' });
+        ep.dataOriginal = novaOriginal;
+      }
       ep.nome = dados.nome === undefined ? ep.nome : texto(dados.nome);
+      if (dados.nomeOriginalEpisodio !== undefined) ep.nomeOriginalEpisodio = texto(dados.nomeOriginalEpisodio);
       ep.plataforma = dados.plataforma === undefined ? ep.plataforma : texto(dados.plataforma);
       ep.duracaoSeg = seg;
       // v7.3.0: duracaoMin não é mais gravado (linhaEpisodio escreve '').
@@ -983,7 +1059,7 @@ export default async function handler(req, res) {
         .reduce((soma, porTemp) => soma + Object.keys(porTemp || {}).length, 0);
       const tabelas = [
         { aba: ABA_OBRAS, linhas: obras.length + 1, colunas: OBRAS_COLS.length, titulos: [2, 3] },
-        { aba: ABA_EPS, linhas: eps.length + 1, colunas: EPS_COLS.length, titulos: [2, 6] },
+        { aba: ABA_EPS, linhas: eps.length + 1, colunas: EPS_COLS.length, titulos: [2, 7] },
         { aba: ABA_TEMPORADAS, linhas: linhasTemporadas + 1, colunas: TEMPORADAS_COLS.length, titulos: [] },
       ];
 

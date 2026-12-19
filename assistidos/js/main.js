@@ -138,6 +138,7 @@
             // (obra antiga sem linhas na aba `temporadas`)
             epsPorTemporada: o.epsPorTemporada || null,
             metaDiaria: o.metaDiaria == null ? null : o.metaDiaria,
+            poster: o.poster || '',
             epDuracaoMin: o.epDuracaoMin || 0,
             nota: o.nota,
             onde: o.plataforma || '',
@@ -852,6 +853,11 @@
 
         return '' +
             '<article class="card status-card-' + escaparHTML(item.status) + '" data-id="' + escaparHTML(item.id) + '">' +
+                '<div class="card-poster">' +
+                    (item.poster
+                        ? '<img src="' + escaparHTML(item.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
+                        : '<i class="fa-solid fa-clapperboard"></i>') +
+                '</div>' +
                 '<div class="card-top">' +
                     '<h3 class="card-titulo">' + escaparHTML(item.titulo || 'Sem título') + '</h3>' +
                     '<div class="card-acoes">' +
@@ -2025,12 +2031,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.37.1';
-    var VERSAO_DATA = '2026-12-19T04:56:00-03:00';
+    var VERSAO = '7.38.0';
+    var VERSAO_DATA = '2026-12-19T06:09:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.38.0', data: '19/12/2026', topicos: [
+            'Coluna Data Original de volta em Episódios; o script HBO grava a data de estreia do episódio.'
+        ] },
         { versao: '7.37.1', data: '19/12/2026', topicos: [
             'Correção do login: servidor quebrava ao conferir a senha.'
         ] },
