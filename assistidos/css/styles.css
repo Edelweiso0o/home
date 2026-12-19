@@ -2737,11 +2737,16 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 @keyframes loginTreme { 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-4px)} 40%,60%{transform:translateX(4px)} }
 .login-treme { animation: loginTreme .45s ease; }
 
-/* v7.38.0 — poster no topo do card: altura fixa, sem flicar */
+/* v7.38.2 — poster na esquerda do card, vertical */
+.card {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    column-gap: 14px;
+}
 .card-poster {
-    height: 140px;
-    margin: -14px -14px 0;
-    border-radius: var(--radius) var(--radius) 0 0;
+    grid-row: 1 / -1;
+    margin: -14px 0 -14px -14px;
+    border-radius: var(--radius) 0 0 var(--radius);
     background: var(--bg-alt);
     display: flex;
     align-items: center;
@@ -2749,23 +2754,12 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
     overflow: hidden;
     color: var(--texto-mudo);
     font-size: 28px;
-    flex: 0 0 140px;
-    position: relative;
+    min-height: 100%;
 }
-.card-poster .poster-fundo {
-    position: absolute;
-    inset: 0;
+.card-poster img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    filter: blur(18px) brightness(0.55);
-    transform: scale(1.2);
-}
-.card-poster .poster-inteiro {
-    position: relative;
-    height: 100%;
-    width: auto;
-    object-fit: contain;
     display: block;
 }
 .credito-tvmaze {

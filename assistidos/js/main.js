@@ -855,8 +855,7 @@
             '<article class="card status-card-' + escaparHTML(item.status) + '" data-id="' + escaparHTML(item.id) + '">' +
                 '<div class="card-poster">' +
                     (item.poster
-                        ? '<img class="poster-fundo" src="' + escaparHTML(item.poster) + '" alt="" loading="lazy" onerror="this.remove()">' +
-                          '<img class="poster-inteiro" src="' + escaparHTML(item.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
+                        ? '<img src="' + escaparHTML(item.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
                         : '<i class="fa-solid fa-clapperboard"></i>') +
                 '</div>' +
                 '<div class="card-top">' +
@@ -2032,12 +2031,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.38.1';
-    var VERSAO_DATA = '2026-12-19T08:54:00-03:00';
+    var VERSAO = '7.38.2';
+    var VERSAO_DATA = '2026-12-19T08:57:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.38.2', data: '19/12/2026', topicos: [
+            'Poster na esquerda do card, no formato vertical.'
+        ] },
         { versao: '7.38.1', data: '19/12/2026', topicos: [
             'Poster inteiro no card, com fundo borrado nas laterais.'
         ] },
