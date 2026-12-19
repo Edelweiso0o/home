@@ -2025,12 +2025,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.37.0';
-    var VERSAO_DATA = '2026-12-19T04:54:00-03:00';
+    var VERSAO = '7.37.1';
+    var VERSAO_DATA = '2026-12-19T04:56:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.37.1', data: '19/12/2026', topicos: [
+            'Correção do login: servidor quebrava ao conferir a senha.'
+        ] },
         { versao: '7.37.0', data: '19/12/2026', topicos: [
             'Tela de login profissional com usuário e senha conferidos no servidor, sessão salva e botão Sair.'
         ] },

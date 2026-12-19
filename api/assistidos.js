@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { createHash } from 'crypto';
 
 // =====================================================================
 // API do painel "Assistidos" — diário de séries, filmes e animes
@@ -594,8 +595,7 @@ export default async function handler(req, res) {
   // é derivado das credenciais e aceito no lugar da API_KEY (o script
   // HBO continua usando a API_KEY direto).
   const chaveEsperada = process.env.API_KEY;
-  const crypto = require('crypto');
-  const tokenSessao = () => crypto.createHash('sha256')
+  const tokenSessao = () => createHash('sha256')
     .update(String(process.env.LOGIN_USUARIO || '') + ':' + String(process.env.LOGIN_SENHA || chaveEsperada || '') + ':' + String(chaveEsperada || ''))
     .digest('hex');
   if (req.method === 'POST') {
