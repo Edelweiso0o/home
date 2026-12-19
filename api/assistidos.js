@@ -623,6 +623,131 @@ function aplicarMetadados(obra, meta) {
   return mudou;
 }
 
+// v7.39.0 — título oficial PT-BR (série e episódio): TMDB primeiro,
+// Wikipédia PT de reserva. Nunca tradução literal inventada.
+function normalizarTituloBusca(t) {
+  return texto(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function tituloPtValido(candidato, original) {
+  const c = texto(candidato);
+  if (!c) return '';
+  if (/^epis[oó]dio\s*\d+$/i.test(c)) return '';
+  if (normalizarTituloBusca(c) === normalizarTituloBusca(original)) return '';
+  return c;
+}
+async function buscarJSON(url) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'Assistidos/1.0 (uso pessoal)' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function tituloPtTmdb(dados) {
+  const chave = process.env.TMDB_API_KEY;
+  if (!chave) return null;
+  const ehFilme = texto(dados.tipo) === 'filme';
+  const base = 'https://api.themoviedb.org/3';
+  const original = texto(dados.tituloOriginal) || texto(dados.tituloMax);
+  if (!original) return null;
+  const ano = inteiro(String(dados.ano || '').slice(0, 4));
+  const busca = await buscarJSON(base + '/search/' + (ehFilme ? 'movie' : 'tv') +
+    '?api_key=' + encodeURIComponent(chave) + '&query=' + encodeURIComponent(original) +
+    (ano ? (ehFilme ? '&year=' : '&first_air_date_year=') + ano : ''));
+  const candidatos = (busca.results || []).filter(r => {
+    const nomeOriginal = ehFilme ? r.original_title : r.original_name;
+    if (normalizarTituloBusca(nomeOriginal) !== normalizarTituloBusca(original)) return false;
+    if (!ano) return true;
+    const estreia = ehFilme ? r.release_date : r.first_air_date;
+    return inteiro(String(estreia || '').slice(0, 4)) === ano;
+  });
+  if (candidatos.length !== 1) return null;
+  const id = candidatos[0].id;
+  const tipoTmdb = ehFilme ? 'movie' : 'tv';
+  let tituloSerie = '', tituloEpisodio = '';
+  try {
+    const trad = await buscarJSON(base + '/' + tipoTmdb + '/' + id + '/translations?api_key=' + encodeURIComponent(chave));
+    const br = (trad.translations || []).find(t => t.iso_639_1 === 'pt' && t.iso_3166_1 === 'BR');
+    tituloSerie = tituloPtValido(br && br.data && (br.data.name || br.data.title), original);
+  } catch (e) { /* segue para alternativas */ }
+  if (!tituloSerie) {
+    try {
+      const alt = await buscarJSON(base + '/' + tipoTmdb + '/' + id + '/alternative_titles?api_key=' + encodeURIComponent(chave));
+      const lista = alt.results || alt.titles || [];
+      const br = lista.find(t => t.iso_3166_1 === 'BR');
+      tituloSerie = tituloPtValido(br && br.title, original);
+    } catch (e) { /* sem título PT-BR no TMDB */ }
+  }
+  const temporada = inteiro(dados.temporada), episodio = inteiro(dados.episodio);
+  if (!ehFilme && temporada > 0 && episodio > 0) {
+    try {
+      const trad = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '/episode/' + episodio +
+        '/translations?api_key=' + encodeURIComponent(chave));
+      const br = (trad.translations || []).find(t => t.iso_639_1 === 'pt' && t.iso_3166_1 === 'BR');
+      tituloEpisodio = tituloPtValido(br && br.data && br.data.name, texto(dados.nomeOriginalEpisodio));
+    } catch (e) { /* sem título PT-BR do episódio no TMDB */ }
+  }
+  return { tituloSerie, tituloEpisodio };
+}
+function limparWikitexto(t) {
+  return texto(t).replace(/<ref[^>]*>.*?<\/ref>/gi, '').replace(/<[^>]+>/g, '')
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, '$1')
+    .replace(/'{2,}/g, '').replace(/\{\{[^}]*\}\}/g, '').trim();
+}
+async function tituloPtWikipedia(dados) {
+  const original = texto(dados.tituloOriginal) || texto(dados.tituloMax);
+  if (!original) return null;
+  const api = 'https://pt.wikipedia.org/w/api.php?format=json&origin=*';
+  const busca = await buscarJSON(api + '&action=query&list=search&srlimit=5&srsearch=' +
+    encodeURIComponent('lista de episódios ' + original));
+  const paginas = (busca.query && busca.query.search) || [];
+  const temporada = inteiro(dados.temporada), episodio = inteiro(dados.episodio);
+  const nomeOriginal = normalizarTituloBusca(dados.nomeOriginalEpisodio);
+  for (const pagina of paginas) {
+    if (!/epis[oó]dios/i.test(pagina.title)) continue;
+    let wikitexto = '';
+    try {
+      const r = await buscarJSON(api + '&action=parse&prop=wikitext&redirects=1&page=' + encodeURIComponent(pagina.title));
+      wikitexto = (r.parse && r.parse.wikitext && r.parse.wikitext['*']) || '';
+    } catch (e) { continue; }
+    if (!wikitexto) continue;
+    // linhas de tabela: separa por |- e lê as células
+    for (const linha of wikitexto.split(/\n\|-/)) {
+      const celulas = linha.split(/\n\|/).map(c => limparWikitexto(c.replace(/^[^\n]*?\|/, '')));
+      if (celulas.length < 3) continue;
+      const numeros = celulas.slice(0, 3).map(c => inteiro(c));
+      const casaNumero = numeros.includes(episodio) &&
+        (temporada <= 0 || numeros.includes(temporada) || true);
+      const idxOriginal = celulas.findIndex(c => normalizarTituloBusca(c) === nomeOriginal && nomeOriginal);
+      if (idxOriginal < 0) continue;
+      if (!casaNumero && temporada > 0) { /* título original confere: aceita */ }
+      const candidato = celulas.find((c, i) => i !== idxOriginal && tituloPtValido(c, dados.nomeOriginalEpisodio) &&
+        !/^\d+$/.test(c) && !/^\d{1,2} de /.test(c));
+      if (candidato) return { tituloSerie: '', tituloEpisodio: candidato };
+    }
+  }
+  return null;
+}
+async function buscarTituloPtBr(dados) {
+  let serie = '', episodio = '', fonteSerie = null, fonteEpisodio = null;
+  try {
+    const tmdb = await tituloPtTmdb(dados);
+    if (tmdb) {
+      if (tmdb.tituloSerie) { serie = tmdb.tituloSerie; fonteSerie = 'tmdb'; }
+      if (tmdb.tituloEpisodio) { episodio = tmdb.tituloEpisodio; fonteEpisodio = 'tmdb'; }
+    }
+  } catch (e) { /* TMDB falhou: tenta Wikipédia */ }
+  if (!episodio) {
+    try {
+      const wiki = await tituloPtWikipedia(dados);
+      if (wiki && wiki.tituloEpisodio) { episodio = wiki.tituloEpisodio; fonteEpisodio = 'wikipedia'; }
+    } catch (e) { /* nenhuma fonte */ }
+  }
+  return {
+    tituloSeriePtBr: serie || null,
+    tituloEpisodioPtBr: episodio || null,
+    fonteSerie, fonteEpisodio,
+  };
+}
+
 // ------------------------------------------------------------ handler
 
 export default async function handler(req, res) {
@@ -714,6 +839,12 @@ export default async function handler(req, res) {
 
     const dados = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const acao = dados.acao;
+
+    // v7.39.0 — título oficial PT-BR para o script HBO (não lê planilha)
+    if (acao === 'tituloPtBr') {
+      const resultado = await buscarTituloPtBr(dados);
+      return res.status(200).json({ status: 'success', ...resultado });
+    }
 
     const [obras, eps, mapaTemporadas] = await Promise.all([
       lerObras(sheets, spreadsheetId),

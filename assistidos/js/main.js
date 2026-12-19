@@ -2029,12 +2029,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.38.4';
-    var VERSAO_DATA = '2026-12-19T09:09:00-03:00';
+    var VERSAO = '7.39.0';
+    var VERSAO_DATA = '2026-12-19T13:58:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.39.0', data: '19/12/2026', topicos: [
+            'Busca de título oficial PT-BR (TMDB, Wikipédia de reserva) para o script HBO.'
+        ] },
         { versao: '7.38.4', data: '19/12/2026', topicos: [
             'Correção: ícone do poster não abria a imagem.'
         ] },
