@@ -178,7 +178,7 @@
         var el = document.getElementById('resumoTopo');
         if (!el) return;
         function num(v) { return (v === null || v === undefined || v === '') ? '—' : v; }
-        var horas = (resumo && resumo.horas !== null && resumo.horas !== undefined && resumo.horas !== '') ? resumo.horas + ' h' : '—';
+        var horas = (resumo && resumo.horas !== null && resumo.horas !== undefined && resumo.horas !== '') ? fmtHoras(Math.round(resumo.horas * 60)) : '—';
         el.innerHTML = '<span><i class="fa-solid fa-tv"></i> <b>' + escaparHTML(num(resumo && resumo.assistindo)) + '</b> assistindo</span>' +
             '<span><i class="fa-solid fa-circle-play"></i> <b>' + escaparHTML(num(resumo && resumo.esteMes)) + '</b> episódios este mês</span>' +
             '<span><i class="fa-solid fa-clock"></i> <b>' + escaparHTML(horas) + '</b> este mês</span>' +
@@ -316,7 +316,7 @@
         if (min < 60) return min + ' min';
         var h = Math.floor(min / 60);
         var m = min % 60;
-        return h + 'h' + (m ? String(m).padStart(2, '0') : '');
+        return h + 'h' + (m ? ' ' + m + 'min' : '');
     }
 
     // ---- colar tudo: série / temporada / episódio / título / duração ----
@@ -1022,15 +1022,6 @@
                 minMes += Math.round(duracaoSegEp(e, i) / 60);
             });
         });
-        var rotuloFiltro = [mes ? nomeMes(mes) : 'todos os meses'];
-        if (filtrosAgora.temporada) rotuloFiltro.push('temporada ' + filtrosAgora.temporada);
-        if (filtrosAgora.dataInicio || filtrosAgora.dataFim) {
-            rotuloFiltro.push((filtrosAgora.dataInicio ? dataBR(filtrosAgora.dataInicio) : '...') +
-                ' a ' + (filtrosAgora.dataFim ? dataBR(filtrosAgora.dataFim) : '...'));
-        }
-        document.getElementById('agoraSub').textContent =
-            rotuloFiltro.join(' · ') + ' · ' + epsMes +
-            (epsMes === 1 ? ' episódio' : ' episódios') + ' · ' + fmtHoras(minMes);
     }
 
     // ---- aba 2: histórico ----
@@ -2064,12 +2055,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.43.3';
-    var VERSAO_DATA = '2026-12-21T05:54:00-03:00';
+    var VERSAO = '7.44.0';
+    var VERSAO_DATA = '2026-12-21T06:53:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.44.0', data: '21/12/2026', topicos: [
+            'Fora a linha Assistindo agora; horas do resumo em 33h 37min.'
+        ] },
         { versao: '7.43.3', data: '21/12/2026', topicos: [
             'Texto do cabeçalho do modal centralizado igual nos dois modos.'
         ] },
