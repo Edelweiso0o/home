@@ -1680,7 +1680,7 @@ to { transform: rotate(360deg); }
 }
 
 #tabelaEps .linha-ep {
-    grid-template-columns: 96px 62px minmax(0, 1fr) 88px 64px;
+    grid-template-columns: 96px 62px minmax(0, 1fr) minmax(0, 1fr) 88px 64px;
     border-bottom: 1px solid rgba(127, 127, 127, .12);
     display: grid;
     column-gap: 14px;
@@ -1691,7 +1691,7 @@ to { transform: rotate(360deg); }
 
 #tabelaEps .linha-ep.linha-ep-cab {
     display: grid;
-    grid-template-columns: 96px 62px minmax(0, 1fr) 88px 64px;
+    grid-template-columns: 96px 62px minmax(0, 1fr) minmax(0, 1fr) 88px 64px;
     column-gap: 14px;
     row-gap: 0;
     align-items: center;
@@ -1722,7 +1722,7 @@ to { transform: rotate(360deg); }
 #cabecalhoEps {
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: 96px 62px minmax(0, 1fr) 88px 64px;
+    grid-template-columns: 96px 62px minmax(0, 1fr) minmax(0, 1fr) 88px 64px;
     column-gap: 14px;
     align-items: center;
     width: 100%;
@@ -1837,7 +1837,9 @@ body {
 }
 
 .painel-filtros .filtros-topo {
+    display: flex;
     flex-direction: column;
+    min-height: 100%;
     align-items: stretch;
     margin: 0;
     padding: 0;
@@ -2089,7 +2091,7 @@ body {
 /* v7.13.0: Plataforma com largura fixa, junto das Ações; o espaço de
    sobra vai todo para o Título */
 #epsConteudo .linha-ep {
-    grid-template-columns: 64px minmax(0, 1fr) 104px 88px 120px 72px;
+    grid-template-columns: 22px 64px minmax(0, 1fr) minmax(0, 1fr) 104px 88px 120px 72px;
     display: grid;
     column-gap: 14px;
     align-items: center;
@@ -2100,7 +2102,7 @@ body {
 
 #epsConteudo .linha-ep.linha-ep-cab {
     display: grid;
-    grid-template-columns: 64px minmax(0, 1fr) 104px 88px 120px 72px;
+    grid-template-columns: 22px 64px minmax(0, 1fr) minmax(0, 1fr) 104px 88px 120px 72px;
     column-gap: 14px;
     align-items: center;
     padding: 9px 6px;
@@ -2755,5 +2757,6 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
     font-size: 10px;
     color: var(--texto-mudo);
     text-align: center;
-    padding: 8px 4px 0;
+    padding: 12px 4px 0;
+    margin-top: auto;
 }
