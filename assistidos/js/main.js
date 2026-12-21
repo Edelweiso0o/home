@@ -19,26 +19,13 @@
     var ROTULOS_TIPO = { filme: 'Filme', serie: 'Série', anime: 'Anime', desenho: 'Desenho', novela: 'Novela', documentario: 'Documentário' };
     var ROTULOS_STATUS = { assistindo: 'Assistindo', completo: 'Completo', pausado: 'Pausado', largado: 'Largado', quero_ver: 'Quero ver' };
 
-    // v7.40.0: login diário — a sessão salva só vale no dia em que
-    // logou; no primeiro acesso do dia seguinte, pede login de novo.
-    function hojeLocalISO() {
-        var d = new Date();
-        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
     var chaveEmMemoria = '';
-    try {
-        var sessaoSalva = JSON.parse(localStorage.getItem('assistidos.sessao') || 'null');
-        if (sessaoSalva && sessaoSalva.token && sessaoSalva.data === hojeLocalISO()) {
-            chaveEmMemoria = sessaoSalva.token;
-        } else {
-            localStorage.removeItem('assistidos.sessao');
-        }
-    } catch (e) {}
+    try { chaveEmMemoria = localStorage.getItem('assistidos.sessao') || ''; } catch (e) {}
     function obterChaveAPI() { return chaveEmMemoria; }
     function salvarChaveAPI(c) {
         chaveEmMemoria = String(c || '').trim();
         try {
-            if (chaveEmMemoria) localStorage.setItem('assistidos.sessao', JSON.stringify({ token: chaveEmMemoria, data: hojeLocalISO() }));
+            if (chaveEmMemoria) localStorage.setItem('assistidos.sessao', chaveEmMemoria);
             else localStorage.removeItem('assistidos.sessao');
         } catch (e) {}
     }
@@ -162,7 +149,6 @@
                     id: e.id, obraId: e.obraId, obraTitulo: e.obraTitulo,
                     temporada: e.temporada, episodio: e.episodio,
                     nome: e.nome || '',
-                    nomeOriginalEpisodio: e.nomeOriginalEpisodio || '',
                     duracaoMin: e.duracaoMin || e.minutos || 0,
                     minutos: e.duracaoMin || e.minutos || 0,
                     duracaoSeg: e.duracaoSeg || 0,
@@ -798,13 +784,10 @@
         // histórico: Data > T/Ep > Título > Duração > Ações
         // (Ano e Plataforma da obra aparecem uma só vez no separador da série)
         if (comObra) {
-            var tituloOriginalEp = e.nomeOriginalEpisodio || e.nome || '';
-            var tituloPtEp = e.nomeOriginalEpisodio ? (e.nome || '') : '';
             return '<div class="linha-ep">' +
                 '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
                 '<span class="mono ep-cod">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
-                '<span class="ep-nome">' + (tituloOriginalEp ? escaparHTML(tituloOriginalEp) : '<span class="fraco">sem título</span>') + '</span>' +
-                '<span class="ep-nome">' + (tituloPtEp ? escaparHTML(tituloPtEp) : '<span class="fraco">—</span>') + '</span>' +
+                '<span class="ep-nome">' + (e.nome ? escaparHTML(e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
                 '<span class="ep-min mono">' + escaparHTML(duracaoSegEp(e, t.obra) ? segParaHMS(duracaoSegEp(e, t.obra)) : '—') + '</span>' +
                 acoes +
             '</div>';
@@ -817,8 +800,7 @@
                     (epsSelecionados[e.id] ? ' checked' : '') + ' aria-label="Selecionar episódio">'
                 : '<span></span>') +
             '<span class="mono ep-cod">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
-            '<span class="ep-nome">' + ((e.nomeOriginalEpisodio || e.nome) ? escaparHTML(e.nomeOriginalEpisodio || e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
-            '<span class="ep-nome">' + (e.nomeOriginalEpisodio && e.nome ? escaparHTML(e.nome) : '<span class="fraco">—</span>') + '</span>' +
+            '<span class="ep-nome">' + (e.nome ? escaparHTML(e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
             '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
             '<span class="ep-min mono">' + escaparHTML(duracaoSegEp(e, t.obra) ? segParaHMS(duracaoSegEp(e, t.obra)) : '—') + '</span>' +
             '<span class="ep-plat">' + escaparHTML(e.plataforma || '—') + '</span>' +
@@ -1863,7 +1845,7 @@
 
         document.getElementById('epsTitulo').textContent = item.titulo;
         document.getElementById('epsSub').textContent =
-            epsUnicos(item) + (item.epTotal ? ' de ' + item.epTotal : '') + ' episódios · ' + fmtHoras(minutosObra(item)) + ' assistidas';
+            eps.length + (item.epTotal ? ' de ' + item.epTotal : '') + ' episódios · ' + fmtHoras(minutosObra(item)) + ' assistidas';
 
         // v7.19.0: sem botão Anotar; cabeçalho fixo e scrollbar só no
         // corpo da tabela.
@@ -1884,7 +1866,7 @@
             ? toolbarHTML +
               '<div class="linha-ep linha-ep-cab"><span>' +
               (modoEditarDatas ? '<input type="checkbox" id="chkTodosEps" title="Marcar todos"' + (qtdSel === eps.length && eps.length ? ' checked' : '') + '>' : '') +
-              '</span><span>T/E</span><span>Título original</span><span>Título em Português</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
+              '</span><span>T/E</span><span>Título</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
               '<div class="eps-corpo">' +
               eps.map(function (e) { return linhaEpHTML({ obra: item, ep: e }, false); }).join('') +
               '</div>'
@@ -2047,17 +2029,17 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.40.0';
-    var VERSAO_DATA = '2026-12-21T04:43:00-03:00';
+    var VERSAO = '7.40.1';
+    var VERSAO_DATA = '2026-12-21T04:59:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.40.1', data: '21/12/2026', topicos: [
+            'Rollback da v7.40.0 a pedido do dono.'
+        ] },
         { versao: '7.40.0', data: '21/12/2026', topicos: [
-            'Crédito das fontes na base do painel de filtros.',
-            'Histórico e modal de episódios com Título original e Título em Português.',
-            'Contagem do modal só com episódios únicos.',
-            'Login diário: primeiro acesso do dia pede usuário e senha.'
+            'Crédito na base, duas colunas de título, únicos e login diário (revertida).'
         ] },
         { versao: '7.39.0', data: '19/12/2026', topicos: [
             'Busca de título oficial PT-BR (TMDB, Wikipédia de reserva) para o script HBO.'
