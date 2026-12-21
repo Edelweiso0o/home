@@ -2064,12 +2064,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.43.2';
-    var VERSAO_DATA = '2026-12-21T05:50:00-03:00';
+    var VERSAO = '7.43.3';
+    var VERSAO_DATA = '2026-12-21T05:54:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.43.3', data: '21/12/2026', topicos: [
+            'Texto do cabeçalho do modal centralizado igual nos dois modos.'
+        ] },
         { versao: '7.43.2', data: '21/12/2026', topicos: [
             'Flick do editar datas: cabeçalho da tabela com altura travada.'
         ] },

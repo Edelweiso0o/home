@@ -2512,7 +2512,7 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 }
 #modalEps .modal-larga { max-width: 1040px; width: min(1040px, 96vw); }
 .ep-selecionar { width: 15px; height: 15px; accent-color: var(--acento); cursor: pointer; margin: 0; }
-#epsConteudo .linha-ep-cab { height: 34px; box-sizing: border-box; flex: 0 0 34px; }
+#epsConteudo .linha-ep-cab { height: 34px; box-sizing: border-box; flex: 0 0 34px; align-items: center; padding-top: 0; padding-bottom: 0; line-height: 1; }
 #chkTodosEps { width: 15px; height: 15px; margin: 0; vertical-align: middle; }
 .eps-toolbar {
     display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
