@@ -1848,6 +1848,7 @@
     }
 
     var epsSelecionados = {};
+    var moverDiasValor = -1;
     var modoEditarDatas = false;
 
     function desenharEps() {
@@ -1871,7 +1872,13 @@
         var toolbarHTML = modoEditarDatas
             ? '<div class="eps-toolbar">' +
                 '<span class="fraco eps-sel-info">' + (qtdSel ? qtdSel + ' selecionado' + (qtdSel > 1 ? 's' : '') : 'Selecione os episódios') + '</span>' +
-                '<label>Mover <input type="text" inputmode="numeric" maxlength="2" id="moverDias" value="-1"> dias</label>' +
+                '<span class="eps-toolbar-espaco"></span>' +
+                '<span>Mover</span>' +
+                '<span class="stepper-dias">' +
+                '<button type="button" class="stepper-menos" id="btnMoverMenos" aria-label="Diminuir dias">−</button>' +
+                '<input type="text" inputmode="numeric" maxlength="2" id="moverDias" value="' + moverDiasValor + '">' +
+                '<button type="button" class="stepper-mais" id="btnMoverMais" aria-label="Aumentar dias">+</button>' +
+                '</span><span>dias</span>' +
                 '<button type="button" class="btn btn-check btn-mini" id="btnPreviaMover"' + (qtdSel ? '' : ' disabled') + '>Ver prévia</button>' +
                 '<button type="button" class="btn btn-ghost btn-mini" id="btnSairEditarDatas">Cancelar</button>' +
               '</div>'
@@ -1928,7 +1935,17 @@
             var v = campoMoverDias.value.replace(/[^0-9-]/g, '');
             var sinal = v.charAt(0) === '-' ? '-' : '';
             campoMoverDias.value = sinal + v.replace(/-/g, '').slice(0, 1);
+            moverDiasValor = parseInt(campoMoverDias.value, 10) || 0;
         });
+        function ajustarMoverDias(delta) {
+            moverDiasValor = Math.max(-9, Math.min(9, (moverDiasValor || 0) + delta));
+            if (moverDiasValor === 0) moverDiasValor = delta > 0 ? 1 : -1;
+            if (campoMoverDias) campoMoverDias.value = moverDiasValor;
+        }
+        var btnMenos = document.getElementById('btnMoverMenos');
+        if (btnMenos) btnMenos.addEventListener('click', function () { ajustarMoverDias(-1); });
+        var btnMais = document.getElementById('btnMoverMais');
+        if (btnMais) btnMais.addEventListener('click', function () { ajustarMoverDias(1); });
         var btnPrevia = document.getElementById('btnPreviaMover');
         if (btnPrevia) btnPrevia.addEventListener('click', function () {
             var dias = parseInt(document.getElementById('moverDias').value, 10) || 0;
@@ -2047,12 +2064,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.42.1';
-    var VERSAO_DATA = '2026-12-21T05:36:00-03:00';
+    var VERSAO = '7.43.0';
+    var VERSAO_DATA = '2026-12-21T05:44:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.43.0', data: '21/12/2026', topicos: [
+            'Editar datas sem flick: barra com altura fixa e stepper − vermelho / + verde.'
+        ] },
         { versao: '7.42.1', data: '21/12/2026', topicos: [
             'Data na primeira coluna do modal de episódios.'
         ] },
