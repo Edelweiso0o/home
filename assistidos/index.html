@@ -446,6 +446,28 @@
         </div>
     </div>
 
+    <!-- ============ Modal: prévia atualizar títulos (v7.45.0) ============ -->
+    <div class="modal-overlay" id="modalPreviaTitulos" hidden>
+        <div class="modal modal-previa-titulos" role="dialog" aria-modal="true" aria-labelledby="previaTitulosTitulo">
+            <div class="modal-header">
+                <div>
+                    <h2 id="previaTitulosTitulo">Atualizar títulos</h2>
+                    <p class="modal-sub" id="previaTitulosSub"></p>
+                </div>
+                <button type="button" class="btn-icon" id="btnFecharPreviaTitulos" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body modal-body-1">
+                <div id="previaTitulosConteudo"></div>
+            </div>
+            <div class="versoes-rodape">
+                <button type="button" class="btn btn-ghost" id="btnCancelarPreviaTitulos">Cancelar</button>
+                <button type="button" class="btn btn-check" id="btnConfirmarPreviaTitulos">Aplicar e salvar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ============ Modal: confirmação (v7.35.1) ============ -->
     <div class="modal-overlay modal-confirmar-overlay" id="modalConfirmar" hidden>
         <div class="modal modal-confirmar" role="dialog" aria-modal="true" aria-labelledby="confirmarTitulo">

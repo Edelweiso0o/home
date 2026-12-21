@@ -142,6 +142,7 @@
         return {
             id: o.id,
             titulo: o.titulo,
+            tituloOriginal: o.tituloOriginal || '',
             tipo: o.tipo,
             status: o.status,
             temporada: o.temporada || 1,
@@ -1876,6 +1877,8 @@
             : '<div class="eps-toolbar">' +
                 '<button type="button" class="btn btn-ghost btn-mini" id="btnEditarDatas">' +
                 '<i class="fa-solid fa-calendar-days"></i> Editar datas</button>' +
+                '<button type="button" class="btn btn-ghost btn-mini" id="btnAtualizarTitulos">' +
+                '<i class="fa-solid fa-language"></i> Atualizar títulos</button>' +
               '</div>';
 
         var listaHTML = eps.length
@@ -1910,6 +1913,8 @@
                 desenharEps();
             });
         }
+        var btnTitulos = document.getElementById('btnAtualizarTitulos');
+        if (btnTitulos) btnTitulos.addEventListener('click', function () { buscarTitulosObra(item, eps, btnTitulos); });
         var btnEditar = document.getElementById('btnEditarDatas');
         if (btnEditar) btnEditar.addEventListener('click', function () {
             modoEditarDatas = true;
@@ -1943,6 +1948,99 @@
             if (!dias) { avisar('Informe quantos dias mover (ex.: -1).', true); return; }
             abrirPreviaDatas(item, eps, dias);
         });
+    }
+
+    // ---- atualizar títulos pelo site (v7.45.0) ----
+    var elModalPreviaTitulos = document.getElementById('modalPreviaTitulos');
+    var previaTitulosAtual = null;
+
+    function fecharPreviaTitulos() { elModalPreviaTitulos.hidden = true; previaTitulosAtual = null; }
+    document.getElementById('btnFecharPreviaTitulos').addEventListener('click', fecharPreviaTitulos);
+    document.getElementById('btnCancelarPreviaTitulos').addEventListener('click', fecharPreviaTitulos);
+    document.getElementById('btnConfirmarPreviaTitulos').addEventListener('click', function () {
+        if (!previaTitulosAtual) return;
+        var marcados = previaTitulosAtual.filter(function (t) {
+            var chk = document.querySelector('.previa-titulo-chk[data-ep="' + t.id + '"]');
+            return chk && chk.checked;
+        });
+        if (!marcados.length) { avisar('Nenhum título marcado para aplicar.', true); return; }
+        var btn = this;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Salvando...';
+        reqAPI('POST', { acao: 'atualizarTitulos', itens: marcados }).then(function (resp) {
+            aposPOST(resp);
+            fecharPreviaTitulos();
+            desenharEps();
+            avisar('Títulos atualizados e salvos na planilha.');
+        }).catch(function (err) {
+            avisar('Não foi possível salvar os títulos.', true);
+        }).finally(function () {
+            btn.disabled = false;
+            btn.textContent = 'Aplicar e salvar';
+        });
+    });
+
+    function buscarTitulosObra(item, eps, btn) {
+        var unicos = {};
+        eps.forEach(function (e) { unicos['T' + e.temporada + 'E' + e.episodio] = e; });
+        var lista = Object.keys(unicos).map(function (k) { return unicos[k]; })
+            .sort(function (a, b) { return (a.temporada - b.temporada) || (a.episodio - b.episodio); });
+        var ano = parseInt(String(item.ano || '').slice(0, 4), 10) || null;
+        var resultados = [];
+        var i = 0;
+        btn.disabled = true;
+        function proximo() {
+            if (i >= lista.length) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-language"></i> Atualizar títulos';
+                abrirPreviaTitulos(item, resultados);
+                return;
+            }
+            var e = lista[i++];
+            btn.innerHTML = '<span class="spinner"></span> Buscando ' + i + ' de ' + lista.length + '...';
+            var originalAtual = e.nomeOriginalEpisodio || e.nome || '';
+            reqAPI('POST', {
+                acao: 'tituloPtBr', tipo: item.tipo,
+                tituloOriginal: item.tituloOriginal || item.titulo,
+                tituloMax: item.titulo, ano: ano,
+                temporada: e.temporada, episodio: e.episodio,
+                nomeOriginalEpisodio: originalAtual
+            }).then(function (resp) {
+                var novoPt = resp && resp.tituloEpisodioPtBr ? resp.tituloEpisodioPtBr : '';
+                var atualPt = e.nomeOriginalEpisodio ? (e.nome || '') : '';
+                if (novoPt && (novoPt !== atualPt || !e.nomeOriginalEpisodio)) {
+                    resultados.push({
+                        id: e.id, temporada: e.temporada, episodio: e.episodio,
+                        atual: atualPt, nome: novoPt,
+                        nomeOriginalEpisodio: originalAtual, fonte: resp.fonteEpisodio || ''
+                    });
+                }
+            }).catch(function () {}).finally(proximo);
+        }
+        proximo();
+    }
+
+    function abrirPreviaTitulos(item, resultados) {
+        if (!resultados.length) {
+            avisar('Nenhum título novo encontrado (ou já estão todos atualizados).');
+            return;
+        }
+        previaTitulosAtual = resultados;
+        document.getElementById('previaTitulosSub').textContent =
+            item.titulo + ' · ' + resultados.length + ' título(s) com alteração — desmarque o que não quer aplicar';
+        document.getElementById('previaTitulosConteudo').innerHTML =
+            '<div class="previa-tabela">' +
+            '<div class="previa-linha previa-cab"><span></span><span>Episódio</span><span>Título atual</span><span></span><span>Título novo</span></div>' +
+            resultados.map(function (t) {
+                return '<div class="previa-linha">' +
+                    '<input type="checkbox" class="previa-titulo-chk" data-ep="' + escaparHTML(t.id) + '" checked>' +
+                    '<span class="mono">T' + t.temporada + 'E' + t.episodio + '</span>' +
+                    '<span>' + (t.atual ? escaparHTML(t.atual) : '<span class="fraco">—</span>') + '</span>' +
+                    '<span class="previa-seta">→</span>' +
+                    '<span class="previa-nova">' + escaparHTML(t.nome) + '</span>' +
+                '</div>';
+            }).join('') + '</div>';
+        elModalPreviaTitulos.hidden = false;
     }
 
     // ---- modal de prévia: mover datas (v7.33.0) ----
@@ -2055,12 +2153,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.44.0';
-    var VERSAO_DATA = '2026-12-21T06:53:00-03:00';
+    var VERSAO = '7.45.0';
+    var VERSAO_DATA = '2026-12-21T07:00:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.45.0', data: '21/12/2026', topicos: [
+            'Atualizar títulos pelo site: busca TMDB/Wikipédia pra todos, prévia com checkbox.'
+        ] },
         { versao: '7.44.0', data: '21/12/2026', topicos: [
             'Fora a linha Assistindo agora; horas do resumo em 33h 37min.'
         ] },

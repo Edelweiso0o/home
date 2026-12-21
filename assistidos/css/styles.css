@@ -2617,3 +2617,11 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
     padding: 12px 4px 0;
     margin-top: auto;
 }
+
+/* v7.45.0: prévia atualizar títulos */
+#modalPreviaTitulos { z-index: 999; }
+.modal-previa-titulos { max-width: 760px; width: min(760px, 96vw); }
+#previaTitulosConteudo .previa-linha {
+    grid-template-columns: 22px 64px minmax(0, 1fr) 24px minmax(0, 1fr);
+}
+#previaTitulosConteudo .previa-titulo-chk { width: 15px; height: 15px; margin: 0; accent-color: var(--acento); cursor: pointer; }

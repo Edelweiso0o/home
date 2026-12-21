@@ -1074,6 +1074,23 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: 'success', episodio: epLimpo, obra: obra ? obraParaTela(obra, epsDepois, mapaTemporadas) : null, resumo: resumoDe(obras, epsDepois) });
     }
 
+    // v7.45.0 — atualizar títulos de vários episódios de uma vez
+    if (acao === 'atualizarTitulos') {
+      const itens = Array.isArray(dados.itens) ? dados.itens : [];
+      if (!itens.length) return res.status(400).json({ status: 'error', message: 'Nenhum título para atualizar.' });
+      let atualizados = 0;
+      for (const item of itens) {
+        const ep = eps.find(e => e.id === String(item.id));
+        if (!ep) continue;
+        if (item.nome !== undefined) ep.nome = texto(item.nome);
+        if (item.nomeOriginalEpisodio !== undefined) ep.nomeOriginalEpisodio = texto(item.nomeOriginalEpisodio);
+        await gravarLinhaPorId(sheets, spreadsheetId, ABA_EPS, ep.id, linhaEpisodio(ep));
+        atualizados++;
+      }
+      const obra = obras.find(o => o.id === (eps.find(e => e.id === String(itens[0].id)) || {}).obraId);
+      return res.status(200).json({ status: 'success', atualizados, obra: obra ? obraParaTela(obra, eps, mapaTemporadas) : null, resumo: resumoDe(obras, eps) });
+    }
+
     // ---- desmarcar um episódio ----
     // v7.32.0 — mover a data de vários episódios de uma vez (dias +/−)
     if (acao === 'moverDatas') {
