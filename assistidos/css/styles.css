@@ -617,92 +617,17 @@ from { opacity: 0; transform: translate(-50%, 10px); }
     color: var(--acento, #a855f7);
 }
 
-.modal-chave {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, .75);
-    backdrop-filter: blur(4px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 100;
-    padding: 16px;
-}
 
-.modal-chave[hidden] {
-    display: none;
-}
 
-.modal-chave form {
-    background: #17112d;
-    border: 1px solid #4b2d7f;
-    border-radius: 16px;
-    padding: 24px;
-    width: 100%;
-    max-width: 340px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
 
-.modal-chave h3 {
-    margin: 0 0 4px;
-    font-size: .95rem;
-    color: #fff;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-}
 
-.modal-chave h3 i {
-    color: #a855f7;
-    margin-right: 6px;
-}
 
-.modal-chave p {
-    margin: 0;
-    font-size: .78rem;
-    color: #c4b5fd;
-}
 
-.modal-chave label {
-    font-size: .7rem;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-    color: #a855f7;
-}
 
-.modal-chave input {
-    background: #090614;
-    border: 1px solid #4b2d7f;
-    border-radius: 10px;
-    padding: 9px 12px;
-    color: #fff;
-    font-size: .9rem;
-}
 
-.modal-chave input:focus {
-    outline: none;
-    border-color: #a855f7;
-}
 
-.modal-chave #erroChave {
-    color: #f87171;
-}
 
-.modal-chave button {
-    background: #7c3aed;
-    border: 0;
-    border-radius: 10px;
-    padding: 10px;
-    color: #fff;
-    font-weight: 700;
-    cursor: pointer;
-    margin-top: 4px;
-}
 
-.modal-chave button:hover {
-    background: #9333ea;
-}
 
 .card-acoes-rapidas {
     /* v7.5.0: sem quebra de linha — os botões têm largura fixa e o
@@ -929,12 +854,6 @@ from { opacity: 0; transform: translate(-50%, 10px); }
     display: none;
 }
 
-.acoes-modal-linha {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 14px;
-    flex-wrap: wrap;
-}
 
 .acoes-modal {
     display: flex;
@@ -2095,7 +2014,6 @@ body {
 /* v7.13.0: Plataforma com largura fixa, junto das Ações; o espaço de
    sobra vai todo para o Título */
 #epsConteudo .linha-ep {
-    grid-template-columns: 22px 64px minmax(0, 1fr) minmax(0, 1fr) 104px 88px 120px 72px;
     display: grid;
     column-gap: 14px;
     align-items: center;
@@ -2106,7 +2024,6 @@ body {
 
 #epsConteudo .linha-ep.linha-ep-cab {
     display: grid;
-    grid-template-columns: 22px 64px minmax(0, 1fr) minmax(0, 1fr) 104px 88px 120px 72px;
     column-gap: 14px;
     align-items: center;
     padding: 9px 6px;
@@ -2432,87 +2349,12 @@ body {
 
 /* v7.21.0: modal da meta diária */
 .modal-meta-diaria { max-width: 640px; width: min(640px, 96vw); }
-.meta-hoje { margin-bottom: 14px; }
-.meta-grade {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 10px;
-}
-.meta-bloco {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    background: var(--card);
-}
-.meta-rotulo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-mudo); }
-.meta-valor { font-size: 18px; font-weight: 700; color: var(--texto); }
-.meta-detalhe { font-size: 12px; color: var(--texto-fraco); }
-.meta-legenda { font-size: 12px; color: var(--texto-fraco); margin: 14px 0 8px; }
-.meta-bolinhas { display: flex; flex-wrap: wrap; gap: 5px; }
-.bolinha {
-    display: inline-block;
-    width: 12px; height: 12px;
-    border-radius: 50%;
-    vertical-align: -1px;
-}
-.bolinha-meta { background: #4ade80; }
-.bolinha-parcial { background: #facc15; }
-.bolinha-zero { background: var(--border-forte); }
 
 /* v7.23.0: modal da meta em lista, sem cards */
-.meta-lista { display: flex; flex-direction: column; }
-.meta-linha {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 9px 2px;
-    border-bottom: 1px solid var(--border);
-}
-.meta-linha:last-child { border-bottom: 0; }
-.meta-linha .meta-rotulo { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--texto-fraco); }
-.meta-linha .meta-valor { font-size: 15px; font-weight: 700; text-align: right; white-space: nowrap; }
-.meta-linha .meta-detalhe { font-size: 12px; font-weight: 400; }
 
 /* v7.25.0: modal da meta em cards limpos, hoje em bolinhas */
-.meta-cards {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-}
-.meta-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 14px 10px;
-    background: var(--card);
-    text-align: center;
-    min-height: 84px;
-    box-sizing: border-box;
-}
-.meta-card .meta-rotulo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-mudo); }
-.meta-card .meta-valor { font-size: 17px; font-weight: 700; color: var(--texto); }
-.meta-card .meta-detalhe { font-size: 12px; color: var(--texto-fraco); }
-.meta-pips { display: flex; align-items: center; gap: 6px; min-height: 17px; }
-.pip {
-    width: 14px; height: 14px;
-    border-radius: 50%;
-    border: 2px solid var(--border-forte);
-    box-sizing: border-box;
-}
-.pip-cheio { background: #4ade80; border-color: #4ade80; }
-.meta-extra { font-size: 13px; font-weight: 700; color: #4ade80; }
 
 /* v7.26.0: meta diária em calendário tipo agenda */
-.meta-resumo { font-size: 13px; color: var(--texto-fraco); margin: 0 0 12px; text-align: center; }
-.meta-resumo b { color: var(--texto); }
 .cal-topo {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 8px;
@@ -2536,9 +2378,6 @@ body {
     color: var(--texto-fraco);
 }
 .cal-vazio { background: transparent; }
-.cal-meta { background: rgba(74, 222, 128, .22); color: #4ade80; font-weight: 700; }
-.cal-parcial { background: rgba(250, 204, 21, .18); color: #facc15; font-weight: 700; }
-.cal-zero { color: var(--texto-mudo); }
 .cal-fora { opacity: .35; }
 .cal-hoje { outline: 2px solid var(--acento); outline-offset: -2px; }
 
@@ -2580,13 +2419,6 @@ body {
 }
 
 /* v7.28.0: controle por temporada no modal de episódios */
-.temp-resumo {
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 12px;
-    margin-bottom: 12px;
-    background: var(--card);
-}
 .temp-titulo { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--texto); }
 .temp-linha {
     display: grid;
@@ -2688,8 +2520,6 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
     width: 58px; background: var(--card); color: var(--texto);
     border: 1px solid var(--border); border-radius: 8px; padding: 5px 7px;
 }
-.eps-previa { color: var(--texto-fraco); font-size: 12px; flex-basis: 100%; }
-.eps-previa:empty { display: none; }
 
 /* v7.33.0: modal de prévia mover datas */
 .modal-previa-datas { max-width: 520px; width: min(520px, 96vw); }
