@@ -688,6 +688,17 @@ async function tituloPtTmdb(dados) {
         '/translations?api_key=' + encodeURIComponent(chave));
       const br = (trad.translations || []).find(t => t.iso_639_1 === 'pt' && t.iso_3166_1 === 'BR');
       tituloEpisodio = tituloPtValido(br && br.data && br.data.name, texto(dados.nomeOriginalEpisodio));
+      // TMDB às vezes traz nome de pessoa (diretor/convidado) como título
+      // PT-BR — ex.: The Office T3E6 veio "Miguel Arteta". Se o título
+      // bate com alguém dos créditos do episódio, descarta e cai pra Wikipédia.
+      if (tituloEpisodio) {
+        try {
+          const ep = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '/episode/' + episodio +
+            '?api_key=' + encodeURIComponent(chave));
+          const pessoas = [...(ep.crew || []), ...(ep.guest_stars || [])].map(p => normalizarTituloBusca(p.name));
+          if (pessoas.includes(normalizarTituloBusca(tituloEpisodio))) tituloEpisodio = '';
+        } catch (e) { /* mantém o título */ }
+      }
     } catch (e) { /* sem título PT-BR do episódio no TMDB */ }
   }
   return { tituloSerie, tituloEpisodio };

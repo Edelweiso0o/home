@@ -2165,12 +2165,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.45.3';
-    var VERSAO_DATA = '2026-12-21T07:16:00-03:00';
+    var VERSAO = '7.45.4';
+    var VERSAO_DATA = '2026-12-21T15:27:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.45.4', data: '21/12/2026', topicos: [
+            'Título PT que é nome de pessoa dos créditos é descartado.'
+        ] },
         { versao: '7.45.3', data: '21/12/2026', topicos: [
             'Busca no TMDB em pt-BR pra casar pelo nome em português.'
         ] },
