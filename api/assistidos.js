@@ -650,7 +650,7 @@ async function tituloPtTmdb(dados) {
   if (!original) return null;
   const ano = inteiro(String(dados.ano || '').slice(0, 4));
   const busca = await buscarJSON(base + '/search/' + (ehFilme ? 'movie' : 'tv') +
-    '?api_key=' + encodeURIComponent(chave) + '&query=' + encodeURIComponent(original) +
+    '?api_key=' + encodeURIComponent(chave) + '&language=pt-BR&query=' + encodeURIComponent(original) +
     (ano ? (ehFilme ? '&year=' : '&first_air_date_year=') + ano : ''));
   const candidatos = (busca.results || []).filter(r => {
     const nomeOriginal = ehFilme ? r.original_title : r.original_name;
