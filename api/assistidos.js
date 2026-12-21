@@ -654,7 +654,12 @@ async function tituloPtTmdb(dados) {
     (ano ? (ehFilme ? '&year=' : '&first_air_date_year=') + ano : ''));
   const candidatos = (busca.results || []).filter(r => {
     const nomeOriginal = ehFilme ? r.original_title : r.original_name;
-    if (normalizarTituloBusca(nomeOriginal) !== normalizarTituloBusca(original)) return false;
+    const nomeLocalizado = ehFilme ? r.title : r.name;
+    // aceita casar pelo título original OU pelo localizado (obra antiga
+    // pode não ter Título Original salvo, só o em português)
+    if (normalizarTituloBusca(nomeOriginal) !== normalizarTituloBusca(original) &&
+        normalizarTituloBusca(nomeLocalizado) !== normalizarTituloBusca(original) &&
+        normalizarTituloBusca(nomeLocalizado) !== normalizarTituloBusca(texto(dados.tituloMax))) return false;
     if (!ano) return true;
     const estreia = ehFilme ? r.release_date : r.first_air_date;
     return inteiro(String(estreia || '').slice(0, 4)) === ano;
