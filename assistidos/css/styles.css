@@ -1805,6 +1805,9 @@ body {
     padding: 20px 16px;
     overflow-y: auto;
     scrollbar-width: thin;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
 }
 
 .painel-filtros::-webkit-scrollbar {
@@ -1839,7 +1842,8 @@ body {
 .painel-filtros .filtros-topo {
     display: flex;
     flex-direction: column;
-    min-height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
     align-items: stretch;
     margin: 0;
     padding: 0;

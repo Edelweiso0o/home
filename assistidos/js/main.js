@@ -2047,12 +2047,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.41.0';
-    var VERSAO_DATA = '2026-12-21T05:24:00-03:00';
+    var VERSAO = '7.41.1';
+    var VERSAO_DATA = '2026-12-21T05:29:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.41.1', data: '21/12/2026', topicos: [
+            'Crédito na base sem criar rolagem no painel de filtros.'
+        ] },
         { versao: '7.41.0', data: '21/12/2026', topicos: [
             'Crédito das fontes na base do painel de filtros.',
             'Histórico e modal de episódios com Título original e Título em Português.',
