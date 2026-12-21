@@ -2505,10 +2505,10 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 /* v7.32.0: mover datas em lote no modal de episódios.
    v7.41.0: duas colunas de título — esta regra é a última e manda. */
 #epsConteudo .linha-ep {
-    grid-template-columns: 22px 64px minmax(0, 1fr) minmax(0, 1fr) 104px 88px 120px 72px;
+    grid-template-columns: 22px 104px 64px minmax(0, 1fr) minmax(0, 1fr) 88px 120px 72px;
 }
 #epsConteudo .linha-ep.linha-ep-cab {
-    grid-template-columns: 22px 64px minmax(0, 1fr) minmax(0, 1fr) 104px 88px 120px 72px;
+    grid-template-columns: 22px 104px 64px minmax(0, 1fr) minmax(0, 1fr) 88px 120px 72px;
 }
 #modalEps .modal-larga { max-width: 1040px; width: min(1040px, 96vw); }
 .ep-selecionar { width: 15px; height: 15px; accent-color: var(--acento); cursor: pointer; }

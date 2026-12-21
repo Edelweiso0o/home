@@ -810,16 +810,16 @@
             '</div>';
         }
 
-        // modal de episódios de uma obra: [x] T/E > Título > Data > Duração > Plataforma > Ações
+        // modal de episódios: [x] Data > T/E > Títulos > Duração > Plataforma > Ações
         return '<div class="linha-ep">' +
             (modoEditarDatas
                 ? '<input type="checkbox" class="ep-selecionar" data-ep="' + escaparHTML(e.id) + '"' +
                     (epsSelecionados[e.id] ? ' checked' : '') + ' aria-label="Selecionar episódio">'
                 : '<span></span>') +
+            '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
             '<span class="mono ep-cod">T' + escaparHTML(e.temporada) + 'E' + escaparHTML(e.episodio) + '</span>' +
             '<span class="ep-nome">' + ((e.nomeOriginalEpisodio || e.nome) ? escaparHTML(e.nomeOriginalEpisodio || e.nome) : '<span class="fraco">sem título</span>') + '</span>' +
             '<span class="ep-nome">' + (e.nomeOriginalEpisodio && e.nome ? escaparHTML(e.nome) : '<span class="fraco">—</span>') + '</span>' +
-            '<span class="ep-data mono">' + escaparHTML(dataBR(e.data)) + '</span>' +
             '<span class="ep-min mono">' + escaparHTML(duracaoSegEp(e, t.obra) ? segParaHMS(duracaoSegEp(e, t.obra)) : '—') + '</span>' +
             '<span class="ep-plat">' + escaparHTML(e.plataforma || '—') + '</span>' +
             acoes +
@@ -1884,7 +1884,7 @@
             ? toolbarHTML +
               '<div class="linha-ep linha-ep-cab"><span>' +
               (modoEditarDatas ? '<input type="checkbox" id="chkTodosEps" title="Marcar todos"' + (qtdSel === eps.length && eps.length ? ' checked' : '') + '>' : '') +
-              '</span><span>T/E</span><span>Título original</span><span>Título em Português</span><span>Data</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
+              '</span><span>Data</span><span>T/E</span><span>Título original</span><span>Título em Português</span><span>Duração</span><span>Plataforma</span><span>Ações</span></div>' +
               '<div class="eps-corpo">' +
               eps.map(function (e) { return linhaEpHTML({ obra: item, ep: e }, false); }).join('') +
               '</div>'
@@ -2047,12 +2047,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.42.0';
-    var VERSAO_DATA = '2026-12-21T05:33:00-03:00';
+    var VERSAO = '7.42.1';
+    var VERSAO_DATA = '2026-12-21T05:36:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.42.1', data: '21/12/2026', topicos: [
+            'Data na primeira coluna do modal de episódios.'
+        ] },
         { versao: '7.42.0', data: '21/12/2026', topicos: [
             'Limpeza do CSS: fora regras mortas de versões antigas, sem mudança visual.'
         ] },
