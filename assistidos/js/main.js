@@ -2020,11 +2020,16 @@
             }).then(function (resp) {
                 var novoPt = resp && resp.tituloEpisodioPtBr ? padronizarTitulo(resp.tituloEpisodioPtBr) : '';
                 var atualPt = e.nomeOriginalEpisodio ? (e.nome || '') : '';
-                if (novoPt && (novoPt !== atualPt || !e.nomeOriginalEpisodio)) {
+                var novoOriginal = resp && resp.nomeOriginalEpisodio ? resp.nomeOriginalEpisodio : originalAtual;
+                // sem fonte e com PT salvo: oferece limpar (ex.: Miguel Arteta)
+                var limpar = !novoPt && !!atualPt;
+                if ((novoPt && (novoPt !== atualPt || !e.nomeOriginalEpisodio)) ||
+                    limpar || novoOriginal !== originalAtual) {
                     resultados.push({
                         id: e.id, temporada: e.temporada, episodio: e.episodio,
-                        atual: atualPt, nome: novoPt,
-                        nomeOriginalEpisodio: originalAtual, fonte: resp.fonteEpisodio || ''
+                        atual: atualPt, nome: limpar ? '' : (novoPt || atualPt),
+                        limpar: limpar,
+                        nomeOriginalEpisodio: novoOriginal, fonte: resp.fonteEpisodio || ''
                     });
                 }
             }).catch(function () {}).finally(proximo);
@@ -2049,7 +2054,7 @@
                     '<span class="mono">T' + t.temporada + 'E' + t.episodio + '</span>' +
                     '<span>' + (t.atual ? escaparHTML(t.atual) : '<span class="fraco">—</span>') + '</span>' +
                     '<span class="previa-seta">→</span>' +
-                    '<span class="previa-nova">' + escaparHTML(t.nome) + '</span>' +
+                    '<span class="previa-nova">' + (t.limpar ? '<span class="fraco">limpar título</span>' : escaparHTML(t.nome)) + '</span>' +
                 '</div>';
             }).join('') + '</div>';
         elModalPreviaTitulos.hidden = false;
@@ -2165,12 +2170,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.45.4';
-    var VERSAO_DATA = '2026-12-21T15:27:00-03:00';
+    var VERSAO = '7.46.0';
+    var VERSAO_DATA = '2026-12-21T15:36:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.46.0', data: '21/12/2026', topicos: [
+            'Atualizar títulos também limpa PT sem fonte e corrige o título original.'
+        ] },
         { versao: '7.45.4', data: '21/12/2026', topicos: [
             'Título PT que é nome de pessoa dos créditos é descartado.'
         ] },

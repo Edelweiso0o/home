@@ -667,7 +667,7 @@ async function tituloPtTmdb(dados) {
   if (candidatos.length !== 1) return null;
   const id = candidatos[0].id;
   const tipoTmdb = ehFilme ? 'movie' : 'tv';
-  let tituloSerie = '', tituloEpisodio = '';
+  let tituloSerie = '', tituloEpisodio = '', nomeOriginalEpisodio = '';
   try {
     const trad = await buscarJSON(base + '/' + tipoTmdb + '/' + id + '/translations?api_key=' + encodeURIComponent(chave));
     const br = (trad.translations || []).find(t => t.iso_639_1 === 'pt' && t.iso_3166_1 === 'BR');
@@ -691,17 +691,18 @@ async function tituloPtTmdb(dados) {
       // TMDB às vezes traz nome de pessoa (diretor/convidado) como título
       // PT-BR — ex.: The Office T3E6 veio "Miguel Arteta". Se o título
       // bate com alguém dos créditos do episódio, descarta e cai pra Wikipédia.
-      if (tituloEpisodio) {
-        try {
-          const ep = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '/episode/' + episodio +
-            '?api_key=' + encodeURIComponent(chave));
+      try {
+        const ep = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '/episode/' + episodio +
+          '?api_key=' + encodeURIComponent(chave));
+        nomeOriginalEpisodio = texto(ep.name);
+        if (tituloEpisodio) {
           const pessoas = [...(ep.crew || []), ...(ep.guest_stars || [])].map(p => normalizarTituloBusca(p.name));
           if (pessoas.includes(normalizarTituloBusca(tituloEpisodio))) tituloEpisodio = '';
-        } catch (e) { /* mantém o título */ }
-      }
+        }
+      } catch (e) { /* mantém o título */ }
     } catch (e) { /* sem título PT-BR do episódio no TMDB */ }
   }
-  return { tituloSerie, tituloEpisodio };
+  return { tituloSerie, tituloEpisodio, nomeOriginalEpisodio };
 }
 function limparWikitexto(t) {
   return texto(t).replace(/<ref[^>]*>.*?<\/ref>/gi, '').replace(/<[^>]+>/g, '')
@@ -743,12 +744,13 @@ async function tituloPtWikipedia(dados) {
   return null;
 }
 async function buscarTituloPtBr(dados) {
-  let serie = '', episodio = '', fonteSerie = null, fonteEpisodio = null;
+  let serie = '', episodio = '', fonteSerie = null, fonteEpisodio = null, nomeOriginalEpisodio = '';
   try {
     const tmdb = await tituloPtTmdb(dados);
     if (tmdb) {
       if (tmdb.tituloSerie) { serie = tmdb.tituloSerie; fonteSerie = 'tmdb'; }
       if (tmdb.tituloEpisodio) { episodio = tmdb.tituloEpisodio; fonteEpisodio = 'tmdb'; }
+      if (tmdb.nomeOriginalEpisodio) nomeOriginalEpisodio = tmdb.nomeOriginalEpisodio;
     }
   } catch (e) { /* TMDB falhou: tenta Wikipédia */ }
   if (!episodio) {
@@ -760,6 +762,7 @@ async function buscarTituloPtBr(dados) {
   return {
     tituloSeriePtBr: serie || null,
     tituloEpisodioPtBr: episodio || null,
+    nomeOriginalEpisodio: nomeOriginalEpisodio || null,
     fonteSerie, fonteEpisodio,
   };
 }
