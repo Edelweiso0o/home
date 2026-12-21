@@ -1950,6 +1950,18 @@
         });
     }
 
+    // Padroniza título: palavras de ligação em minúscula (exceto a primeira)
+    function padronizarTitulo(titulo) {
+        var ligacoes = { de:1, do:1, da:1, dos:1, das:1, em:1, no:1, na:1, nos:1, nas:1,
+            e:1, a:1, o:1, as:1, os:1, um:1, uma:1, uns:1, umas:1, ao:1, aos:1, 'à':1, 'às':1,
+            pelo:1, pela:1, pelos:1, pelas:1, com:1, sem:1, por:1, para:1, que:1 };
+        return String(titulo || '').split(/\s+/).map(function (palavra, i) {
+            if (i === 0) return palavra;
+            var limpa = palavra.toLowerCase().replace(/[.,;:!?]+$/, '');
+            return ligacoes[limpa] ? palavra.toLowerCase() : palavra;
+        }).join(' ');
+    }
+
     // ---- atualizar títulos pelo site (v7.45.0) ----
     var elModalPreviaTitulos = document.getElementById('modalPreviaTitulos');
     var previaTitulosAtual = null;
@@ -2006,7 +2018,7 @@
                 temporada: e.temporada, episodio: e.episodio,
                 nomeOriginalEpisodio: originalAtual
             }).then(function (resp) {
-                var novoPt = resp && resp.tituloEpisodioPtBr ? resp.tituloEpisodioPtBr : '';
+                var novoPt = resp && resp.tituloEpisodioPtBr ? padronizarTitulo(resp.tituloEpisodioPtBr) : '';
                 var atualPt = e.nomeOriginalEpisodio ? (e.nome || '') : '';
                 if (novoPt && (novoPt !== atualPt || !e.nomeOriginalEpisodio)) {
                     resultados.push({
@@ -2153,12 +2165,16 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.45.0';
-    var VERSAO_DATA = '2026-12-21T07:00:00-03:00';
+    var VERSAO = '7.45.1';
+    var VERSAO_DATA = '2026-12-21T07:05:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.45.1', data: '21/12/2026', topicos: [
+            'Títulos padronizados: palavras de ligação em minúscula.',
+            'Botões do rodapé dos modais com espaçamento.'
+        ] },
         { versao: '7.45.0', data: '21/12/2026', topicos: [
             'Atualizar títulos pelo site: busca TMDB/Wikipédia pra todos, prévia com checkbox.'
         ] },
