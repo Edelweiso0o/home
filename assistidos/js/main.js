@@ -1978,7 +1978,7 @@
         if (!marcados.length) { avisar('Nenhum título marcado para aplicar.', true); return; }
         var btn = this;
         btn.disabled = true;
-        btn.innerHTML = '<span class="spinner"></span> Salvando...';
+        btn.innerHTML = '<svg class="spin-reload-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Salvando...</span>';
         reqAPI('POST', { acao: 'atualizarTitulos', itens: marcados }).then(function (resp) {
             aposPOST(resp);
             fecharPreviaTitulos();
@@ -2170,12 +2170,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.46.0';
-    var VERSAO_DATA = '2026-12-21T15:36:00-03:00';
+    var VERSAO = '7.47.0';
+    var VERSAO_DATA = '2026-12-22T02:35:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.47.0', data: '22/12/2026', topicos: [
+            'Animação de salvar igual à do Projeto eventos em todos os botões.'
+        ] },
         { versao: '7.46.0', data: '21/12/2026', topicos: [
             'Atualizar títulos também limpa PT sem fonte e corrige o título original.'
         ] },
@@ -2731,7 +2734,7 @@
         var btn = document.getElementById('btnConfirmarPreviaDatas');
         var rotuloBtn = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando...';
+        btn.innerHTML = '<svg class="spin-reload-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Salvando...</span>';
         reqAPI('POST', { acao: 'moverDatas', ids: previaDatasAtual.ids, dias: previaDatasAtual.dias })
             .then(function (r) { return aposPOST(r); })
             .then(function () {

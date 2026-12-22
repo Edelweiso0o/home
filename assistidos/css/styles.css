@@ -1419,14 +1419,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
     justify-content: center;
 }
 
-.btn-salvar .spinner {
-    width: 14px;
-    height: 14px;
-    border: 2px solid rgba(255, 255, 255, .35);
-    border-top-color: #fff;
-    border-radius: 50%;
-    animation: girar .7s linear infinite;
-}
+.spin-reload-svg { animation: girar .9s linear infinite; flex: 0 0 auto; }
+.btn-salvar .spinner { display: inline-flex; }
 
 .btn-salvar .spinner[hidden] {
     display: none;
