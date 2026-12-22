@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="js/tailwind-cdn.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=2.9.0">
+    <link rel="stylesheet" href="css/styles.css?v=2.10.0">
 </head>
 <body class="bg-[#0f0b1e] text-slate-100 h-screen overflow-hidden flex flex-col justify-between selection:bg-purple-500 selection:text-slate-900 relative">
 
@@ -40,7 +40,7 @@
                 <div>
                     <div class="flex items-center space-x-2">
                         <h1 class="text-base font-black uppercase tracking-wider text-white">CleanQuest <span class="text-purple-400">HQ</span></h1>
-                        <span id="versaoApp" class="versao-header bg-purple-600/30 text-purple-300 border border-purple-500/40 text-[10px] font-bold px-2 py-0.5 rounded-md font-mono-code" title="" role="button" tabindex="0" onclick="abrirModalVersao()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirModalVersao();}">v2.9.0</span>
+                        <span id="versaoApp" class="versao-header bg-purple-600/30 text-purple-300 border border-purple-500/40 text-[10px] font-bold px-2 py-0.5 rounded-md font-mono-code" title="" role="button" tabindex="0" onclick="abrirModalVersao()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirModalVersao();}">v2.10.0</span>
                     </div>
                     <p class="text-[11px] text-purple-300/70 font-mono-code">Missões da casa · ponto · descanso</p>
                 </div>
@@ -333,7 +333,7 @@
                 </div>
                 <div class="flex justify-end space-x-3 pt-3 border-t border-purple-900/50">
                     <button type="button" onclick="fecharModalNovaConquista()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-[#090614] text-purple-300 border border-purple-900/60 hover:bg-purple-950/30 transition">Cancelar</button>
-                    <button type="submit" id="btnSalvarConquista" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition">Cadastrar</button>
+                    <button type="submit" id="btnSalvarConquista" class="min-w-[140px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-mono-code bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition">Cadastrar</button>
                 </div>
             </form>
         </div>
@@ -391,7 +391,7 @@
                 </div>
                 <div class="flex justify-end space-x-3 pt-3 border-t border-purple-900/50">
                     <button type="button" onclick="fecharModalNovaMissao()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-[#090614] text-purple-300 border border-purple-900/60 hover:bg-purple-950/30 transition">Cancelar</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-purple-600 hover:bg-purple-500 text-white font-bold transition">Adicionar à Fila</button>
+                    <button type="submit" id="btnSalvarNovaMissao" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-purple-600 hover:bg-purple-500 text-white font-bold transition">Adicionar à Fila</button>
                 </div>
             </form>
         </div>
@@ -445,7 +445,7 @@
                 </div>
                 <div class="flex justify-end space-x-3 pt-3 border-t border-purple-900/50">
                     <button type="button" onclick="fecharModalEdicao()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-[#090614] text-purple-300 border border-purple-900/60 hover:bg-purple-950/30 transition">Cancelar</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-purple-600 hover:bg-purple-500 text-white font-bold transition">Salvar Alterações</button>
+                    <button type="submit" id="btnSalvarEdicao" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-purple-600 hover:bg-purple-500 text-white font-bold transition">Salvar Alterações</button>
                 </div>
             </form>
         </div>
@@ -464,7 +464,7 @@
             <input type="text" id="buscaFrequencia" oninput="filtrarListaFrequencias()" placeholder="Pesquisar por título ou cômodo..." class="w-full bg-[#090614] border border-purple-900/80 rounded-xl px-3 py-2 text-xs text-white placeholder-purple-400/40">
             <div id="listaConfigFrequencias" class="space-y-2.5 overflow-y-auto flex-grow min-h-0 pr-1"></div>
             <div class="flex justify-end pt-3 border-t border-purple-900/50">
-                <button type="button" onclick="salvarTodasFrequencias()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-purple-600 hover:bg-purple-500 text-white font-bold transition">Salvar Frequências</button>
+                <button type="button" id="btnSalvarFrequencias" onclick="salvarTodasFrequencias()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-purple-600 hover:bg-purple-500 text-white font-bold transition">Salvar Frequências</button>
             </div>
         </div>
     </div>
@@ -489,7 +489,7 @@
                 <span id="contadorOrdem" class="text-[11px] font-mono-code text-purple-300/60">0 missões</span>
                 <div class="flex items-center space-x-2">
                     <button type="button" onclick="fecharModalOrdemMissoes()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-[#090614] text-purple-300 border border-purple-900/60 hover:bg-purple-950/30 transition">Fechar</button>
-                    <button type="button" id="btnSalvarOrdem" onclick="salvarOrdemMissoes()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition disabled:opacity-70 disabled:cursor-wait">Salvar Ordem</button>
+                    <button type="button" id="btnSalvarOrdem" onclick="salvarOrdemMissoes()" class="min-w-[140px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-mono-code bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition disabled:opacity-70 disabled:cursor-wait">Salvar Ordem</button>
                 </div>
             </div>
         </div>
@@ -606,7 +606,7 @@
                     </button>
                     <div class="flex items-center space-x-2">
                         <button onclick="fecharModalConfigFolga()" class="px-3 py-2 rounded-xl text-xs font-mono-code bg-[#231a42] hover:bg-purple-900/40 text-purple-200 border border-purple-800/60 transition">Cancelar</button>
-                        <button onclick="salvarConfigFolga()" class="px-4 py-2 rounded-xl text-xs font-mono-code bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition">Salvar</button>
+                        <button id="btnSalvarConfigFolga" onclick="salvarConfigFolga()" class="min-w-[140px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-mono-code bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition">Salvar</button>
                     </div>
                 </div>
             </div>
@@ -629,7 +629,7 @@
         </div>
     </div>
 
-    <script src="js/main.js?v=2.9.0"></script>
+    <script src="js/main.js?v=2.10.0"></script>
 
     <!-- Modal Ajuste de Tempo da Missão -->
     <div id="modalAjusteTempo" class="fixed inset-0 w-screen h-screen bg-[#090614]/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">

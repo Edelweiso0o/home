@@ -1,12 +1,16 @@
 const API_URL = "/api/limpeza";
 
 // ---- versão do app (atualizada a cada release) ----
-const VERSAO = '2.9.0';
-const VERSAO_DATA = '2026-12-13T10:41:47-03:00';
+const VERSAO = '2.10.0';
+const VERSAO_DATA = '2026-12-22T02:37:09-03:00';
 
 // Histórico de versões em topicos, igual ao CHANGELOG do projeto.
 // A versão mais nova fica no topo; a lista rola dentro do modal.
 const HISTORICO_VERSOES = [
+    { versao: '2.10.0', data: '22/12/2026', topicos: [
+        'Animação no botão salvar, no padrão de todos os projetos: ao salvar, o botão desabilita, mostra o ícone de reload girando e o texto "Salvando..." até terminar. Vale para cadastrar missão e conquista, salvar alterações, frequências, ordem, ciclo de folga, ajuste de tempo e repetir selecionadas.',
+        'O modal agora espera o salvamento terminar antes de fechar, para a animação ser vista e o aviso refletir o resultado na planilha.'
+    ] },
     { versao: '2.9.0', data: '13/12/2026', topicos: [
         'No Repetir Missão dá para selecionar mais de uma missão de uma vez: clica para marcar/desmarcar, a busca não perde a seleção, e o botão Repetir selecionadas repete todas.',
         'As repetidas são salvas uma por vez, aguardando cada salvamento, para os IDs saírem sequenciais sem colidir.'
@@ -54,6 +58,34 @@ function fecharModalVersao() {
     if (modal) modal.classList.add('hidden');
 }
 
+
+// Animacao do botao salvar (padrao de todos os projetos): desabilita,
+// icone de reload girando + "Salvando..." ate terminar. A largura fica
+// travada na original para o botao nao crescer/encolher ("flicar").
+const ICONE_SALVANDO = '<svg class="spin-reload-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Salvando...</span>';
+
+function botaoSalvando(btn, sim) {
+    if (!btn) return;
+    if (sim) {
+        if (btn.dataset.rotuloOriginal === undefined) {
+            btn.dataset.rotuloOriginal = btn.innerHTML;
+            if (btn.offsetWidth) btn.style.minWidth = btn.offsetWidth + 'px';
+            if (btn.offsetHeight) btn.style.minHeight = btn.offsetHeight + 'px';
+        }
+        btn.disabled = true;
+        btn.innerHTML = ICONE_SALVANDO;
+        btn.classList.add('btn-salvando');
+    } else {
+        btn.disabled = false;
+        if (btn.dataset.rotuloOriginal !== undefined) {
+            btn.innerHTML = btn.dataset.rotuloOriginal;
+            delete btn.dataset.rotuloOriginal;
+        }
+        btn.style.minWidth = '';
+        btn.style.minHeight = '';
+        btn.classList.remove('btn-salvando');
+    }
+}
 
 let estadoPonto = {
     trabalhando: false,
@@ -1177,7 +1209,8 @@ function atualizarCampoFiltroConquista() {
 async function cadastrarConquista(event) {
     event.preventDefault();
     const btn = document.getElementById('btnSalvarConquista');
-    if (btn) btn.disabled = true;
+    if (btn && btn.disabled) return;
+    botaoSalvando(btn, true);
     try {
         const resp = await chamarAPI(API_URL, {
             method: 'POST',
@@ -1207,7 +1240,7 @@ async function cadastrarConquista(event) {
         console.error('Erro ao cadastrar conquista:', err);
         mostrarNotificacao('Erro', 'Falha ao cadastrar a conquista.', 'aviso', 3500);
     } finally {
-        if (btn) btn.disabled = false;
+        botaoSalvando(btn, false);
     }
 }
 
@@ -1223,6 +1256,8 @@ function fecharModalNovaMissao() {
 
 async function cadastrarMissao(event) {
     event.preventDefault();
+    const btn = document.getElementById('btnSalvarNovaMissao');
+    if (btn && btn.disabled) return;
 
     const titulo = document.getElementById('inputTitulo').value.trim();
     const comodo = document.getElementById('selectComodo').value;
@@ -1259,24 +1294,30 @@ async function cadastrarMissao(event) {
     salvarDadosLocalStorage();
     renderizarVisaoAtual();
 
+    botaoSalvando(btn, true);
+    const resposta = await sincronizarComServidorEmSegundoPlano('adicionarMissao', novaMissao);
+    if (resposta && resposta.status === 'success' && resposta.id) {
+        novaMissao.id = resposta.id;
+        salvarDadosLocalStorage();
+        renderizarVisaoAtual();
+    }
+    botaoSalvando(btn, false);
+
     document.getElementById('formNovaMissao').reset();
     if (missaoUnicaEl) missaoUnicaEl.checked = false;
     fecharModalNovaMissao();
     carregarUltimasPreferenciasSelects();
-    mostrarNotificacao("Sucesso", "Missão adicionada instantaneamente.", "sucesso", 2000);
-
-    sincronizarComServidorEmSegundoPlano('adicionarMissao', novaMissao).then(resposta => {
-        if (resposta && resposta.status === 'success' && resposta.id) {
-            novaMissao.id = resposta.id;
-            salvarDadosLocalStorage();
-            renderizarVisaoAtual();
-        }
-    });
+    if (resposta && resposta.status === 'success') {
+        mostrarNotificacao("Sucesso", "Missão adicionada.", "sucesso", 2000);
+    } else {
+        mostrarNotificacao("Atenção", "Missão salva na tela, mas a planilha não confirmou. Recarregue depois.", "aviso", 4000);
+    }
 }
 
 // Selecao multipla do modal Repetir Missao: chave "tituloBase|comodo"
 // -> { titulo, comodo }. A busca filtra a lista sem perder a selecao.
 let duplicarSelecionadas = new Map();
+let salvandoDuplicar = false;
 let listaDuplicarAtual = [];
 
 function chaveDuplicar(tituloBase, comodo) {
@@ -1292,6 +1333,7 @@ function atualizarContadorDuplicar() {
 }
 
 function alternarSelecaoDuplicar(indice) {
+    if (salvandoDuplicar) return;
     const m = listaDuplicarAtual[indice];
     if (!m) return;
     const chave = chaveDuplicar(m._tituloBase, m.comodo);
@@ -1378,9 +1420,11 @@ function fecharModalDuplicarRapido() {
 }
 
 async function repetirMissoesSelecionadas() {
-    if (duplicarSelecionadas.size === 0) return;
+    if (duplicarSelecionadas.size === 0 || salvandoDuplicar) return;
     const selecionadas = Array.from(duplicarSelecionadas.values());
-    fecharModalDuplicarRapido();
+    salvandoDuplicar = true;
+    const btn = document.getElementById('btnRepetirSelecionadas');
+    botaoSalvando(btn, true);
 
     // Uma por vez, aguardando cada salvamento: o ID definitivo e gerado
     // pelo servidor (maior ID da planilha + 1), entao salvar em paralelo
@@ -1390,6 +1434,10 @@ async function repetirMissoesSelecionadas() {
         const ok = await duplicarMissaoPorTitulo(selecionadas[i].titulo, selecionadas[i].comodo, { emLote: true, indice: i });
         if (ok) repetidas++;
     }
+
+    salvandoDuplicar = false;
+    botaoSalvando(btn, false);
+    fecharModalDuplicarRapido();
 
     if (repetidas > 0) {
         mostrarNotificacao("Sucesso", repetidas === 1 ? "1 missão repetida" : `${repetidas} missões repetidas`, "sucesso", 2500);
@@ -1565,6 +1613,8 @@ function fecharModalEdicao() {
 
 async function salvarEdicaoMissao(event) {
     event.preventDefault();
+    const btn = document.getElementById('btnSalvarEdicao');
+    if (btn && btn.disabled) return;
 
     const id = document.getElementById('editIdMissao').value;
     const tituloOriginal = document.getElementById('editTituloOriginal').value;
@@ -1594,9 +1644,9 @@ async function salvarEdicaoMissao(event) {
 
     salvarDadosLocalStorage();
     renderizarVisaoAtual();
-    fecharModalEdicao();
 
-    sincronizarComServidorEmSegundoPlano('editarMissao', {
+    botaoSalvando(btn, true);
+    const resposta = await sincronizarComServidorEmSegundoPlano('editarMissao', {
         id: missao.id,
         tituloOriginal: tituloOriginal,
         titulo: tituloNovo,
@@ -1604,6 +1654,11 @@ async function salvarEdicaoMissao(event) {
         tempoEstimado: tempoNovo,
         prioridade: prioridadeNova
     });
+    botaoSalvando(btn, false);
+    fecharModalEdicao();
+    if (!resposta || resposta.status !== 'success') {
+        mostrarNotificacao("Atenção", "Alterações salvas na tela, mas a planilha não confirmou. Recarregue depois.", "aviso", 4000);
+    }
 }
 
 function iniciarMissao(id) {
@@ -1982,10 +2037,11 @@ async function salvarAjusteTempo() {
 
     salvarDadosLocalStorage();
     persistirMissoesAgora();
-    fecharAjusteTempo();
     renderizarVisaoAtual();
-    mostrarNotificacao("Tempo ajustado", `"${missao.titulo}" concluída em ${fmtHMS(durSeg)} (${horaInicio} → ${horaFim}). Tempo ocioso recalculado.`, "sucesso", 4000);
 
+    const btn = document.getElementById('btnSalvarAjusteTempo');
+    botaoSalvando(btn, true);
+    let gravou = true;
     try {
         await chamarAPI(API_URL, {
             method: 'POST',
@@ -1999,7 +2055,14 @@ async function salvarAjusteTempo() {
             })
         });
     } catch (err) {
+        gravou = false;
         console.warn('Falha ao gravar ajuste de tempo:', err);
+    }
+    botaoSalvando(btn, false);
+    fecharAjusteTempo();
+    if (gravou) {
+        mostrarNotificacao("Tempo ajustado", `"${missao.titulo}" concluída em ${fmtHMS(durSeg)} (${horaInicio} → ${horaFim}). Tempo ocioso recalculado.`, "sucesso", 4000);
+    } else {
         mostrarNotificacao("Atenção", "Salvo na tela, mas a planilha não confirmou. Recarregue depois.", "aviso", 4000);
     }
     atualizarOcioso();
@@ -2537,20 +2600,9 @@ async function salvarOrdemMissoes() {
     if (ordemSalvando) return;
     ordemSalvando = true;
 
-    // O envio para a planilha demora: o botao avisa o que esta acontecendo.
+    // O envio para a planilha demora: o botao mostra a animacao de salvar.
     const btnSalvar = document.getElementById('btnSalvarOrdem');
-    const rotuloOriginal = btnSalvar ? btnSalvar.innerText : '';
-    const travarBotao = (texto) => {
-        if (!btnSalvar) return;
-        btnSalvar.disabled = true;
-        btnSalvar.innerText = texto;
-    };
-    const soltarBotao = () => {
-        if (!btnSalvar) return;
-        btnSalvar.disabled = false;
-        btnSalvar.innerText = rotuloOriginal || 'Salvar Ordem';
-    };
-    travarBotao('Enviando...');
+    botaoSalvando(btnSalvar, true);
 
     try {
         // A ordem E a posicao: a planilha e reescrita nessa sequencia.
@@ -2575,7 +2627,6 @@ async function salvarOrdemMissoes() {
         const json = await resp.json();
         if (!json || json.status !== 'success') {
             mostrarNotificacao('Atenção', (json && json.message) || 'Não foi possível salvar a ordem.', 'aviso', 3500);
-            soltarBotao();
             return;
         }
         // IDs foram reescritos (1001, 1002...): atualiza o catalogo local na hora
@@ -2590,13 +2641,14 @@ async function salvarOrdemMissoes() {
         }
         fecharModalOrdemMissoes();
         mostrarNotificacao('Ordem salva', 'A planilha foi reescrita nessa sequência, com os IDs renumerados.', 'sucesso', 2500);
+        botaoSalvando(btnSalvar, false);
         await carregarDadosDoServidor(false);
     } catch (e) {
         console.error('[salvarOrdemMissoes]', e);
         mostrarNotificacao('Erro', 'Falha ao salvar a ordem das missões.', 'aviso', 3500);
     } finally {
         ordemSalvando = false;
-        soltarBotao();
+        botaoSalvando(btnSalvar, false);
     }
 }
 
@@ -3042,9 +3094,8 @@ async function salvarTodasFrequencias() {
     });
     salvarDadosLocalStorage();
 
-    fecharModalGerenciarFrequencias();
-    mostrarNotificacao("Salvando", `Atualizando ${alteracoes.length} frequência(s)...`, "sincronizando", 2000);
-
+    const btn = document.getElementById('btnSalvarFrequencias');
+    botaoSalvando(btn, true);
     try {
         const resultados = await Promise.all(alteracoes.map(a =>
             chamarAPI(API_URL, {
@@ -3065,6 +3116,9 @@ async function salvarTodasFrequencias() {
     } catch (erro) {
         console.error("Erro ao salvar frequências:", erro);
         mostrarNotificacao("Erro", "Não foi possível salvar as frequências.", "aviso", 4000);
+    } finally {
+        botaoSalvando(btn, false);
+        fecharModalGerenciarFrequencias();
     }
 }
 
@@ -3408,6 +3462,9 @@ async function salvarConfigFolga() {
         mostrarNotificacao("Atenção", "Informe um número de dias entre 1 e 365.", "aviso");
         return;
     }
+    const btn = document.getElementById('btnSalvarConfigFolga');
+    if (btn && btn.disabled) return;
+    botaoSalvando(btn, true);
     try {
         const resposta = await sincronizarComServidorEmSegundoPlano('salvarConfigFolga', { diasParaFolga: valor });
         if (resposta && resposta.cicloFolga) {
@@ -3419,6 +3476,8 @@ async function salvarConfigFolga() {
     } catch (e) {
         console.error('[salvarConfigFolga]', e);
         mostrarNotificacao("Erro", "Não foi possível salvar o ciclo de folga.", "aviso", 4000);
+    } finally {
+        botaoSalvando(btn, false);
     }
 }
 

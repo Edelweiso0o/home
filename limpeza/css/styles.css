@@ -245,3 +245,18 @@ body > header, body > main { position: relative; z-index: 2; }
 .release li + li {
     margin-top: 2px;
 }
+
+/* v2.10.0: animacao do botao salvar (padrao de todos os projetos, mesmo
+   estilo do Projeto eventos): icone de reload girando + "Salvando...". */
+.spin-reload-svg { animation: girar .9s linear infinite; flex: 0 0 auto; }
+@keyframes girar {
+    to { transform: rotate(360deg); }
+}
+.btn-salvando {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    opacity: .85;
+    cursor: wait;
+}
