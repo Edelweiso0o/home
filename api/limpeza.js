@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { createHash } from 'crypto';
 
 function getAuth() {
   const credentialsJson = process.env.GOOGLE_CREDENTIALS;
@@ -1129,15 +1130,35 @@ export default async function handler(req, res) {
     return;
   }
 
-  // ---- Chave de acesso ----
-  // Se a variavel API_KEY existir na Vercel, todo pedido precisa trazer
-  // o header X-Api-Key igual a ela. Sem a variavel, a checagem e ignorada
-  // (para nao quebrar o site caso a configuracao ainda nao tenha sido feita).
+  // ---- Login (mesmo do Assistidos) ----
+  // Usuario e senha conferidos no servidor: LOGIN_USUARIO / LOGIN_SENHA
+  // (as mesmas variaveis do Assistidos, mesmo projeto na Vercel). Sem
+  // elas, vale qualquer usuario com a senha = API_KEY (nao tranca
+  // ninguem fora). O token de sessao e derivado das credenciais do
+  // mesmo jeito que no Assistidos e aceito no lugar da API_KEY, que
+  // continua valendo para quem chama a API direto.
   const chaveEsperada = process.env.API_KEY;
+  const tokenSessao = () => createHash('sha256')
+    .update(String(process.env.LOGIN_USUARIO || '') + ':' + String(process.env.LOGIN_SENHA || chaveEsperada || '') + ':' + String(chaveEsperada || ''))
+    .digest('hex');
+  if (req.method === 'POST') {
+    let corpoLogin = {};
+    try {
+      corpoLogin = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    } catch (e) { corpoLogin = {}; }
+    if (corpoLogin.acao === 'login') {
+      const usuarioOk = !process.env.LOGIN_USUARIO || String(corpoLogin.usuario || '').trim() === process.env.LOGIN_USUARIO;
+      const senhaEsperada = process.env.LOGIN_SENHA || chaveEsperada;
+      if (!usuarioOk || !senhaEsperada || String(corpoLogin.senha || '').trim() !== senhaEsperada) {
+        return res.status(401).json({ status: 'error', message: 'Usuário ou senha incorretos.' });
+      }
+      return res.status(200).json({ status: 'success', token: tokenSessao() });
+    }
+  }
   if (chaveEsperada) {
     const chaveRecebida = req.headers['x-api-key'];
-    if (chaveRecebida !== chaveEsperada) {
-      return res.status(401).json({ status: 'error', message: 'Não autorizado. Chave de acesso inválida.' });
+    if (chaveRecebida !== chaveEsperada && chaveRecebida !== tokenSessao()) {
+      return res.status(401).json({ status: 'error', message: 'Não autorizado. Faça login novamente.' });
     }
   }
 

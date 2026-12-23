@@ -1,12 +1,16 @@
 const API_URL = "/api/limpeza";
 
 // ---- versão do app (atualizada a cada release) ----
-const VERSAO = '2.10.0';
-const VERSAO_DATA = '2026-12-22T02:37:09-03:00';
+const VERSAO = '2.11.0';
+const VERSAO_DATA = '2026-12-23T08:33:51-03:00';
 
 // Histórico de versões em topicos, igual ao CHANGELOG do projeto.
 // A versão mais nova fica no topo; a lista rola dentro do modal.
 const HISTORICO_VERSOES = [
+    { versao: '2.11.0', data: '23/12/2026', topicos: [
+        'Login igual ao do Assistidos: mesmo usuário e mesma senha, conferidos no servidor. Antes a Limpeza esperava outra senha (a chave da API), então a senha do Assistidos dava "senha incorreta" aqui.',
+        'Mesma tela de login: olhinho para ver a senha, erro com tremidinha no card e sessão que vale o dia todo — recarregar a página não pede login de novo, só no dia seguinte.'
+    ] },
     { versao: '2.10.0', data: '22/12/2026', topicos: [
         'Animação no botão salvar, no padrão de todos os projetos: ao salvar, o botão desabilita, mostra o ícone de reload girando e o texto "Salvando..." até terminar. Vale para cadastrar missão e conquista, salvar alterações, frequências, ordem, ciclo de folga, ajuste de tempo e repetir selecionadas.',
         'O modal agora espera o salvamento terminar antes de fechar, para a animação ser vista e o aviso refletir o resultado na planilha.'
@@ -282,9 +286,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     iniciarRelogio();
     carregarUltimasPreferenciasSelects();
 
-    // Toda vez que a pagina abre, a senha e pedida.
-    // O Chrome preenche o formulario se tiver a senha salva.
-    abrirModalChave();
+    // Login diario, igual ao Assistidos: sessao salva de hoje entra
+    // direto; sem sessao (ou de ontem), pede usuario e senha.
+    if (obterChaveAPI()) {
+        carregarDadosDoServidor(true);
+    } else {
+        abrirModalChave();
+    }
 });
 
 // =====================================================================
@@ -601,10 +609,23 @@ function preencherSelectsComodo() {
 // =====================================================================
 const CHAVE_STORAGE = 'cq_api_key';
 
-// A chave NAO fica salva no navegador: vive so na memoria desta aba.
-// Quem guarda a senha para preencher o formulario e o gerenciador de
-// senhas do Chrome. Recarregar a pagina pede a senha de novo.
+// Login igual ao Assistidos: o que fica salvo no navegador e o TOKEN
+// de sessao (nunca a senha), e so vale no dia em que logou. No primeiro
+// acesso do dia seguinte, pede usuario e senha de novo.
+function hojeLocalISO() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 let chaveEmMemoria = '';
+try {
+    const sessaoSalva = JSON.parse(localStorage.getItem('limpeza.sessao') || 'null');
+    if (sessaoSalva && sessaoSalva.token && sessaoSalva.data === hojeLocalISO()) {
+        chaveEmMemoria = sessaoSalva.token;
+    } else {
+        localStorage.removeItem('limpeza.sessao');
+    }
+} catch (e) {}
 
 function obterChaveAPI() {
     return chaveEmMemoria;
@@ -612,6 +633,10 @@ function obterChaveAPI() {
 
 function salvarChaveAPI(chave) {
     chaveEmMemoria = String(chave || '').trim();
+    try {
+        if (chaveEmMemoria) localStorage.setItem('limpeza.sessao', JSON.stringify({ token: chaveEmMemoria, data: hojeLocalISO() }));
+        else localStorage.removeItem('limpeza.sessao');
+    } catch (e) {}
 }
 
 // Remove qualquer chave que versoes antigas tenham deixado no navegador
@@ -637,10 +662,11 @@ async function chamarAPI(url, opcoes = {}) {
 
     if (resp.status === 401) {
         // Se o modal ja esta aberto, nao reabre (evita loop com pedidos paralelos)
+        salvarChaveAPI('');
         const modalAberto = document.getElementById('modalChaveAcesso');
         const jaVisivel = modalAberto && !modalAberto.classList.contains('hidden');
         if (!jaVisivel) {
-            abrirModalChave('Sessão expirada ou senha incorreta. Entre novamente.');
+            abrirModalChave('Sessão expirada. Entre novamente.');
         }
         throw new Error('NAO_AUTORIZADO');
     }
@@ -675,9 +701,15 @@ function abrirModalChave(mensagem) {
 
                 <div class="space-y-1">
                     <label for="inputChaveAcesso" class="text-[10px] font-mono-code text-purple-400 uppercase tracking-wider">Senha</label>
-                    <input type="password" id="inputChaveAcesso" name="password" autocomplete="current-password"
-                           placeholder="sua senha"
-                           class="w-full bg-[#090614] border border-purple-900/80 rounded-xl px-3 py-2 text-sm text-white placeholder-purple-400/40 focus:outline-none focus:border-purple-500">
+                    <div class="relative">
+                        <input type="password" id="inputChaveAcesso" name="password" autocomplete="current-password"
+                               placeholder="sua senha"
+                               class="w-full bg-[#090614] border border-purple-900/80 rounded-xl px-3 py-2 pr-10 text-sm text-white placeholder-purple-400/40 focus:outline-none focus:border-purple-500">
+                        <button type="button" id="btnVerSenha" title="Mostrar senha"
+                                class="absolute right-1.5 top-1/2 -translate-y-1/2 text-purple-300/50 hover:text-white transition px-1.5 py-1">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <p id="erroChave" class="text-[11px] text-red-400 hidden"></p>
@@ -688,10 +720,20 @@ function abrirModalChave(mensagem) {
             </form>
         `;
         document.body.appendChild(modal);
+
+        const btnVerSenha = modal.querySelector('#btnVerSenha');
+        if (btnVerSenha) btnVerSenha.addEventListener('click', () => {
+            const campo = document.getElementById('inputChaveAcesso');
+            if (!campo) return;
+            const mostrando = campo.type === 'text';
+            campo.type = mostrando ? 'password' : 'text';
+            btnVerSenha.innerHTML = '<i class="fa-solid fa-eye' + (mostrando ? '' : '-slash') + '"></i>';
+            campo.focus();
+        });
     }
 
     const msg = modal.querySelector('#chaveMensagem');
-    if (msg) msg.textContent = mensagem || 'Digite a chave de acesso para usar o sistema.';
+    if (msg) msg.textContent = mensagem || 'Entre com o mesmo usuário e senha do Assistidos.';
 
     const erro = modal.querySelector('#erroChave');
     if (erro) erro.classList.add('hidden');
@@ -719,42 +761,61 @@ async function confirmarChaveAcesso() {
     const input = document.getElementById('inputChaveAcesso');
     const inputUsuario = document.getElementById('inputUsuarioAcesso');
     const erro = document.getElementById('erroChave');
+    const card = document.getElementById('formChaveAcesso');
     if (!modal || !input) return;
 
-    const chave = input.value.trim();
+    const senha = input.value.trim();
     const usuario = inputUsuario ? inputUsuario.value.trim() : '';
-
-    if (!chave) {
-        if (erro) { erro.textContent = 'Digite a senha.'; erro.classList.remove('hidden'); }
-        return;
-    }
 
     const botao = document.querySelector('#formChaveAcesso button[type="submit"]');
     const rotuloBotao = botao ? botao.innerHTML : '';
     const liberarBotao = () => { if (botao) { botao.disabled = false; botao.innerHTML = rotuloBotao; } };
+    const falhar = (mensagem) => {
+        liberarBotao();
+        if (erro) { erro.textContent = mensagem; erro.classList.remove('hidden'); }
+        if (card) { card.classList.remove('login-treme'); void card.offsetWidth; card.classList.add('login-treme'); }
+    };
+
+    if (!usuario || !senha) {
+        falhar('Digite usuário e senha.');
+        return;
+    }
+
     if (botao) {
         botao.disabled = true;
         botao.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Entrando...';
     }
     if (erro) erro.classList.add('hidden');
 
-    salvarChaveAPI(chave);
-    if (usuario) localStorage.setItem('cq_usuario', usuario);
-
-    // Testa a chave com um pedido leve
+    // Mesmo login do Assistidos: quem confere usuario e senha e o
+    // servidor; o que volta e o token de sessao do dia.
+    let resp;
     try {
-        const resp = await fetch(API_URL, { method: 'GET', headers: cabecalhosAPI(false), redirect: 'follow' });
-        if (resp.status === 401) {
-            liberarBotao();
-            if (erro) { erro.textContent = 'Chave incorreta. Tente de novo.'; erro.classList.remove('hidden'); }
-            return;
-        }
+        resp = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ acao: 'login', usuario: usuario, senha: senha }),
+            redirect: 'follow'
+        });
     } catch (e) {
-        liberarBotao();
-        if (erro) { erro.textContent = 'Sem conexão. Tente de novo.'; erro.classList.remove('hidden'); }
+        falhar('Sem conexão. Tente de novo.');
         return;
     }
 
+    if (resp.status === 401) {
+        falhar('Usuário ou senha incorretos.');
+        return;
+    }
+
+    let corpo = null;
+    try { corpo = await resp.json(); } catch (e) {}
+    if (!resp.ok || !corpo || !corpo.token) {
+        falhar('Erro ao entrar: ' + ((corpo && corpo.message) || resp.status));
+        return;
+    }
+
+    salvarChaveAPI(corpo.token);
+    localStorage.setItem('cq_usuario', usuario);
     liberarBotao();
     modal.classList.add('hidden');
     mostrarNotificacao("Sucesso", "Acesso liberado.", "sucesso", 2000);

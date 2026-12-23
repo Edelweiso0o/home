@@ -260,3 +260,7 @@ body > header, body > main { position: relative; z-index: 2; }
     opacity: .85;
     cursor: wait;
 }
+
+/* v2.11.0: erro de login com tremidinha no card (mesma tela do Assistidos) */
+@keyframes loginTreme { 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-4px)} 40%,60%{transform:translateX(4px)} }
+.login-treme { animation: loginTreme .45s ease; }
