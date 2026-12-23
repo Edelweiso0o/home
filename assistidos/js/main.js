@@ -2033,7 +2033,7 @@
                         id: e.id, temporada: e.temporada, episodio: e.episodio,
                         atual: atualPt, nome: limpar ? '' : (novoPt || atualPt),
                         limpar: limpar,
-                        nomeOriginalEpisodio: novoOriginal, fonte: resp.fonteEpisodio || ''
+                        nomeOriginalEpisodio: novoOriginal, atualOriginal: originalAtual, fonte: resp.fonteEpisodio || ''
                     });
                 }
             }).catch(function () {}).finally(proximo);
@@ -2056,9 +2056,11 @@
                 return '<div class="previa-linha">' +
                     '<input type="checkbox" class="previa-titulo-chk" data-ep="' + escaparHTML(t.id) + '" checked>' +
                     '<span class="mono">T' + t.temporada + 'E' + t.episodio + '</span>' +
-                    '<span>' + (t.atual ? escaparHTML(t.atual) : '<span class="fraco">—</span>') + '</span>' +
+                    '<span>' + (t.atual ? escaparHTML(t.atual) : '<span class="fraco">—</span>') +
+                        (t.nomeOriginalEpisodio !== t.atualOriginal ? '<br><span class="fraco">' + escaparHTML(t.atualOriginal || '—') + '</span>' : '') + '</span>' +
                     '<span class="previa-seta">→</span>' +
-                    '<span class="previa-nova">' + (t.limpar ? '<span class="fraco">limpar título</span>' : escaparHTML(t.nome)) + '</span>' +
+                    '<span class="previa-nova">' + (t.limpar ? '<span class="fraco">limpar título</span>' : escaparHTML(t.nome)) +
+                        (t.nomeOriginalEpisodio !== t.atualOriginal ? '<br><span class="fraco">' + escaparHTML(t.nomeOriginalEpisodio) + '</span>' : '') + '</span>' +
                 '</div>';
             }).join('') + '</div>';
         elModalPreviaTitulos.hidden = false;
@@ -2174,12 +2176,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.48.0';
-    var VERSAO_DATA = '2026-12-23T07:37:00-03:00';
+    var VERSAO = '7.48.1';
+    var VERSAO_DATA = '2026-12-23T07:42:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.48.1', data: '23/12/2026', topicos: [
+            'Prévia de títulos mostra também a correção do título original.'
+        ] },
         { versao: '7.48.0', data: '23/12/2026', topicos: [
             'Editar episódio com título original e em português separados.'
         ] },
