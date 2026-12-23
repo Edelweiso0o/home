@@ -2031,7 +2031,7 @@
                     limpar || novoOriginal !== originalAtual) {
                     resultados.push({
                         id: e.id, temporada: e.temporada, episodio: e.episodio,
-                        atual: atualPt, nome: limpar ? '' : (novoPt || atualPt),
+                        atual: atualPt, nome: limpar ? novoOriginal : (novoPt || atualPt || novoOriginal),
                         limpar: limpar,
                         nomeOriginalEpisodio: novoOriginal, atualOriginal: originalAtual, fonte: resp.fonteEpisodio || ''
                     });
@@ -2176,12 +2176,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.48.1';
-    var VERSAO_DATA = '2026-12-23T07:42:00-03:00';
+    var VERSAO = '7.48.2';
+    var VERSAO_DATA = '2026-12-23T07:45:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.48.2', data: '23/12/2026', topicos: [
+            'Sem título PT, o nome salvo é o original corrigido.'
+        ] },
         { versao: '7.48.1', data: '23/12/2026', topicos: [
             'Prévia de títulos mostra também a correção do título original.'
         ] },
