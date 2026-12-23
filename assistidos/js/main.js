@@ -1431,6 +1431,7 @@
         temp: document.getElementById('anotarTemp'),
         ep: document.getElementById('anotarEp'),
         nome: document.getElementById('anotarNome'),
+        nomeOriginal: document.getElementById('anotarNomeOriginal'),
         duracao: document.getElementById('anotarDuracao'),
         data: document.getElementById('anotarData'),
         plataforma: document.getElementById('anotarPlataforma')
@@ -1472,7 +1473,8 @@
             if (tituloModal) tituloModal.innerHTML = '<i class="fa-solid fa-pen"></i> Editar episódio';
             anotar.temp.value = epEmEdicao.temporada;
             anotar.ep.value = epEmEdicao.episodio;
-            anotar.nome.value = epEmEdicao.nome || '';
+            anotar.nomeOriginal.value = epEmEdicao.nomeOriginalEpisodio || epEmEdicao.nome || '';
+            anotar.nome.value = epEmEdicao.nomeOriginalEpisodio ? (epEmEdicao.nome || '') : '';
             anotar.duracao.value = duracaoSegEp(epEmEdicao, acharItem(epEmEdicao.obraId))
                 ? segParaHMS(duracaoSegEp(epEmEdicao, acharItem(epEmEdicao.obraId))) : '';
             anotar.data.value = epEmEdicao.data || hojeISO();
@@ -1560,7 +1562,8 @@
                 id: epEmEdicao.id,
                 temporada: temporada,
                 episodio: episodio,
-                nome: anotar.nome.value.trim(),
+                nome: anotar.nome.value.trim() || anotar.nomeOriginal.value.trim(),
+                nomeOriginalEpisodio: anotar.nome.value.trim() ? anotar.nomeOriginal.value.trim() : '',
                 segundos: duracaoSeg,
                 data: data,
                 plataforma: anotar.plataforma.value.trim()
@@ -1584,7 +1587,8 @@
             obraId: obraId,
             temporada: temporada,
             episodio: episodio,
-            nome: anotar.nome.value.trim(),
+            nome: anotar.nome.value.trim() || anotar.nomeOriginal.value.trim(),
+            nomeOriginalEpisodio: anotar.nome.value.trim() ? anotar.nomeOriginal.value.trim() : '',
             segundos: duracaoSeg,
             data: data,
             plataforma: anotar.plataforma.value.trim()
@@ -2170,12 +2174,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.47.0';
-    var VERSAO_DATA = '2026-12-22T02:35:00-03:00';
+    var VERSAO = '7.48.0';
+    var VERSAO_DATA = '2026-12-23T07:37:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.48.0', data: '23/12/2026', topicos: [
+            'Editar episódio com título original e em português separados.'
+        ] },
         { versao: '7.47.0', data: '22/12/2026', topicos: [
             'Animação de salvar igual à do Projeto eventos em todos os botões.'
         ] },
