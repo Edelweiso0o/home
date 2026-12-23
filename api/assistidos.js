@@ -767,6 +767,56 @@ async function buscarTituloPtBr(dados) {
   };
 }
 
+// v7.49.0: formatação da tabela INTEIRA (modelo do Edelweis) a cada
+// nova entrada de dados — uma chamada batchUpdate com tudo junto.
+async function formatarTabelaInteira(sheets, spreadsheetId, obras, eps, mapaTemporadas) {
+  const meta = await sheets.spreadsheets.get({ spreadsheetId });
+  const idDaAba = {};
+  (meta.data.sheets || []).forEach(sh => { if (sh.properties) idDaAba[sh.properties.title] = sh.properties.sheetId; });
+  const linhasTemp = Object.values(mapaTemporadas || {}).reduce((soma, m) => soma + Object.keys(m || {}).length, 0);
+  const tabelas = [
+    { aba: ABA_OBRAS, linhas: obras.length + 1, colunas: OBRAS_COLS.length, titulos: [2, 3] },
+    { aba: ABA_EPS, linhas: eps.length + 1, colunas: EPS_COLS.length, titulos: [2, 7] },
+    { aba: ABA_TEMPORADAS, linhas: linhasTemp + 1, colunas: TEMPORADAS_COLS.length, titulos: [] },
+  ];
+  const externa = { style: 'SOLID_MEDIUM', color: { red: 0, green: 0, blue: 0 } };
+  const interna = { style: 'SOLID', color: { red: 1, green: 0.42, blue: 0 } };
+  const cab = { style: 'SOLID', color: { red: 0, green: 0, blue: 0 } };
+  const requests = [];
+  tabelas.forEach(t => {
+    const sheetId = idDaAba[t.aba];
+    if (sheetId === undefined) return;
+    const faixa = { sheetId, startRowIndex: 1, endRowIndex: t.linhas + 1, startColumnIndex: 1, endColumnIndex: t.colunas + 1 };
+    requests.push({ updateBorders: { range: faixa, top: externa, bottom: externa, left: externa, right: externa } });
+    if (t.linhas > 1) requests.push({ updateBorders: { range: { ...faixa, startRowIndex: 2 }, innerHorizontal: interna, innerVertical: interna } });
+    requests.push({ updateBorders: { range: { ...faixa, endRowIndex: 2 }, bottom: cab, innerVertical: cab } });
+    requests.push({ repeatCell: {
+      range: { ...faixa, endRowIndex: 2 },
+      cell: { userEnteredFormat: {
+        backgroundColor: { red: 0.2, green: 0.25, blue: 0.3 },
+        textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true },
+        horizontalAlignment: 'CENTER', verticalAlignment: 'MIDDLE',
+      } },
+      fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.foregroundColor,userEnteredFormat.textFormat.bold,userEnteredFormat.horizontalAlignment,userEnteredFormat.verticalAlignment',
+    } });
+    if (t.linhas > 1) {
+      requests.push({ repeatCell: {
+        range: { ...faixa, startRowIndex: 2 },
+        cell: { userEnteredFormat: { horizontalAlignment: 'CENTER', verticalAlignment: 'MIDDLE' } },
+        fields: 'userEnteredFormat.horizontalAlignment,userEnteredFormat.verticalAlignment',
+      } });
+      t.titulos.forEach(col => {
+        requests.push({ repeatCell: {
+          range: { sheetId, startRowIndex: 2, endRowIndex: t.linhas + 1, startColumnIndex: col + 1, endColumnIndex: col + 2 },
+          cell: { userEnteredFormat: { horizontalAlignment: 'LEFT' } },
+          fields: 'userEnteredFormat.horizontalAlignment',
+        } });
+      });
+    }
+  });
+  if (requests.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+}
+
 // ------------------------------------------------------------ handler
 
 export default async function handler(req, res) {
@@ -972,6 +1022,7 @@ export default async function handler(req, res) {
         else mapaDepois[obra.id] = {}; // sem meta por temporada (não cair no fallback)
       }
       const obrasFinais = existente ? obras.map(o => (o.id === obra.id ? obra : o)) : [...obras, obra];
+      if (!existente) await formatarTabelaInteira(sheets, spreadsheetId, obrasFinais, eps, mapaDepois);
       return res.status(200).json({ status: 'success', obra: obraParaTela(obra, eps, mapaDepois), resumo: resumoDe(obrasFinais, eps) });
     }
 
@@ -1047,6 +1098,7 @@ export default async function handler(req, res) {
       }
       const epsDepois = [...eps, ep];
       const obrasFinais = obras.map(o => (o.id === obra.id ? obra : o));
+      await formatarTabelaInteira(sheets, spreadsheetId, obrasFinais, epsDepois, mapaTemporadas);
       return res.status(200).json({ status: 'success', episodio: ep, obra: obraParaTela(obra, epsDepois, mapaTemporadas), resumo: resumoDe(obrasFinais, epsDepois) });
     }
 

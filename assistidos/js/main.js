@@ -2178,12 +2178,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.48.3';
-    var VERSAO_DATA = '2026-12-23T07:48:00-03:00';
+    var VERSAO = '7.49.0';
+    var VERSAO_DATA = '2026-12-23T13:19:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.49.0', data: '23/12/2026', topicos: [
+            'Formatação da tabela inteira a cada nova entrada de dados.'
+        ] },
         { versao: '7.48.3', data: '23/12/2026', topicos: [
             'Prévia de títulos com Original e Português rotulados, atual → novo.'
         ] },
