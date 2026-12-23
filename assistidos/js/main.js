@@ -2051,16 +2051,18 @@
             item.titulo + ' · ' + resultados.length + ' título(s) com alteração — desmarque o que não quer aplicar';
         document.getElementById('previaTitulosConteudo').innerHTML =
             '<div class="previa-tabela">' +
-            '<div class="previa-linha previa-cab"><span></span><span>Episódio</span><span>Título atual</span><span></span><span>Título novo</span></div>' +
             resultados.map(function (t) {
-                return '<div class="previa-linha">' +
+                var ptNovo = t.limpar ? '<span class="fraco">limpar</span>' :
+                    (t.nome && t.nome !== t.nomeOriginalEpisodio ? escaparHTML(t.nome) : '<span class="fraco">—</span>');
+                return '<div class="previa-linha previa-titulo-linha">' +
                     '<input type="checkbox" class="previa-titulo-chk" data-ep="' + escaparHTML(t.id) + '" checked>' +
                     '<span class="mono">T' + t.temporada + 'E' + t.episodio + '</span>' +
-                    '<span>' + (t.atual ? escaparHTML(t.atual) : '<span class="fraco">—</span>') +
-                        (t.nomeOriginalEpisodio !== t.atualOriginal ? '<br><span class="fraco">' + escaparHTML(t.atualOriginal || '—') + '</span>' : '') + '</span>' +
-                    '<span class="previa-seta">→</span>' +
-                    '<span class="previa-nova">' + (t.limpar ? '<span class="fraco">limpar título</span>' : escaparHTML(t.nome)) +
-                        (t.nomeOriginalEpisodio !== t.atualOriginal ? '<br><span class="fraco">' + escaparHTML(t.nomeOriginalEpisodio) + '</span>' : '') + '</span>' +
+                    '<span class="previa-titulo-bloco">' +
+                        '<span><span class="previa-rotulo">Original:</span> ' + escaparHTML(t.atualOriginal || '—') +
+                            ' <span class="previa-seta">→</span> <span class="previa-nova">' + escaparHTML(t.nomeOriginalEpisodio || '—') + '</span></span>' +
+                        '<span><span class="previa-rotulo">Português:</span> ' + (t.atual ? escaparHTML(t.atual) : '<span class="fraco">—</span>') +
+                            ' <span class="previa-seta">→</span> <span class="previa-nova">' + ptNovo + '</span></span>' +
+                    '</span>' +
                 '</div>';
             }).join('') + '</div>';
         elModalPreviaTitulos.hidden = false;
@@ -2176,12 +2178,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.48.2';
-    var VERSAO_DATA = '2026-12-23T07:45:00-03:00';
+    var VERSAO = '7.48.3';
+    var VERSAO_DATA = '2026-12-23T07:48:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.48.3', data: '23/12/2026', topicos: [
+            'Prévia de títulos com Original e Português rotulados, atual → novo.'
+        ] },
         { versao: '7.48.2', data: '23/12/2026', topicos: [
             'Sem título PT, o nome salvo é o original corrigido.'
         ] },
