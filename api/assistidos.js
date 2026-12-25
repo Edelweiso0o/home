@@ -683,8 +683,20 @@ async function tituloPtTmdb(dados) {
   }
   const temporada = inteiro(dados.temporada), episodio = inteiro(dados.episodio);
   if (!ehFilme && temporada > 0 && episodio > 0) {
+    // Numeração pode desencontrar: a HBO divide episódio duplo em
+    // Parte 1/2 e o TMDB conta como um só (The Office T3). Casa pelo
+    // nome original na lista da temporada e usa o número do TMDB.
+    let epTmdb = episodio;
+    const nomeBusca = normalizarTituloBusca(texto(dados.nomeOriginalEpisodio).replace(/[-–:]?\s*(part|parte)\s*\d+\s*$/i, ''));
+    if (nomeBusca) {
+      try {
+        const temp = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '?api_key=' + encodeURIComponent(chave));
+        const achado = (temp.episodes || []).find(e => normalizarTituloBusca(e.name) === nomeBusca);
+        if (achado && achado.episode_number) epTmdb = achado.episode_number;
+      } catch (e) { /* usa o número informado */ }
+    }
     try {
-      const trad = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '/episode/' + episodio +
+      const trad = await buscarJSON(base + '/tv/' + id +  '/season/' + temporada + '/episode/' + epTmdb +
         '/translations?api_key=' + encodeURIComponent(chave));
       const br = (trad.translations || []).find(t => t.iso_639_1 === 'pt' && t.iso_3166_1 === 'BR');
       tituloEpisodio = tituloPtValido(br && br.data && br.data.name, texto(dados.nomeOriginalEpisodio));
@@ -692,7 +704,7 @@ async function tituloPtTmdb(dados) {
       // PT-BR — ex.: The Office T3E6 veio "Miguel Arteta". Se o título
       // bate com alguém dos créditos do episódio, descarta e cai pra Wikipédia.
       try {
-        const ep = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '/episode/' + episodio +
+        const ep = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '/episode/' + epTmdb +
           '?api_key=' + encodeURIComponent(chave));
         nomeOriginalEpisodio = texto(ep.name);
         if (tituloEpisodio) {
