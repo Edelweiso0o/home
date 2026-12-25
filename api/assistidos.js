@@ -755,6 +755,22 @@ async function tituloPtWikipedia(dados) {
   }
   return null;
 }
+
+function padronizarTituloPt(titulo, nomeOriginal) {
+  let t = texto(titulo);
+  if (!t) return t;
+  const parte = /\((\d+)\)\s*$/.exec(texto(nomeOriginal)) || /(?:part|parte)\s*(\d+)\s*$/i.exec(texto(nomeOriginal));
+  t = t.replace(/[,\-–:]?\s*parte\s*\d+\s*e\s*\d+\.?\s*$/i, '').trim();
+  const lig = new Set(['de','do','da','dos','das','em','no','na','nos','nas','e','a','o','as','os','um','uma','uns','umas','ao','aos','à','às','pelo','pela','pelos','pelas','com','sem','por','para','que']);
+  t = t.split(/\s+/).map((palavra, i) => {
+    const limpa = palavra.toLowerCase().replace(/[.,;:!?]+$/, '');
+    if (i > 0 && lig.has(limpa)) return palavra.toLowerCase();
+    return palavra.charAt(0).toUpperCase() + palavra.slice(1);
+  }).join(' ');
+  if (parte) t += ' - Parte ' + parte[1];
+  return t;
+}
+
 async function buscarTituloPtBr(dados) {
   let serie = '', episodio = '', fonteSerie = null, fonteEpisodio = null, nomeOriginalEpisodio = '';
   try {
@@ -773,7 +789,7 @@ async function buscarTituloPtBr(dados) {
   }
   return {
     tituloSeriePtBr: serie || null,
-    tituloEpisodioPtBr: episodio || null,
+    tituloEpisodioPtBr: episodio ? padronizarTituloPt(episodio, dados.nomeOriginalEpisodio) : null,
     nomeOriginalEpisodio: nomeOriginalEpisodio || null,
     fonteSerie, fonteEpisodio,
   };
