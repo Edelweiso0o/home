@@ -1,8 +1,8 @@
 /* ============================================================
    Central de Projetos - script da página HOME
    ------------------------------------------------------------
-   Só comportamento de interface: relógio, destaque do card,
-   ano no rodapé. Nenhum acesso a dados/API aqui.
+   Só comportamento de interface: relógio, contagem e busca
+   de projetos, histórico de versões. Nenhum acesso a dados/API.
    ============================================================ */
 
 // ---- Configuração de tema para o Tailwind CDN ----
@@ -74,9 +74,16 @@ if (typeof tailwind !== 'undefined') {
     });
   }
 
-  // ---- Histórico de versões (modal aberto pelo rótulo v2.0.0) ----
+  // ---- Histórico de versões (modal aberto pelo rótulo da versão) ----
   // O histórico começa na v2.0.0: ajustes anteriores não foram registrados.
   var HISTORICO_VERSOES = [
+    {
+      versao: 'v2.1.0',
+      data: '25/12/2026',
+      itens: [
+        'Rodapé removido da página.'
+      ]
+    },
     {
       versao: 'v2.0.0',
       data: '13/12/2026',
