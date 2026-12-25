@@ -2058,10 +2058,14 @@
                     '<input type="checkbox" class="previa-titulo-chk" data-ep="' + escaparHTML(t.id) + '" checked>' +
                     '<span class="mono">T' + t.temporada + 'E' + t.episodio + '</span>' +
                     '<span class="previa-titulo-bloco">' +
-                        '<span><span class="previa-rotulo">Original:</span> ' + escaparHTML(t.atualOriginal || '—') +
-                            ' <span class="previa-seta">→</span> <span class="previa-nova">' + escaparHTML(t.nomeOriginalEpisodio || '—') + '</span></span>' +
-                        '<span><span class="previa-rotulo">Português:</span> ' + (t.atual ? escaparHTML(t.atual) : '<span class="fraco">—</span>') +
-                            ' <span class="previa-seta">→</span> <span class="previa-nova">' + ptNovo + '</span></span>' +
+                        (t.nomeOriginalEpisodio === t.atualOriginal
+                            ? '<span class="fraco"><span class="previa-rotulo">Original:</span> ' + escaparHTML(t.atualOriginal || '—') + ' (sem alteração)</span>'
+                            : '<span><span class="previa-rotulo">Original:</span> ' + escaparHTML(t.atualOriginal || '—') +
+                                ' <span class="previa-seta">→</span> <span class="previa-nova">' + escaparHTML(t.nomeOriginalEpisodio || '—') + '</span></span>') +
+                        ((t.nome === t.atual) || (!t.atual && t.nome === t.nomeOriginalEpisodio)
+                            ? '<span class="fraco"><span class="previa-rotulo">Português:</span> ' + (t.atual ? escaparHTML(t.atual) : '—') + ' (sem alteração)</span>'
+                            : '<span><span class="previa-rotulo">Português:</span> ' + (t.atual ? escaparHTML(t.atual) : '<span class="fraco">—</span>') +
+                                ' <span class="previa-seta">→</span> <span class="previa-nova">' + ptNovo + '</span></span>') +
                     '</span>' +
                 '</div>';
             }).join('') + '</div>';
@@ -2178,12 +2182,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.49.1';
-    var VERSAO_DATA = '2026-12-25T14:23:00-03:00';
+    var VERSAO = '7.49.2';
+    var VERSAO_DATA = '2026-12-25T14:31:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.49.2', data: '25/12/2026', topicos: [
+            'Episódio em duas partes casa certo; prévia marca sem alteração.'
+        ] },
         { versao: '7.49.1', data: '25/12/2026', topicos: [
             'Título PT casa pelo nome original, não pelo número do episódio.'
         ] },

@@ -687,7 +687,7 @@ async function tituloPtTmdb(dados) {
     // Parte 1/2 e o TMDB conta como um só (The Office T3). Casa pelo
     // nome original na lista da temporada e usa o número do TMDB.
     let epTmdb = episodio;
-    const nomeBusca = normalizarTituloBusca(texto(dados.nomeOriginalEpisodio).replace(/[-–:]?\s*(part|parte)\s*\d+\s*$/i, ''));
+    const nomeBusca = normalizarTituloBusca(texto(dados.nomeOriginalEpisodio).replace(/[-–:]?\s*(\((part|parte)?\s*\d+\)|(part|parte)\s*\d+)\s*$/i, ''));
     if (nomeBusca) {
       try {
         const temp = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '?api_key=' + encodeURIComponent(chave));
@@ -706,7 +706,7 @@ async function tituloPtTmdb(dados) {
       try {
         const ep = await buscarJSON(base + '/tv/' + id + '/season/' + temporada + '/episode/' + epTmdb +
           '?api_key=' + encodeURIComponent(chave));
-        nomeOriginalEpisodio = texto(ep.name);
+        nomeOriginalEpisodio = /\(\d+\)\s*$/.test(texto(dados.nomeOriginalEpisodio)) ? texto(dados.nomeOriginalEpisodio) : texto(ep.name);
         if (tituloEpisodio) {
           const pessoas = [...(ep.crew || []), ...(ep.guest_stars || [])].map(p => normalizarTituloBusca(p.name));
           if (pessoas.includes(normalizarTituloBusca(tituloEpisodio))) tituloEpisodio = '';
