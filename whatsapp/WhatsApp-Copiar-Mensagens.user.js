@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.1.1
+// @version      1.1.2.2026.12.25
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída, mais botão de colar na barra de mensagem. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -22,11 +22,16 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.1.1';
+  const VERSAO = '1.1.2.2026.12.25';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Nome da casca no Tampermonkey vira "WhatsApp copiar ' +
+      'mensagens", sem o require, e a versão passa a seguir o ' +
+      'padrão versão.data (1.1.2.2026.12.25) nos dois arquivos. ' +
+      'Sem mudança de comportamento.'],
+    ['v1.1.1',
       'Arquivos renomeados com hífen no GitHub ' +
       '(WhatsApp-Copiar-Mensagens.user.js e ' +
       'WhatsApp-Copiar-Mensagens-Require.user.js), sem mudança de ' +
@@ -372,7 +377,7 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
   overflow:hidden;text-overflow:ellipsis;line-height:1.25}
 .wa-copiar-sub{font-size:11px;color:#667781;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;line-height:1.25;min-height:14px}
-.wa-copiar-versao{flex:0 0 52px;width:52px;text-align:center;
+.wa-copiar-versao{flex:0 0 112px;width:112px;text-align:center;
   background:transparent;color:#667781;border:1px solid #d1d7db;
   border-radius:7px;padding:3px 0;cursor:pointer;font-size:10px;
   font-family:inherit;line-height:1.4}

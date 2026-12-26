@@ -1,5 +1,17 @@
 # Projeto WhatsApp — histórico
 
+## v1.1.2.2026.12.25 — 2026-12-25
+
+Nome da casca no Tampermonkey vira `WhatsApp copiar mensagens`
+(sem o require; o `@name` do núcleo não muda, pois não aparece).
+Versão passa a seguir o padrão versão.data
+(`@version 1.1.2.2026.12.25`) nos dois arquivos e no rótulo do
+modal, que alargou pra caber sem cortar. Sem mudança de
+comportamento. Como o `@name` mudou, importar esta casca cria a
+entrada nova no Tampermonkey; a entrada antiga
+("WhatsApp — Copiar mensagens — require") deve ser apagada pra não
+duplicar. Testes 45/45 (`testes/teste-v1.1.2.js`).
+
 ## v1.1.1 — 2026-12-25
 
 Arquivos renomeados com hífen no GitHub, a pedido do Edelweis:
