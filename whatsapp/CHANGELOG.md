@@ -1,5 +1,16 @@
 # Projeto WhatsApp — histórico
 
+## v1.1.1 — 2026-12-25
+
+Arquivos renomeados com hífen no GitHub, a pedido do Edelweis:
+`WhatsApp-Copiar-Mensagens.user.js` (núcleo) e
+`WhatsApp-Copiar-Mensagens-Require.user.js` (casca), sem mudança de
+comportamento. Renomeação limpa: os arquivos antigos com `_` foram
+apagados do repositório, então esta versão pede reimportar a casca
+uma vez pelo nome novo; depois disso a atualização automática
+(`@updateURL`/`@downloadURL` e `@require`) segue normal pelos nomes
+com hífen. Testes 43/43 (`testes/teste-v1.1.1.js`).
+
 ## v1.1.0 — 2026-12-25
 
 Rodada de melhorias pedida pelo Edelweis depois de confirmar a
