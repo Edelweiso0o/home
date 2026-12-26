@@ -1,5 +1,22 @@
 # Projeto WhatsApp — histórico
 
+## v1.1.4.2026.12.25 — 2026-12-25
+
+Versão mostrada no modal volta ao padrão dos outros projetos,
+só o número (`v1.1.4`), e o rótulo volta à largura de antes.
+A data fica só no `@version` do script
+(`1.1.4.2026.12.25`), sem misturar a versão do script com a do
+modal. Histórico interno também com os números limpos.
+Botão de colar muda de lugar: sai do fim da barra (depois do
+microfone/enviar) e entra na barrinha, logo depois do botão de
+figurinha, como no print do Edelweis. Casca ganha ícone
+próprio (`@icon`, prancheta branca em fundo verde, embutido no
+arquivo). Campos de data/hora do filtro com borda mais
+marcada, cantos arredondados, sombra interna e foco verde;
+faixa do filtro com fundo próprio e fundo do modal ofuscado
+(blur atrás do modal). Testes 47/47
+(`testes/teste-v1.1.4.js`).
+
 ## v1.1.3.2026.12.25 — 2026-12-25
 
 Projeto muda de pasta no GitHub: sai de `whatsapp/` e vai pra

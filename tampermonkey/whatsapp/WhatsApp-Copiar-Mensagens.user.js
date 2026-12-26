@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.1.3.2026.12.25
+// @version      1.1.4.2026.12.25
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída, mais botão de colar na barra de mensagem. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -22,18 +22,28 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.1.3.2026.12.25';
+  const VERSAO = '1.1.4';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Versão mostrada no modal volta ao padrão dos outros ' +
+      'projetos, só o número (v1.1.4): a data fica só no ' +
+      '@version do script, sem misturar as duas. Botão de ' +
+      'colar muda de lugar: sai do fim da barra e entra na ' +
+      'barrinha, logo depois do botão de figurinha. A casca ' +
+      'ganha ícone próprio no Tampermonkey. Campos de data e ' +
+      'hora do filtro com borda mais marcada e foco verde, ' +
+      'faixa do filtro com fundo próprio e fundo do modal ' +
+      'ofuscado (blur) atrás dele.'],
+    ['v1.1.3',
       'Projeto muda de pasta no GitHub: sai de whatsapp/ e vai ' +
       'pra tampermonkey/whatsapp/, dentro da pasta nova que vai ' +
       'guardar este e outros scripts. Os links mudam junto, então ' +
       'esta versão pede importar a casca uma vez pelo link novo; ' +
       'depois a atualização automática segue pelo caminho novo. ' +
       'Sem mudança de comportamento.'],
-    ['v1.1.2.2026.12.25',
+    ['v1.1.2',
       'Nome da casca no Tampermonkey vira "WhatsApp copiar ' +
       'mensagens", sem o require, e a versão passa a seguir o ' +
       'padrão versão.data (1.1.2.2026.12.25) nos dois arquivos. ' +
@@ -365,7 +375,8 @@
 #${ID}-btn svg,#${ID}-colar-btn svg{width:22px;height:22px;flex:0 0 auto}
 body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
 #${ID}-fundo,#${ID}-hist-fundo{position:fixed;inset:0;display:none;
-  align-items:center;justify-content:center;background:rgba(0,0,0,.62);
+  align-items:center;justify-content:center;background:rgba(0,0,0,.55);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   color:#111b21;font-size:13px}
 #${ID}-fundo{z-index:2147483000}
@@ -384,7 +395,7 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
   overflow:hidden;text-overflow:ellipsis;line-height:1.25}
 .wa-copiar-sub{font-size:11px;color:#667781;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;line-height:1.25;min-height:14px}
-.wa-copiar-versao{flex:0 0 112px;width:112px;text-align:center;
+.wa-copiar-versao{flex:0 0 52px;width:52px;text-align:center;
   background:transparent;color:#667781;border:1px solid #d1d7db;
   border-radius:7px;padding:3px 0;cursor:pointer;font-size:10px;
   font-family:inherit;line-height:1.4}
@@ -407,12 +418,18 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
   font-size:12px;color:#667781;white-space:nowrap;overflow:hidden}
 .wa-copiar-filtro{flex:0 0 48px;height:48px;box-sizing:border-box;
   display:flex;align-items:center;gap:8px;padding:0 12px;
-  border-bottom:1px solid #e9edef}
+  background:#f0f2f5;border-bottom:1px solid #e9edef}
 .wa-copiar-campo{flex:1;min-width:0;display:flex;align-items:center;gap:6px;
   font-size:12px;color:#667781;white-space:nowrap}
 .wa-copiar-campo input{flex:1;min-width:0;height:32px;box-sizing:border-box;
-  border:1px solid #d1d7db;border-radius:7px;background:#fff;color:#111b21;
-  font-family:inherit;font-size:12px;padding:0 6px;color-scheme:light}
+  border:1px solid #8696a0;border-radius:8px;background:#fff;color:#111b21;
+  font-family:inherit;font-size:12px;padding:0 8px;color-scheme:light;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.08);outline:none}
+.wa-copiar-campo input:focus{border-color:#00a884;
+  box-shadow:0 0 0 3px rgba(0,168,132,.25)}
+.wa-copiar-campo input::-webkit-calendar-picker-indicator{
+  opacity:.65;cursor:pointer}
+.wa-copiar-campo input::-webkit-calendar-picker-indicator:hover{opacity:1}
 .wa-copiar-periodo{flex:0 0 148px;width:148px;height:32px;text-align:center;
   padding:0}
 .wa-copiar-lista{flex:1;min-height:0;overflow-y:auto;padding:6px 0;
@@ -480,8 +497,12 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
 .wa-copiar-escuro .wa-copiar-filtro,
 .wa-copiar-escuro .wa-copiar-rodape{border-color:#222d34}
 .wa-copiar-escuro .wa-copiar-campo{color:#8696a0}
-.wa-copiar-escuro .wa-copiar-campo input{background:#1f2c34;color:#e9edef;
-  border-color:#2a3942;color-scheme:dark}
+.wa-copiar-escuro .wa-copiar-filtro{background:#182229}
+.wa-copiar-escuro .wa-copiar-campo input{background:#2a3942;color:#e9edef;
+  border-color:#3b4a54;color-scheme:dark;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.wa-copiar-escuro .wa-copiar-campo input:focus{border-color:#00a884;
+  box-shadow:0 0 0 3px rgba(0,168,132,.3)}
 .wa-copiar-escuro .wa-copiar-sub,.wa-copiar-escuro .wa-copiar-dica,
 .wa-copiar-escuro .wa-copiar-contador,.wa-copiar-escuro .wa-copiar-hora,
 .wa-copiar-escuro .wa-copiar-vazio{color:#8696a0}
@@ -996,6 +1017,18 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     cab.appendChild(btn);
   }
 
+  // Botão de figurinha/emoji da barra de mensagem.
+  function botaoFigurinha(rodape) {
+    const ancora = rodape.querySelector(
+      '[data-testid="smiley"], [data-testid="emoji"], ' +
+      '[data-testid="sticker"], ' +
+      'button[aria-label*="figurinha" i], ' +
+      'button[aria-label*="sticker" i], ' +
+      'button[aria-label*="emoji" i]');
+    if (!ancora) return null;
+    return ancora.closest('button') || ancora;
+  }
+
   function garantirBotaoColar() {
     const rodape = document.querySelector('#main footer');
     const campo = campoMensagem();
@@ -1004,15 +1037,11 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       if (btn) btn.remove();
       return;
     }
-    // A linha da barra de mensagem é o filho direto do rodapé que
-    // contém o campo de digitar; o botão entra no fim dessa linha,
-    // depois do microfone/enviar, sem empurrar o campo.
-    let linha = campo;
-    while (linha.parentElement && linha.parentElement !== rodape) {
-      linha = linha.parentElement;
+    const figurinha = botaoFigurinha(rodape);
+    // Já está logo depois do botão de figurinha: nada a fazer.
+    if (btn && figurinha && btn.previousElementSibling === figurinha) {
+      return;
     }
-    const destino = linha === campo ? rodape : linha;
-    if (btn && destino.contains(btn)) return;
     if (!btn) {
       btn = el('button');
       btn.id = ID + '-colar-btn';
@@ -1026,7 +1055,24 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       });
       btn.addEventListener('click', colarNaBarra);
     }
-    destino.appendChild(btn);
+    if (figurinha && figurinha.parentElement) {
+      // Dentro da barrinha, logo depois do botão de figurinha.
+      figurinha.parentElement.insertBefore(
+        btn, figurinha.nextElementSibling);
+      return;
+    }
+    // Sem achar a figurinha: entra antes do campo de digitar, na
+    // linha da barra (filho direto do rodapé que contém o campo).
+    let linha = campo;
+    while (linha.parentElement && linha.parentElement !== rodape) {
+      linha = linha.parentElement;
+    }
+    if (linha === campo) {
+      rodape.insertBefore(btn, campo);
+    } else if (btn.parentElement !== linha ||
+        btn.nextElementSibling !== campo) {
+      linha.insertBefore(btn, campo);
+    }
   }
 
   function garantirBotoes() {
@@ -1118,7 +1164,12 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     const btnCopiar = document.getElementById(ID + '-btn');
     const btnColar = document.getElementById(ID + '-colar-btn');
     if (btnCopiar && btnCopiar.isConnected &&
-        btnColar && btnColar.isConnected) return;
+        btnColar && btnColar.isConnected) {
+      const rodape = document.querySelector('#main footer');
+      const figurinha = rodape ? botaoFigurinha(rodape) : null;
+      if (!figurinha ||
+          btnColar.previousElementSibling === figurinha) return;
+    }
     if (!btnCopiar && !btnColar &&
         !document.querySelector('#main header')) return;
     if (recolocacaoAgendada) return;
