@@ -1,16 +1,17 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.2.0.2026.12.26
+// @version      1.2.1.2026.12.26
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída, mais botão de colar na barra de mensagem. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
 // @grant        GM_setClipboard
+// @grant        unsafeWindow
 // @noframes
 // ==/UserScript==
 
 // Este arquivo é o NÚCLEO e fica no GitHub (Edelweiso0o/home, pasta
-// whatsapp/). Quem é instalado no Tampermonkey é a casca
+// tampermonkey/whatsapp/). Quem é instalado no Tampermonkey é a casca
 // "WhatsApp-Copiar-Mensagens-Require.user.js", que carrega este
 // arquivo pelo @require. Atualizar o projeto = subir núcleo novo no
 // GitHub e a casca com a versão nova (o @require leva ?v=<versão>
@@ -22,11 +23,17 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.2.0';
+  const VERSAO = '1.2.1';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Correção do botão de colar: a leitura da área de ' +
+      'transferência passa a ser feita pela janela da página ' +
+      '(unsafeWindow), porque na caixa isolada do Tampermonkey ' +
+      'o Chrome negava mesmo com a permissão liberada. O aviso ' +
+      'de erro agora mostra o nome do erro pra diagnóstico.'],
+    ['v1.2.0',
       'Rodapé do modal volta ao modo original: [Cancelar] ' +
       '[Copiar], e o Copiar fecha o modal ao terminar. Botão de ' +
       'colar entra dentro da div da mensagem, depois do bloco ' +
@@ -1378,23 +1385,30 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       avisar('Não achei o campo de mensagem.');
       return;
     }
-    if (!navigator.clipboard || !navigator.clipboard.readText) {
+    // Ler pela janela da página: na caixa isolada do Tampermonkey
+    // o Chrome nega a leitura mesmo com a permissão liberada pro
+    // site. Focar o campo antes também ajuda (documento focado).
+    const janela = typeof unsafeWindow !== 'undefined'
+      ? unsafeWindow : window;
+    const area = janela.navigator && janela.navigator.clipboard;
+    if (!area || !area.readText) {
       avisar('Este navegador não deixou ler a área de transferência.');
       return;
     }
+    campo.focus();
     let texto = '';
     try {
-      texto = await navigator.clipboard.readText();
+      texto = await area.readText();
     } catch (e) {
-      avisar('Não consegui ler a área de transferência. ' +
-        'Confere a permissão de colar do WhatsApp Web no Chrome.');
+      avisar('Não consegui ler a área de transferência (' +
+        (e && e.name ? e.name : 'erro') + '). Confere a ' +
+        'permissão de colar do WhatsApp Web no Chrome.');
       return;
     }
     if (!texto) {
       avisar('A área de transferência está vazia.');
       return;
     }
-    campo.focus();
     const selecao = window.getSelection();
     if (!selecao.rangeCount || !campo.contains(selecao.anchorNode)) {
       // Sem cursor no campo: cola no fim do que já está digitado.

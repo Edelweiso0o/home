@@ -1,5 +1,15 @@
 # Projeto WhatsApp — histórico
 
+## v1.2.1.2026.12.26 — 2026-12-26
+
+Correção do botão de colar: a leitura da área de transferência
+passa a ser feita pela janela da página (`unsafeWindow`, novo
+`@grant` na casca), porque na caixa isolada do Tampermonkey o
+Chrome negava a leitura mesmo com a permissão liberada pro
+WhatsApp Web — o Edelweis liberou e continuou o aviso. O campo é
+focado antes da leitura e o aviso de erro agora mostra o nome do
+erro pra diagnóstico. Testes 52/52 (`testes/teste-v1.2.1.js`).
+
 ## v1.2.0.2026.12.26 — 2026-12-26
 
 Rodapé do modal volta ao modo original: [Cancelar] [Copiar], e o
