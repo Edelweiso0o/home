@@ -1,5 +1,14 @@
 # Projeto WhatsApp — histórico
 
+## v1.4.0.2026.12.26 — 2026-12-26
+
+Botão de colar removido da barra de mensagem, a pedido dele.
+Saem junto o texto guardado (`GM_setValue`/`GM_getValue` e os
+`@grant`), o aviso na tela e todo o código de colagem — sem
+código morto. Fica só o botão de copiar no topo da conversa e o
+modal. Testes 47/47 (`testes/teste-v1.4.0.js`), incluindo
+conferir que não há botão de colar na barra.
+
 ## v1.3.1.2026.12.26 — 2026-12-26
 
 Correção da colagem: no teste real dele, texto de duas linhas

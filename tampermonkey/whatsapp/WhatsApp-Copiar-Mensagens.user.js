@@ -1,13 +1,11 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.3.1.2026.12.26
-// @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída, mais botão de colar na barra de mensagem. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
+// @version      1.4.0.2026.12.26
+// @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
 // @grant        GM_setClipboard
-// @grant        GM_setValue
-// @grant        GM_getValue
 // @noframes
 // ==/UserScript==
 
@@ -24,11 +22,14 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.3.1';
+  const VERSAO = '1.4.0';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Botão de colar removido da barra de mensagem, a pedido. ' +
+      'Fica só o botão de copiar no topo da conversa e o modal.'],
+    ['v1.3.1',
       'Correção da colagem: texto de várias linhas colava tudo ' +
       'numa linha só, sem quebra. Agora cola linha por linha, ' +
       'com a quebra entre elas do jeito que o editor do WhatsApp ' +
@@ -395,12 +396,12 @@
   // Cores próprias, seguindo o tema claro/escuro do WhatsApp.
   // ==================================================================
   const CSS = `
-#${ID}-btn,#${ID}-colar-btn{flex:0 0 auto;width:40px;height:40px;border:0;border-radius:50%;
+#${ID}-btn{flex:0 0 auto;width:40px;height:40px;border:0;border-radius:50%;
   background:transparent;color:#54656f;cursor:pointer;display:inline-flex;
   align-items:center;justify-content:center;padding:0;margin:0 2px}
-#${ID}-btn:hover,#${ID}-colar-btn:hover{background:rgba(0,168,132,.14);color:#00a884}
-#${ID}-btn svg,#${ID}-colar-btn svg{width:22px;height:22px;flex:0 0 auto}
-body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
+#${ID}-btn:hover{background:rgba(0,168,132,.14);color:#00a884}
+#${ID}-btn svg{width:22px;height:22px;flex:0 0 auto}
+body.dark #${ID}-btn{color:#aebac1}
 #${ID}-fundo,#${ID}-hist-fundo{position:fixed;inset:0;display:none;
   align-items:center;justify-content:center;background:rgba(0,0,0,.55);
   backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
@@ -597,13 +598,6 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
 .wa-copiar-escuro .wa-copiar-lista{scrollbar-color:rgba(255,255,255,.25) transparent}
 .wa-copiar-escuro .wa-copiar-lista::-webkit-scrollbar-thumb{
   background:rgba(255,255,255,.25)}
-#${ID}-aviso{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);
-  z-index:2147483002;display:none;max-width:min(420px,calc(100vw - 32px));
-  box-sizing:border-box;padding:9px 14px;border-radius:9px;
-  background:#111b21;color:#e9edef;border:1px solid #2a3942;
-  box-shadow:0 10px 28px rgba(0,0,0,.4);
-  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  font-size:12px;line-height:1.4;text-align:center}
 `;
 
   const SVG_COPIAR =
@@ -617,12 +611,6 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     'stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M21 12a9 9 0 1 1-2.64-6.36"/>' +
     '<path d="M21 3v6h-6"/></svg>';
-  const SVG_COLAR =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
-    'aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/>' +
-    '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>' +
-    '<path d="M12 11v6"/><path d="m9.5 14.5 2.5 2.5 2.5-2.5"/></svg>';
   const SVG_OK =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" ' +
@@ -1221,11 +1209,6 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
           btn.disabled = false;
           status.textContent = 'Não consegui copiar. Tenta de novo.';
         } else {
-          // Guarda a cópia pro botão de colar: o WhatsApp bloqueia
-          // ler a área de transferência na página dele.
-          if (typeof GM_setValue === 'function') {
-            GM_setValue('textoCopiado', texto);
-          }
           btn.innerHTML = SVG_OK + '<span>Copiado ✓</span>';
           btn.disabled = false;
           // Modo original: copiou, fecha o modal.
@@ -1259,30 +1242,13 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
   }
 
   // ==================================================================
-  // BOTÕES NA CONVERSA — copiar no topo, colar na barra de mensagem
+  // BOTÃO NA CONVERSA — copiar no topo
   // ------------------------------------------------------------------
-  // Aparecem só com conversa aberta. O WhatsApp redesenha a conversa
-  // ao trocar de chat, então um observador recoloca os botões quando
-  // eles somem — conferindo na hora, sem espera e sem ficar checando
-  // de segundo em segundo: se os dois já estão no lugar, ele nem
-  // procura nada.
+  // Aparece só com conversa aberta. O WhatsApp redesenha a conversa
+  // ao trocar de chat, então um observador recoloca o botão quando
+  // ele some — conferindo na hora, sem espera e sem ficar checando
+  // de segundo em segundo: se já está no lugar, ele nem procura.
   // ==================================================================
-  function campoMensagem() {
-    const rodape = document.querySelector('#main footer');
-    if (!rodape) return null;
-    let campo = rodape.querySelector(
-      '[data-testid="conversation-compose-box-input"]');
-    if (campo && !campo.isContentEditable) {
-      campo = campo.querySelector('[contenteditable="true"]') || campo;
-    }
-    if (!campo) {
-      campo = rodape.querySelector(
-        'div[contenteditable="true"][data-tab], ' +
-        'div[contenteditable="true"][role="textbox"]');
-    }
-    return campo;
-  }
-
   function garantirBotaoCopiar() {
     const cab = document.querySelector('#main header');
     const painel = document.querySelector(
@@ -1305,186 +1271,19 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     cab.appendChild(btn);
   }
 
-  // Bloco das figurinhas na barra: o botão de colar entra dentro
-  // da div da mensagem, logo depois desse bloco (outerHTML real:
-  // anexar | bloco de figurinhas | campo | microfone). Colocar o
-  // botão dentro do bloco deixava ele fora da div da mensagem.
-  function blocoFigurinhas(rodape) {
-    const slot = rodape.querySelector(
-      '[data-testid="chat_thread_expressions_button_slot"]');
-    if (slot && slot.parentElement) return slot.parentElement;
-    const ancora = rodape.querySelector(
-      '[data-testid="smiley"], [data-testid="emoji"], ' +
-      '[data-testid="sticker"], ' +
-      'button[aria-label*="figurinha" i], ' +
-      'button[aria-label*="sticker" i], ' +
-      'button[aria-label*="emoji" i]');
-    if (!ancora) return null;
-    const botao = ancora.closest('button') || ancora;
-    return botao.parentElement || botao;
-  }
-
-  function garantirBotaoColar() {
-    const rodape = document.querySelector('#main footer');
-    const campo = campoMensagem();
-    let btn = document.getElementById(ID + '-colar-btn');
-    if (!rodape || !campo) {
-      if (btn) btn.remove();
-      return;
-    }
-    const figurinha = blocoFigurinhas(rodape);
-    // Já está logo depois do bloco de figurinhas: nada a fazer.
-    if (btn && figurinha && btn.previousElementSibling === figurinha) {
-      return;
-    }
-    if (!btn) {
-      btn = el('button');
-      btn.id = ID + '-colar-btn';
-      btn.type = 'button';
-      btn.title = 'Colar';
-      btn.setAttribute('aria-label', 'Colar');
-      btn.innerHTML = SVG_COLAR;
-      // Não rouba o foco nem o cursor do campo de mensagem.
-      btn.addEventListener('mousedown', function (e) {
-        e.preventDefault();
-      });
-      btn.addEventListener('click', colarNaBarra);
-    }
-    if (figurinha && figurinha.parentElement) {
-      // Dentro da div da mensagem, depois do bloco de figurinhas.
-      figurinha.parentElement.insertBefore(
-        btn, figurinha.nextElementSibling);
-      return;
-    }
-    // Sem achar a figurinha: entra antes do campo de digitar, na
-    // linha da barra (filho direto do rodapé que contém o campo).
-    let linha = campo;
-    while (linha.parentElement && linha.parentElement !== rodape) {
-      linha = linha.parentElement;
-    }
-    if (linha === campo) {
-      rodape.insertBefore(btn, campo);
-    } else if (btn.parentElement !== linha ||
-        btn.nextElementSibling !== campo) {
-      linha.insertBefore(btn, campo);
-    }
-  }
-
-  function garantirBotoes() {
-    garantirBotaoCopiar();
-    garantirBotaoColar();
-  }
-
-  // Aviso discreto na tela, sem alert.
-  let timerAviso = null;
-  function avisar(texto) {
-    montarEstilo();
-    let aviso = document.getElementById(ID + '-aviso');
-    if (!aviso) {
-      aviso = el('div');
-      aviso.id = ID + '-aviso';
-      aviso.setAttribute('role', 'status');
-      document.body.appendChild(aviso);
-    }
-    aviso.textContent = texto;
-    aviso.style.display = 'block';
-    clearTimeout(timerAviso);
-    timerAviso = setTimeout(function () {
-      aviso.style.display = 'none';
-    }, 3200);
-  }
-
-  // Cola no campo de mensagem o texto guardado da última cópia
-  // feita pelo modal, na posição do cursor, sem apagar o que já
-  // foi digitado e sem enviar. Ler a área de transferência do
-  // sistema não dá: o WhatsApp Web bloqueia isso na página dele
-  // (Permissions-Policy), então texto de fora continua no Ctrl+V.
-  function colarNaBarra() {
-    const campo = campoMensagem();
-    if (!campo) {
-      avisar('Não achei o campo de mensagem.');
-      return;
-    }
-    const texto = typeof GM_getValue === 'function'
-      ? GM_getValue('textoCopiado', '') : '';
-    if (!texto) {
-      campo.focus();
-      avisar('Nada guardado ainda. Copia pelo modal primeiro, ' +
-        'ou usa Ctrl+V pra texto de fora.');
-      return;
-    }
-    campo.focus();
-    const selecao = window.getSelection();
-    if (!selecao.rangeCount || !campo.contains(selecao.anchorNode)) {
-      // Sem cursor no campo: cola no fim do que já está digitado.
-      const faixa = document.createRange();
-      faixa.selectNodeContents(campo);
-      faixa.collapse(false);
-      selecao.removeAllRanges();
-      selecao.addRange(faixa);
-    }
-    // Linha por linha: colar o texto inteiro de uma vez faz o
-    // editor do WhatsApp juntar tudo numa linha só, sem quebra.
-    let deu = true;
-    try {
-      const linhas = texto.split(/\r?\n/);
-      for (let i = 0; i < linhas.length; i++) {
-        if (i > 0 &&
-            !document.execCommand('insertLineBreak') &&
-            !document.execCommand('insertParagraph')) {
-          deu = false;
-          break;
-        }
-        if (linhas[i] &&
-            !document.execCommand('insertText', false, linhas[i])) {
-          deu = false;
-          break;
-        }
-      }
-    } catch (e) { deu = false; }
-    if (!deu) {
-      // Reserva: avisa o editor do WhatsApp como uma digitação.
-      const evento = new InputEvent('beforeinput', {
-        inputType: 'insertText', data: texto,
-        bubbles: true, cancelable: true,
-      });
-      if (campo.dispatchEvent(evento)) {
-        const faixa = selecao.getRangeAt(0);
-        faixa.deleteContents();
-        const no = document.createTextNode(texto);
-        faixa.insertNode(no);
-        faixa.setStartAfter(no);
-        faixa.collapse(true);
-        selecao.removeAllRanges();
-        selecao.addRange(faixa);
-        campo.dispatchEvent(new InputEvent('input', {
-          inputType: 'insertText', data: texto, bubbles: true,
-        }));
-      }
-    }
-  }
-
   let recolocacaoAgendada = false;
   const observador = new MutationObserver(function () {
-    const btnCopiar = document.getElementById(ID + '-btn');
-    const btnColar = document.getElementById(ID + '-colar-btn');
-    if (btnCopiar && btnCopiar.isConnected &&
-        btnColar && btnColar.isConnected) {
-      const rodape = document.querySelector('#main footer');
-      const figurinha = rodape ? blocoFigurinhas(rodape) : null;
-      if (!figurinha ||
-          btnColar.previousElementSibling === figurinha) return;
-    }
-    if (!btnCopiar && !btnColar &&
-        !document.querySelector('#main header')) return;
+    const btn = document.getElementById(ID + '-btn');
+    if (btn && btn.isConnected) return;
+    if (!document.querySelector('#main header')) return;
     if (recolocacaoAgendada) return;
     recolocacaoAgendada = true;
     setTimeout(function () {
       recolocacaoAgendada = false;
-      garantirBotoes();
+      garantirBotaoCopiar();
     }, 0);
   });
   observador.observe(document.body, { childList: true, subtree: true });
   montarEstilo();
-  garantirBotoes();
+  garantirBotaoCopiar();
 })();
