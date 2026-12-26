@@ -1,5 +1,15 @@
 # Projeto WhatsApp — histórico
 
+## v1.3.1.2026.12.26 — 2026-12-26
+
+Correção da colagem: no teste real dele, texto de duas linhas
+colou numa linha só, sem quebra — o editor do WhatsApp junta tudo
+quando recebe o texto inteiro de uma vez. Agora a colagem insere
+linha por linha, com `insertLineBreak` (reserva
+`insertParagraph`) entre elas. Teste novo de várias linhas
+conferindo a quebra no campo. Testes 53/53
+(`testes/teste-v1.3.1.js`).
+
 ## v1.3.0.2026.12.26 — 2026-12-26
 
 Botão de colar refeito pro que o WhatsApp Web permite: o console

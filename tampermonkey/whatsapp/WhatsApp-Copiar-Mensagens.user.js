@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.3.0.2026.12.26
+// @version      1.3.1.2026.12.26
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída, mais botão de colar na barra de mensagem. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -24,11 +24,16 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.3.0';
+  const VERSAO = '1.3.1';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Correção da colagem: texto de várias linhas colava tudo ' +
+      'numa linha só, sem quebra. Agora cola linha por linha, ' +
+      'com a quebra entre elas do jeito que o editor do WhatsApp ' +
+      'entende.'],
+    ['v1.3.0',
       'Botão de colar do jeito que o WhatsApp deixa: ele bloqueia ' +
       'a leitura da área de transferência na página, então o ' +
       'script guarda a cópia feita pelo modal e o botão cola esse ' +
@@ -1418,9 +1423,24 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       selecao.removeAllRanges();
       selecao.addRange(faixa);
     }
-    let deu = false;
+    // Linha por linha: colar o texto inteiro de uma vez faz o
+    // editor do WhatsApp juntar tudo numa linha só, sem quebra.
+    let deu = true;
     try {
-      deu = document.execCommand('insertText', false, texto);
+      const linhas = texto.split(/\r?\n/);
+      for (let i = 0; i < linhas.length; i++) {
+        if (i > 0 &&
+            !document.execCommand('insertLineBreak') &&
+            !document.execCommand('insertParagraph')) {
+          deu = false;
+          break;
+        }
+        if (linhas[i] &&
+            !document.execCommand('insertText', false, linhas[i])) {
+          deu = false;
+          break;
+        }
+      }
     } catch (e) { deu = false; }
     if (!deu) {
       // Reserva: avisa o editor do WhatsApp como uma digitação.
