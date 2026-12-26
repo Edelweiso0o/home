@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.2.1.2026.12.26
+// @version      1.3.0.2026.12.26
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída, mais botão de colar na barra de mensagem. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
 // @grant        GM_setClipboard
-// @grant        unsafeWindow
+// @grant        GM_setValue
+// @grant        GM_getValue
 // @noframes
 // ==/UserScript==
 
@@ -23,11 +24,17 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.2.1';
+  const VERSAO = '1.3.0';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Botão de colar do jeito que o WhatsApp deixa: ele bloqueia ' +
+      'a leitura da área de transferência na página, então o ' +
+      'script guarda a cópia feita pelo modal e o botão cola esse ' +
+      'texto guardado, no cursor e sem enviar. Texto copiado de ' +
+      'fora continua no Ctrl+V.'],
+    ['v1.2.1',
       'Correção do botão de colar: a leitura da área de ' +
       'transferência passa a ser feita pela janela da página ' +
       '(unsafeWindow), porque na caixa isolada do Tampermonkey ' +
@@ -1209,6 +1216,11 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
           btn.disabled = false;
           status.textContent = 'Não consegui copiar. Tenta de novo.';
         } else {
+          // Guarda a cópia pro botão de colar: o WhatsApp bloqueia
+          // ler a área de transferência na página dele.
+          if (typeof GM_setValue === 'function') {
+            GM_setValue('textoCopiado', texto);
+          }
           btn.innerHTML = SVG_OK + '<span>Copiado ✓</span>';
           btn.disabled = false;
           // Modo original: copiou, fecha o modal.
@@ -1377,38 +1389,26 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     }, 3200);
   }
 
-  // Cola a área de transferência no campo de mensagem, na posição do
-  // cursor, sem apagar o que já foi digitado e sem enviar.
-  async function colarNaBarra() {
+  // Cola no campo de mensagem o texto guardado da última cópia
+  // feita pelo modal, na posição do cursor, sem apagar o que já
+  // foi digitado e sem enviar. Ler a área de transferência do
+  // sistema não dá: o WhatsApp Web bloqueia isso na página dele
+  // (Permissions-Policy), então texto de fora continua no Ctrl+V.
+  function colarNaBarra() {
     const campo = campoMensagem();
     if (!campo) {
       avisar('Não achei o campo de mensagem.');
       return;
     }
-    // Ler pela janela da página: na caixa isolada do Tampermonkey
-    // o Chrome nega a leitura mesmo com a permissão liberada pro
-    // site. Focar o campo antes também ajuda (documento focado).
-    const janela = typeof unsafeWindow !== 'undefined'
-      ? unsafeWindow : window;
-    const area = janela.navigator && janela.navigator.clipboard;
-    if (!area || !area.readText) {
-      avisar('Este navegador não deixou ler a área de transferência.');
+    const texto = typeof GM_getValue === 'function'
+      ? GM_getValue('textoCopiado', '') : '';
+    if (!texto) {
+      campo.focus();
+      avisar('Nada guardado ainda. Copia pelo modal primeiro, ' +
+        'ou usa Ctrl+V pra texto de fora.');
       return;
     }
     campo.focus();
-    let texto = '';
-    try {
-      texto = await area.readText();
-    } catch (e) {
-      avisar('Não consegui ler a área de transferência (' +
-        (e && e.name ? e.name : 'erro') + '). Confere a ' +
-        'permissão de colar do WhatsApp Web no Chrome.');
-      return;
-    }
-    if (!texto) {
-      avisar('A área de transferência está vazia.');
-      return;
-    }
     const selecao = window.getSelection();
     if (!selecao.rangeCount || !campo.contains(selecao.anchorNode)) {
       // Sem cursor no campo: cola no fim do que já está digitado.

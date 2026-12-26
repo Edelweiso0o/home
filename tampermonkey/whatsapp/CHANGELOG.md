@@ -1,5 +1,17 @@
 # Projeto WhatsApp — histórico
 
+## v1.3.0.2026.12.26 — 2026-12-26
+
+Botão de colar refeito pro que o WhatsApp Web permite: o console
+mostrou "Permissions policy violation: The Clipboard API has been
+blocked" — o site bloqueia ler a área de transferência na página,
+então permissão do Chrome e `unsafeWindow` não resolviam. Agora o
+script guarda a cópia feita pelo modal (`GM_setValue`) e o botão
+de colar insere esse texto guardado no cursor, sem enviar; texto
+copiado de fora continua no Ctrl+V. Sem nada guardado, o aviso
+explica isso. `@grant unsafeWindow` sai, entram `GM_setValue` e
+`GM_getValue`. Testes 52/52 (`testes/teste-v1.3.0.js`).
+
 ## v1.2.1.2026.12.26 — 2026-12-26
 
 Correção do botão de colar: a leitura da área de transferência
