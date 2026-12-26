@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.1.4.2026.12.25
+// @version      1.2.0.2026.12.26
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída, mais botão de colar na barra de mensagem. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -22,11 +22,19 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.1.4';
+  const VERSAO = '1.2.0';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Rodapé do modal volta ao modo original: [Cancelar] ' +
+      '[Copiar], e o Copiar fecha o modal ao terminar. Botão de ' +
+      'colar entra dentro da div da mensagem, depois do bloco ' +
+      'de figurinhas. Data e hora do filtro ganham calendário ' +
+      'próprio, em painel destacado com o resto do modal ' +
+      'ofuscado, no lugar do calendário do navegador que abria ' +
+      'por cima dos dados sem se diferenciar.'],
+    ['v1.1.4',
       'Versão mostrada no modal volta ao padrão dos outros ' +
       'projetos, só o número (v1.1.4): a data fica só no ' +
       '@version do script, sem misturar as duas. Botão de ' +
@@ -381,7 +389,7 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
   color:#111b21;font-size:13px}
 #${ID}-fundo{z-index:2147483000}
 #${ID}-hist-fundo{z-index:2147483001}
-.wa-copiar-modal{width:min(640px,calc(100vw - 24px));
+.wa-copiar-modal{position:relative;width:min(640px,calc(100vw - 24px));
   height:min(640px,calc(100vh - 24px));display:flex;flex-direction:column;
   background:#fff;border:1px solid #d1d7db;border-radius:12px;
   box-shadow:0 18px 48px rgba(0,0,0,.45);overflow:hidden;box-sizing:border-box}
@@ -490,6 +498,54 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
 .wa-copiar-hist-versao{font-weight:700;font-size:12px;color:#008069;
   margin-bottom:2px}
 .wa-copiar-hist-texto{font-size:12px;line-height:1.5;color:#3b4a54}
+
+.wa-copiar-campo input{cursor:pointer}
+.wa-copiar-cal-fundo{position:absolute;inset:0;display:none;z-index:5;
+  background:rgba(0,0,0,.45);backdrop-filter:blur(2px);
+  -webkit-backdrop-filter:blur(2px)}
+.wa-copiar-cal{position:absolute;z-index:6;top:148px;left:50%;
+  transform:translateX(-50%);width:320px;max-width:calc(100% - 24px);
+  box-sizing:border-box;display:none;flex-direction:column;gap:8px;
+  background:#fff;border:2px solid #00a884;border-radius:12px;
+  box-shadow:0 18px 48px rgba(0,0,0,.55);padding:12px}
+.wa-copiar-cal-titulo{font-size:13px;font-weight:700}
+.wa-copiar-cal-mes{display:flex;align-items:center;gap:6px}
+.wa-copiar-cal-mes span{flex:1;text-align:center;font-weight:700;
+  font-size:13px}
+.wa-copiar-cal-nav{width:32px;height:32px;border:1px solid #d1d7db;
+  border-radius:8px;background:transparent;color:#008069;cursor:pointer;
+  font-size:15px;font-family:inherit}
+.wa-copiar-cal-nav:hover{background:rgba(0,168,132,.1)}
+.wa-copiar-cal-grade{display:grid;grid-template-columns:repeat(7,1fr);
+  gap:2px}
+.wa-copiar-cal-semana{text-align:center;font-size:11px;color:#667781;
+  padding:2px 0;font-weight:700}
+.wa-copiar-cal-dia{height:34px;border:0;border-radius:8px;
+  background:transparent;color:#111b21;cursor:pointer;font-size:13px;
+  font-family:inherit}
+.wa-copiar-cal-dia:hover{background:rgba(0,168,132,.14)}
+.wa-copiar-cal-dia.fora{color:#b6c0c7}
+.wa-copiar-cal-dia.escolhido{background:#00a884;color:#fff;
+  font-weight:700}
+.wa-copiar-cal-hora{display:flex;align-items:center;gap:6px;
+  font-size:12px;color:#667781}
+.wa-copiar-cal-hora input{width:58px;height:32px;box-sizing:border-box;
+  border:1px solid #8696a0;border-radius:8px;background:#fff;
+  color:#111b21;font-family:inherit;font-size:13px;text-align:center;
+  outline:none}
+.wa-copiar-cal-hora input:focus{border-color:#00a884;
+  box-shadow:0 0 0 3px rgba(0,168,132,.25)}
+.wa-copiar-cal-botoes{display:flex;gap:8px;justify-content:flex-end}
+.wa-copiar-escuro .wa-copiar-cal{background:#1f2c34}
+.wa-copiar-escuro .wa-copiar-cal-dia{color:#e9edef}
+.wa-copiar-escuro .wa-copiar-cal-dia.fora{color:#54656f}
+.wa-copiar-escuro .wa-copiar-cal-dia.escolhido{color:#fff}
+.wa-copiar-escuro .wa-copiar-cal-semana,
+.wa-copiar-escuro .wa-copiar-cal-hora{color:#8696a0}
+.wa-copiar-escuro .wa-copiar-cal-nav{border-color:#2a3942;
+  color:#00a884}
+.wa-copiar-escuro .wa-copiar-cal-hora input{background:#2a3942;
+  color:#e9edef;border-color:#3b4a54}
 /* tema escuro do WhatsApp */
 #${ID}-fundo.wa-copiar-escuro,#${ID}-hist-fundo.wa-copiar-escuro{color:#e9edef}
 .wa-copiar-escuro .wa-copiar-modal{background:#111b21;border-color:#2a3942}
@@ -632,8 +688,13 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       const campo = el('label', 'wa-copiar-campo');
       campo.appendChild(el('span', '', rotulo));
       const entrada = document.createElement('input');
-      entrada.type = 'datetime-local';
+      entrada.type = 'text';
+      entrada.readOnly = true;
       entrada.id = id;
+      entrada.title = 'Escolher data e hora';
+      entrada.addEventListener('click', function () {
+        abrirCalendario(id, rotulo);
+      });
       entrada.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') selecionarPeriodo();
       });
@@ -654,23 +715,27 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     const rodape = el('div', 'wa-copiar-rodape');
     const status = el('div', 'wa-copiar-status');
     status.id = ID + '-status';
+    const btnCancelar = el('button', 'wa-copiar-fechar-btn', 'Cancelar');
+    btnCancelar.type = 'button';
+    btnCancelar.addEventListener('click', fecharModal);
     const btnCopiar = el('button', 'wa-copiar-copiar');
     btnCopiar.type = 'button';
     btnCopiar.id = ID + '-copiar';
     btnCopiar.innerHTML = SVG_COPIAR + '<span>Copiar</span>';
     btnCopiar.addEventListener('click', copiarSelecionadas);
-    const btnFecharRodape = el('button', 'wa-copiar-fechar-btn', 'Fechar');
-    btnFecharRodape.type = 'button';
-    btnFecharRodape.addEventListener('click', fecharModal);
     rodape.appendChild(status);
+    rodape.appendChild(btnCancelar);
     rodape.appendChild(btnCopiar);
-    rodape.appendChild(btnFecharRodape);
 
     modal.appendChild(topo);
     modal.appendChild(barra);
     modal.appendChild(filtro);
     modal.appendChild(lista);
     modal.appendChild(rodape);
+    const calFundo = el('div', 'wa-copiar-cal-fundo');
+    calFundo.id = ID + '-cal-fundo';
+    modal.appendChild(calFundo);
+    modal.appendChild(montarCalendario());
     fundo.appendChild(modal);
     document.body.appendChild(fundo);
 
@@ -711,7 +776,10 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     // Esc fecha só o modal de cima. Sem fechar clicando fora.
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      if (histFundo.style.display === 'flex') {
+      if (calendarioAberto()) {
+        e.stopPropagation();
+        fecharCalendario();
+      } else if (histFundo.style.display === 'flex') {
         e.stopPropagation();
         fecharHistorico();
       } else if (fundo.style.display === 'flex') {
@@ -741,10 +809,11 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     const comData = mensagens.filter(function (m) {
       return m.dataHora != null;
     });
-    document.getElementById(ID + '-de').value = comData.length
-      ? paraCampoData(comData[0].dataHora) : '';
-    document.getElementById(ID + '-ate').value = comData.length
-      ? paraCampoData(comData[comData.length - 1].dataHora) : '';
+    fecharCalendario();
+    definirCampoPeriodo(ID + '-de',
+      comData.length ? comData[0].dataHora : null);
+    definirCampoPeriodo(ID + '-ate',
+      comData.length ? comData[comData.length - 1].dataHora : null);
 
     const lista = document.getElementById(ID + '-lista');
     lista.innerHTML = '';
@@ -822,13 +891,207 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes());
   }
 
+  function formatarDataHora(ts) {
+    const d = new Date(ts);
+    const p2 = function (n) { return String(n).padStart(2, '0'); };
+    return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' +
+      d.getFullYear() + ' ' + p2(d.getHours()) + ':' +
+      p2(d.getMinutes());
+  }
+
+  // O valor de verdade fica no dataset (ISO local); o campo mostra
+  // dd/mm/aaaa hh:mm e abre o calendário próprio ao clicar.
+  function definirCampoPeriodo(id, ts) {
+    const campo = document.getElementById(id);
+    if (!campo) return;
+    campo.dataset.valor = ts == null ? '' : paraCampoData(ts);
+    campo.value = ts == null ? '' : formatarDataHora(ts);
+  }
+
+  // Calendário próprio do filtro: painel destacado por cima do
+  // modal, com o resto ofuscado, pra não confundir com os dados
+  // atrás (o calendário do navegador abria colado nos dados).
+  let calEstado = null;
+
+  function montarCalendario() {
+    const painel = el('div', 'wa-copiar-cal');
+    painel.id = ID + '-cal';
+    const titulo = el('div', 'wa-copiar-cal-titulo');
+    titulo.id = ID + '-cal-titulo';
+    painel.appendChild(titulo);
+    const mes = el('div', 'wa-copiar-cal-mes');
+    const anterior = el('button', 'wa-copiar-cal-nav', '‹');
+    anterior.type = 'button';
+    anterior.title = 'Mês anterior';
+    anterior.addEventListener('click', function () {
+      calEstado.mes--;
+      desenharCalendario();
+    });
+    const nomeMes = el('span');
+    nomeMes.id = ID + '-cal-mes';
+    const proximo = el('button', 'wa-copiar-cal-nav', '›');
+    proximo.type = 'button';
+    proximo.title = 'Próximo mês';
+    proximo.addEventListener('click', function () {
+      calEstado.mes++;
+      desenharCalendario();
+    });
+    mes.appendChild(anterior);
+    mes.appendChild(nomeMes);
+    mes.appendChild(proximo);
+    painel.appendChild(mes);
+    const grade = el('div', 'wa-copiar-cal-grade');
+    grade.id = ID + '-cal-grade';
+    painel.appendChild(grade);
+    const hora = el('div', 'wa-copiar-cal-hora');
+    hora.appendChild(el('span', '', 'Hora'));
+    const entradaHora = document.createElement('input');
+    entradaHora.type = 'number';
+    entradaHora.id = ID + '-cal-hora';
+    entradaHora.min = '0';
+    entradaHora.max = '23';
+    const entradaMinuto = document.createElement('input');
+    entradaMinuto.type = 'number';
+    entradaMinuto.id = ID + '-cal-minuto';
+    entradaMinuto.min = '0';
+    entradaMinuto.max = '59';
+    hora.appendChild(entradaHora);
+    hora.appendChild(el('span', '', ':'));
+    hora.appendChild(entradaMinuto);
+    painel.appendChild(hora);
+    const botoes = el('div', 'wa-copiar-cal-botoes');
+    const btnAgora = el('button', 'wa-copiar-btn', 'Agora');
+    btnAgora.type = 'button';
+    btnAgora.addEventListener('click', function () {
+      const agora = new Date();
+      calEstado.ano = agora.getFullYear();
+      calEstado.mes = agora.getMonth();
+      calEstado.dia = agora.getDate();
+      document.getElementById(ID + '-cal-hora').value =
+        agora.getHours();
+      document.getElementById(ID + '-cal-minuto').value =
+        agora.getMinutes();
+      desenharCalendario();
+    });
+    const btnCancelarCal = el('button', 'wa-copiar-btn', 'Cancelar');
+    btnCancelarCal.type = 'button';
+    btnCancelarCal.addEventListener('click', fecharCalendario);
+    const btnAplicar = el('button', 'wa-copiar-btn', 'Aplicar');
+    btnAplicar.type = 'button';
+    btnAplicar.addEventListener('click', aplicarCalendario);
+    botoes.appendChild(btnAgora);
+    botoes.appendChild(btnCancelarCal);
+    botoes.appendChild(btnAplicar);
+    painel.appendChild(botoes);
+    return painel;
+  }
+
+  function calendarioAberto() {
+    const painel = document.getElementById(ID + '-cal');
+    return !!painel && painel.style.display === 'flex';
+  }
+
+  function abrirCalendario(id, rotulo) {
+    const campo = document.getElementById(id);
+    const base = campo.dataset.valor
+      ? new Date(campo.dataset.valor) : new Date();
+    calEstado = {
+      id: id,
+      ano: base.getFullYear(),
+      mes: base.getMonth(),
+      dia: base.getDate(),
+    };
+    document.getElementById(ID + '-cal-titulo').textContent =
+      rotulo + ' — escolher data e hora';
+    document.getElementById(ID + '-cal-hora').value = base.getHours();
+    document.getElementById(ID + '-cal-minuto').value =
+      base.getMinutes();
+    document.getElementById(ID + '-cal-fundo').style.display = 'block';
+    document.getElementById(ID + '-cal').style.display = 'flex';
+    desenharCalendario();
+  }
+
+  function fecharCalendario() {
+    const painel = document.getElementById(ID + '-cal');
+    const fundoCal = document.getElementById(ID + '-cal-fundo');
+    if (painel) painel.style.display = 'none';
+    if (fundoCal) fundoCal.style.display = 'none';
+    calEstado = null;
+  }
+
+  function desenharCalendario() {
+    if (!calEstado) return;
+    const primeiro = new Date(calEstado.ano, calEstado.mes, 1);
+    calEstado.ano = primeiro.getFullYear();
+    calEstado.mes = primeiro.getMonth();
+    const meses = ['janeiro', 'fevereiro', 'março', 'abril', 'maio',
+      'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro',
+      'dezembro'];
+    const nomeDoMes = meses[calEstado.mes];
+    document.getElementById(ID + '-cal-mes').textContent =
+      nomeDoMes.charAt(0).toUpperCase() + nomeDoMes.slice(1) +
+      ' de ' + calEstado.ano;
+    const grade = document.getElementById(ID + '-cal-grade');
+    grade.innerHTML = '';
+    ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach(function (letra) {
+      grade.appendChild(el('div', 'wa-copiar-cal-semana', letra));
+    });
+    // Grade de 6 semanas começando no domingo anterior ao dia 1.
+    const inicio = new Date(calEstado.ano, calEstado.mes,
+      1 - primeiro.getDay());
+    for (let i = 0; i < 42; i++) {
+      const data = new Date(inicio.getFullYear(), inicio.getMonth(),
+        inicio.getDate() + i);
+      const dia = el('button', 'wa-copiar-cal-dia',
+        String(data.getDate()));
+      dia.type = 'button';
+      dia.dataset.dia = String(data.getDate());
+      if (data.getMonth() !== calEstado.mes) {
+        dia.classList.add('fora');
+      }
+      if (data.getFullYear() === calEstado.ano &&
+          data.getMonth() === calEstado.mes &&
+          data.getDate() === calEstado.dia) {
+        dia.classList.add('escolhido');
+      }
+      dia.addEventListener('click', function () {
+        calEstado.ano = data.getFullYear();
+        calEstado.mes = data.getMonth();
+        calEstado.dia = data.getDate();
+        desenharCalendario();
+      });
+      grade.appendChild(dia);
+    }
+  }
+
+  function aplicarCalendario() {
+    if (!calEstado) return;
+    function limitar(id, maximo) {
+      const valor = parseInt(document.getElementById(id).value, 10);
+      if (isNaN(valor)) return 0;
+      return Math.min(maximo, Math.max(0, valor));
+    }
+    const escolhido = new Date(calEstado.ano, calEstado.mes,
+      calEstado.dia, limitar(ID + '-cal-hora', 23),
+      limitar(ID + '-cal-minuto', 59));
+    definirCampoPeriodo(calEstado.id, escolhido.getTime());
+    fecharCalendario();
+    // Já seleciona o período se os dois lados formam um intervalo
+    // válido; senão espera ele ajustar o outro lado.
+    const de = document.getElementById(ID + '-de').dataset.valor;
+    const ate = document.getElementById(ID + '-ate').dataset.valor;
+    if (de && ate && new Date(de) <= new Date(ate)) {
+      selecionarPeriodo();
+    }
+  }
+
   // Marca automaticamente só as mensagens dentro do período De/Até
   // (bordas incluídas), sem esconder as outras da lista. Período
   // inválido ou vazio não mexe na seleção atual.
   function selecionarPeriodo() {
     const status = document.getElementById(ID + '-status');
-    const deValor = document.getElementById(ID + '-de').value;
-    const ateValor = document.getElementById(ID + '-ate').value;
+    const deValor = document.getElementById(ID + '-de').dataset.valor;
+    const ateValor = document.getElementById(ID + '-ate').dataset.valor;
     const de = deValor ? new Date(deValor).getTime() : NaN;
     const ate = ateValor ? new Date(ateValor).getTime() : NaN;
     if (isNaN(de) || isNaN(ate)) {
@@ -941,7 +1204,8 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
         } else {
           btn.innerHTML = SVG_OK + '<span>Copiado ✓</span>';
           btn.disabled = false;
-          timerBotao = setTimeout(restaurarBotaoCopiar, 1600);
+          // Modo original: copiou, fecha o modal.
+          timerBotao = setTimeout(fecharModal, 650);
         }
       }, espera);
     }
@@ -1017,8 +1281,14 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     cab.appendChild(btn);
   }
 
-  // Botão de figurinha/emoji da barra de mensagem.
-  function botaoFigurinha(rodape) {
+  // Bloco das figurinhas na barra: o botão de colar entra dentro
+  // da div da mensagem, logo depois desse bloco (outerHTML real:
+  // anexar | bloco de figurinhas | campo | microfone). Colocar o
+  // botão dentro do bloco deixava ele fora da div da mensagem.
+  function blocoFigurinhas(rodape) {
+    const slot = rodape.querySelector(
+      '[data-testid="chat_thread_expressions_button_slot"]');
+    if (slot && slot.parentElement) return slot.parentElement;
     const ancora = rodape.querySelector(
       '[data-testid="smiley"], [data-testid="emoji"], ' +
       '[data-testid="sticker"], ' +
@@ -1026,7 +1296,8 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       'button[aria-label*="sticker" i], ' +
       'button[aria-label*="emoji" i]');
     if (!ancora) return null;
-    return ancora.closest('button') || ancora;
+    const botao = ancora.closest('button') || ancora;
+    return botao.parentElement || botao;
   }
 
   function garantirBotaoColar() {
@@ -1037,8 +1308,8 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       if (btn) btn.remove();
       return;
     }
-    const figurinha = botaoFigurinha(rodape);
-    // Já está logo depois do botão de figurinha: nada a fazer.
+    const figurinha = blocoFigurinhas(rodape);
+    // Já está logo depois do bloco de figurinhas: nada a fazer.
     if (btn && figurinha && btn.previousElementSibling === figurinha) {
       return;
     }
@@ -1056,7 +1327,7 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
       btn.addEventListener('click', colarNaBarra);
     }
     if (figurinha && figurinha.parentElement) {
-      // Dentro da barrinha, logo depois do botão de figurinha.
+      // Dentro da div da mensagem, depois do bloco de figurinhas.
       figurinha.parentElement.insertBefore(
         btn, figurinha.nextElementSibling);
       return;
@@ -1166,7 +1437,7 @@ body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
     if (btnCopiar && btnCopiar.isConnected &&
         btnColar && btnColar.isConnected) {
       const rodape = document.querySelector('#main footer');
-      const figurinha = rodape ? botaoFigurinha(rodape) : null;
+      const figurinha = rodape ? blocoFigurinhas(rodape) : null;
       if (!figurinha ||
           btnColar.previousElementSibling === figurinha) return;
     }

@@ -1,5 +1,21 @@
 # Projeto WhatsApp — histórico
 
+## v1.2.0.2026.12.26 — 2026-12-26
+
+Rodapé do modal volta ao modo original: [Cancelar] [Copiar], e o
+Copiar fecha o modal ao terminar (erro mantém aberto com aviso).
+Botão de colar entra dentro da div da mensagem, logo depois do
+bloco de figurinhas — antes ele caía dentro do bloco e ficava
+fora da div, como mostrou o outerHTML do Edelweis. Data e hora
+do filtro ganham calendário próprio: clicar no campo abre painel
+destacado (borda verde, sombra, resto do modal ofuscado) com
+título do campo, grade do mês, hora/minuto e
+[Agora] [Cancelar] [Aplicar]; aplicar já seleciona o período se
+o intervalo estiver válido, Esc fecha só o calendário. Sai o
+calendário do navegador, que abria por cima dos dados sem se
+diferenciar. Campos mostram dd/mm/aaaa hh:mm. Testes 51/51
+(`testes/teste-v1.2.0.js`).
+
 ## v1.1.4.2026.12.25 — 2026-12-25
 
 Versão mostrada no modal volta ao padrão dos outros projetos,
