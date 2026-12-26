@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.0.0
-// @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo (onde começa e onde termina) e cópia formatada com a citação das respostas (responder) incluída. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
+// @version      1.1.0
+// @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com bolinha colorida por participante e a citação das respostas (responder) incluída, mais botão de colar na barra de mensagem. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
 // @grant        GM_setClipboard
@@ -22,11 +22,22 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.0.0';
+  const VERSAO = '1.1.0';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Filtro de data e hora no modal: campos De/Até já preenchidos ' +
+      'com a primeira e a última mensagem carregadas, e o botão ' +
+      'Selecionar período marca automaticamente só as mensagens ' +
+      'dentro do período. Na cópia, cada participante ganha uma ' +
+      'bolinha colorida no início da linha, a mesma cor na cópia ' +
+      'inteira. Rodapé do modal vira [Copiar] [Fechar], com o ' +
+      'Copiar mantendo o modal aberto. Botão novo de colar direto ' +
+      'na barra de mensagem: cola no cursor, sem apagar o que já ' +
+      'foi digitado e sem enviar. E os botões aparecem quase na ' +
+      'hora quando a conversa abre ou troca, sem a espera de antes.'],
+    ['v1.0.0',
       'Primeira versão. Botão de copiar no topo da conversa aberta ' +
       'abre um modal com as mensagens já carregadas (sem rolar pra ' +
       'carregar antigas), checkbox em cada uma: clica onde começa, ' +
@@ -186,6 +197,7 @@
     let cabecalho = '';
     let nome = '';
     let hora = '';
+    let dataHora = null; // timestamp, pro filtro de período
     const pre = primeiroFora(balao, '[data-pre-plain-text]');
     if (pre) {
       const bruto = pre.getAttribute('data-pre-plain-text') || '';
@@ -195,6 +207,12 @@
         nome = m[2].trim();
         const h = m[1].match(/\d{1,2}:\d{2}/);
         hora = h ? h[0] : '';
+        const d = m[1].match(
+          /(\d{1,2}):(\d{2}),\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (d) {
+          dataHora = new Date(+d[5], +d[4] - 1, +d[3], +d[1], +d[2])
+            .getTime();
+        }
       }
     }
 
@@ -235,6 +253,7 @@
       cabecalho: cabecalho,
       nome: nome,
       hora: hora,
+      dataHora: dataHora,
       texto: corpo,
       citada: lerCitacao(balao),
     };
@@ -253,11 +272,52 @@
       const msg = lerMensagem(balao, nomeConversa);
       if (msg) mensagens.push(msg);
     });
+    inferirDatas(mensagens);
     return mensagens;
   }
 
-  function linhaParaCopiar(msg) {
-    let linha = msg.cabecalho;
+  // Mídia sem legenda só traz a hora no balão. Pro filtro de período,
+  // a data dela é inferida das mensagens vizinhas na ordem da
+  // conversa (só pro filtro; a cópia continua só com a hora).
+  function inferirDatas(mensagens) {
+    const DIA = 24 * 60 * 60 * 1000;
+    function comHora(base, hora) {
+      const m = (hora || '').match(/(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      const d = new Date(base);
+      d.setHours(+m[1], +m[2], 0, 0);
+      return d.getTime();
+    }
+    let anterior = null;
+    mensagens.forEach(function (msg) {
+      if (msg.dataHora != null) { anterior = msg.dataHora; return; }
+      if (anterior == null) return;
+      let candidato = comHora(anterior, msg.hora);
+      if (candidato == null) return;
+      while (candidato < anterior) candidato += DIA;
+      msg.dataHora = candidato;
+      anterior = candidato;
+    });
+    // Mídias antes da primeira mensagem com data: infere de trás
+    // pra frente a partir da próxima com data.
+    let proxima = null;
+    for (let i = mensagens.length - 1; i >= 0; i--) {
+      const msg = mensagens[i];
+      if (msg.dataHora != null) { proxima = msg.dataHora; continue; }
+      if (proxima == null) continue;
+      let candidato = comHora(proxima, msg.hora);
+      if (candidato == null) continue;
+      while (candidato > proxima) candidato -= DIA;
+      msg.dataHora = candidato;
+      proxima = candidato;
+    }
+  }
+
+  const BOLINHAS = ['🟢', '🟣', '🔵', '🟠', '🔴', '🟡', '🟤',
+    '⚫', '⚪', '🩷', '🩵', '🩶'];
+
+  function linhaParaCopiar(msg, bolinha) {
+    let linha = (bolinha ? bolinha + ' ' : '') + msg.cabecalho;
     if (msg.citada) {
       const autor = msg.citada.autor === 'Você'
         ? 'você' : msg.citada.autor;
@@ -271,7 +331,7 @@
   // ==================================================================
   // VISUAL — padrões da casa
   // ------------------------------------------------------------------
-  // Modal de tamanho fixo, fecha só no ✕/Cancelar/Esc (nada de clicar
+  // Modal de tamanho fixo, fecha só no ✕/Fechar/Esc (nada de clicar
   // fora), rótulo de versão com largura fixa abrindo o histórico
   // (scrollbar invisível), contador com largura fixa, botão de copiar
   // já nasce com ícone e largura máxima fixa e usa a animação padrão
@@ -279,12 +339,12 @@
   // Cores próprias, seguindo o tema claro/escuro do WhatsApp.
   // ==================================================================
   const CSS = `
-#${ID}-btn{flex:0 0 auto;width:40px;height:40px;border:0;border-radius:50%;
+#${ID}-btn,#${ID}-colar-btn{flex:0 0 auto;width:40px;height:40px;border:0;border-radius:50%;
   background:transparent;color:#54656f;cursor:pointer;display:inline-flex;
   align-items:center;justify-content:center;padding:0;margin:0 2px}
-#${ID}-btn:hover{background:rgba(0,168,132,.14);color:#00a884}
-#${ID}-btn svg{width:22px;height:22px;flex:0 0 auto}
-body.dark #${ID}-btn{color:#aebac1}
+#${ID}-btn:hover,#${ID}-colar-btn:hover{background:rgba(0,168,132,.14);color:#00a884}
+#${ID}-btn svg,#${ID}-colar-btn svg{width:22px;height:22px;flex:0 0 auto}
+body.dark #${ID}-btn,body.dark #${ID}-colar-btn{color:#aebac1}
 #${ID}-fundo,#${ID}-hist-fundo{position:fixed;inset:0;display:none;
   align-items:center;justify-content:center;background:rgba(0,0,0,.62);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -326,6 +386,16 @@ body.dark #${ID}-btn{color:#aebac1}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wa-copiar-contador{flex:0 0 128px;width:128px;text-align:right;
   font-size:12px;color:#667781;white-space:nowrap;overflow:hidden}
+.wa-copiar-filtro{flex:0 0 48px;height:48px;box-sizing:border-box;
+  display:flex;align-items:center;gap:8px;padding:0 12px;
+  border-bottom:1px solid #e9edef}
+.wa-copiar-campo{flex:1;min-width:0;display:flex;align-items:center;gap:6px;
+  font-size:12px;color:#667781;white-space:nowrap}
+.wa-copiar-campo input{flex:1;min-width:0;height:32px;box-sizing:border-box;
+  border:1px solid #d1d7db;border-radius:7px;background:#fff;color:#111b21;
+  font-family:inherit;font-size:12px;padding:0 6px;color-scheme:light}
+.wa-copiar-periodo{flex:0 0 148px;width:148px;height:32px;text-align:center;
+  padding:0}
 .wa-copiar-lista{flex:1;min-height:0;overflow-y:auto;padding:6px 0;
   scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.25) transparent}
 .wa-copiar-lista::-webkit-scrollbar{width:6px}
@@ -362,10 +432,10 @@ body.dark #${ID}-btn{color:#aebac1}
   border-top:1px solid #e9edef}
 .wa-copiar-status{flex:1;min-width:0;font-size:12px;color:#c0392b;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wa-copiar-cancelar{flex:0 0 96px;width:96px;height:36px;text-align:center;
+.wa-copiar-fechar-btn{flex:0 0 96px;width:96px;height:36px;text-align:center;
   background:transparent;color:#54656f;border:1px solid #d1d7db;
   border-radius:8px;cursor:pointer;font-size:13px;font-family:inherit}
-.wa-copiar-cancelar:hover{background:rgba(0,0,0,.05)}
+.wa-copiar-fechar-btn:hover{background:rgba(0,0,0,.05)}
 .wa-copiar-copiar{flex:0 0 148px;width:148px;height:36px;box-sizing:border-box;
   display:inline-flex;align-items:center;justify-content:center;gap:7px;
   background:#00a884;color:#fff;border:1px solid #00a884;border-radius:8px;
@@ -388,7 +458,11 @@ body.dark #${ID}-btn{color:#aebac1}
 #${ID}-fundo.wa-copiar-escuro,#${ID}-hist-fundo.wa-copiar-escuro{color:#e9edef}
 .wa-copiar-escuro .wa-copiar-modal{background:#111b21;border-color:#2a3942}
 .wa-copiar-escuro .wa-copiar-topo,.wa-copiar-escuro .wa-copiar-barra,
+.wa-copiar-escuro .wa-copiar-filtro,
 .wa-copiar-escuro .wa-copiar-rodape{border-color:#222d34}
+.wa-copiar-escuro .wa-copiar-campo{color:#8696a0}
+.wa-copiar-escuro .wa-copiar-campo input{background:#1f2c34;color:#e9edef;
+  border-color:#2a3942;color-scheme:dark}
 .wa-copiar-escuro .wa-copiar-sub,.wa-copiar-escuro .wa-copiar-dica,
 .wa-copiar-escuro .wa-copiar-contador,.wa-copiar-escuro .wa-copiar-hora,
 .wa-copiar-escuro .wa-copiar-vazio{color:#8696a0}
@@ -402,12 +476,19 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-escuro .wa-copiar-citada{background:#1f2c34}
 .wa-copiar-escuro .wa-copiar-citada-autor{color:#00a884}
 .wa-copiar-escuro .wa-copiar-citada-texto{color:#aebac1}
-.wa-copiar-escuro .wa-copiar-cancelar{color:#aebac1;border-color:#2a3942}
-.wa-copiar-escuro .wa-copiar-cancelar:hover{background:rgba(255,255,255,.07)}
+.wa-copiar-escuro .wa-copiar-fechar-btn{color:#aebac1;border-color:#2a3942}
+.wa-copiar-escuro .wa-copiar-fechar-btn:hover{background:rgba(255,255,255,.07)}
 .wa-copiar-escuro .wa-copiar-hist-texto{color:#aebac1}
 .wa-copiar-escuro .wa-copiar-lista{scrollbar-color:rgba(255,255,255,.25) transparent}
 .wa-copiar-escuro .wa-copiar-lista::-webkit-scrollbar-thumb{
   background:rgba(255,255,255,.25)}
+#${ID}-aviso{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);
+  z-index:2147483002;display:none;max-width:min(420px,calc(100vw - 32px));
+  box-sizing:border-box;padding:9px 14px;border-radius:9px;
+  background:#111b21;color:#e9edef;border:1px solid #2a3942;
+  box-shadow:0 10px 28px rgba(0,0,0,.4);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:12px;line-height:1.4;text-align:center}
 `;
 
   const SVG_COPIAR =
@@ -421,6 +502,12 @@ body.dark #${ID}-btn{color:#aebac1}
     'stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M21 12a9 9 0 1 1-2.64-6.36"/>' +
     '<path d="M21 3v6h-6"/></svg>';
+  const SVG_COLAR =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/>' +
+    '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>' +
+    '<path d="M12 11v6"/><path d="m9.5 14.5 2.5 2.5 2.5-2.5"/></svg>';
   const SVG_OK =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" ' +
@@ -500,26 +587,48 @@ body.dark #${ID}-btn{color:#aebac1}
     barra.appendChild(dica);
     barra.appendChild(contador);
 
+    const filtro = el('div', 'wa-copiar-filtro');
+    function campoPeriodo(rotulo, id) {
+      const campo = el('label', 'wa-copiar-campo');
+      campo.appendChild(el('span', '', rotulo));
+      const entrada = document.createElement('input');
+      entrada.type = 'datetime-local';
+      entrada.id = id;
+      entrada.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') selecionarPeriodo();
+      });
+      campo.appendChild(entrada);
+      return campo;
+    }
+    filtro.appendChild(campoPeriodo('De', ID + '-de'));
+    filtro.appendChild(campoPeriodo('Até', ID + '-ate'));
+    const btnPeriodo = el('button',
+      'wa-copiar-btn wa-copiar-periodo', 'Selecionar período');
+    btnPeriodo.type = 'button';
+    btnPeriodo.addEventListener('click', selecionarPeriodo);
+    filtro.appendChild(btnPeriodo);
+
     const lista = el('div', 'wa-copiar-lista');
     lista.id = ID + '-lista';
 
     const rodape = el('div', 'wa-copiar-rodape');
     const status = el('div', 'wa-copiar-status');
     status.id = ID + '-status';
-    const btnCancelar = el('button', 'wa-copiar-cancelar', 'Cancelar');
-    btnCancelar.type = 'button';
-    btnCancelar.addEventListener('click', fecharModal);
     const btnCopiar = el('button', 'wa-copiar-copiar');
     btnCopiar.type = 'button';
     btnCopiar.id = ID + '-copiar';
     btnCopiar.innerHTML = SVG_COPIAR + '<span>Copiar</span>';
     btnCopiar.addEventListener('click', copiarSelecionadas);
+    const btnFecharRodape = el('button', 'wa-copiar-fechar-btn', 'Fechar');
+    btnFecharRodape.type = 'button';
+    btnFecharRodape.addEventListener('click', fecharModal);
     rodape.appendChild(status);
-    rodape.appendChild(btnCancelar);
     rodape.appendChild(btnCopiar);
+    rodape.appendChild(btnFecharRodape);
 
     modal.appendChild(topo);
     modal.appendChild(barra);
+    modal.appendChild(filtro);
     modal.appendChild(lista);
     modal.appendChild(rodape);
     fundo.appendChild(modal);
@@ -549,7 +658,7 @@ body.dark #${ID}-btn{color:#aebac1}
     });
     const histRodape = el('div', 'wa-copiar-rodape');
     histRodape.appendChild(el('div', 'wa-copiar-status', ''));
-    const histBtnFechar = el('button', 'wa-copiar-cancelar', 'Fechar');
+    const histBtnFechar = el('button', 'wa-copiar-fechar-btn', 'Fechar');
     histBtnFechar.type = 'button';
     histBtnFechar.addEventListener('click', fecharHistorico);
     histRodape.appendChild(histBtnFechar);
@@ -587,6 +696,15 @@ body.dark #${ID}-btn{color:#aebac1}
     document.getElementById(ID + '-sub').textContent = nomeDaConversa();
     document.getElementById(ID + '-status').textContent = '';
     restaurarBotaoCopiar();
+    // Filtro de período já nasce com a primeira e a última mensagem
+    // carregadas; ele só ajusta o que quer cortar.
+    const comData = mensagens.filter(function (m) {
+      return m.dataHora != null;
+    });
+    document.getElementById(ID + '-de').value = comData.length
+      ? paraCampoData(comData[0].dataHora) : '';
+    document.getElementById(ID + '-ate').value = comData.length
+      ? paraCampoData(comData[comData.length - 1].dataHora) : '';
 
     const lista = document.getElementById(ID + '-lista');
     lista.innerHTML = '';
@@ -657,6 +775,51 @@ body.dark #${ID}-btn{color:#aebac1}
     atualizarSelecao();
   }
 
+  function paraCampoData(ts) {
+    const d = new Date(ts);
+    const p2 = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' +
+      p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+
+  // Marca automaticamente só as mensagens dentro do período De/Até
+  // (bordas incluídas), sem esconder as outras da lista. Período
+  // inválido ou vazio não mexe na seleção atual.
+  function selecionarPeriodo() {
+    const status = document.getElementById(ID + '-status');
+    const deValor = document.getElementById(ID + '-de').value;
+    const ateValor = document.getElementById(ID + '-ate').value;
+    const de = deValor ? new Date(deValor).getTime() : NaN;
+    const ate = ateValor ? new Date(ateValor).getTime() : NaN;
+    if (isNaN(de) || isNaN(ate)) {
+      status.textContent = 'Preenche o De e o Até do período.';
+      return;
+    }
+    if (de > ate) {
+      status.textContent = 'O De está depois do Até.';
+      return;
+    }
+    // O Até vale o minuto inteiro (22:03 inclui a mensagem das 22:03).
+    const ateFim = ate + 59999;
+    const dentro = mensagens.map(function (msg) {
+      return msg.dataHora != null &&
+        msg.dataHora >= de && msg.dataHora <= ateFim;
+    });
+    const primeira = dentro.indexOf(true);
+    if (primeira < 0) {
+      status.textContent = 'Nenhuma mensagem nesse período.';
+      return;
+    }
+    caixas.forEach(function (c, i) { c.checked = !!dentro[i]; });
+    status.textContent = '';
+    ancora = primeira;
+    intervaloFechado = true;
+    atualizarSelecao();
+    const lista = document.getElementById(ID + '-lista');
+    const item = caixas[primeira].closest('.wa-copiar-item');
+    lista.scrollTop = Math.max(0, item.offsetTop - 8);
+  }
+
   function selecionarTodas() {
     ancora = caixas.length ? 0 : null;
     intervaloFechado = true;
@@ -707,7 +870,17 @@ body.dark #${ID}-btn{color:#aebac1}
       return caixas[i] && caixas[i].checked;
     });
     if (!escolhidas.length) return;
-    const texto = escolhidas.map(linhaParaCopiar).join('\n');
+    // Uma cor por participante, na ordem em que aparece na cópia.
+    const cores = {};
+    let proximaCor = 0;
+    const texto = escolhidas.map(function (msg) {
+      const quem = msg.nome || msg.cabecalho;
+      if (!(quem in cores)) {
+        cores[quem] = BOLINHAS[proximaCor % BOLINHAS.length];
+        proximaCor++;
+      }
+      return linhaParaCopiar(msg, cores[quem]);
+    }).join('\n');
     const btn = document.getElementById(ID + '-copiar');
     const status = document.getElementById(ID + '-status');
     status.textContent = '';
@@ -758,13 +931,31 @@ body.dark #${ID}-btn{color:#aebac1}
   }
 
   // ==================================================================
-  // BOTÃO NO TOPO DA CONVERSA
+  // BOTÕES NA CONVERSA — copiar no topo, colar na barra de mensagem
   // ------------------------------------------------------------------
-  // Aparece só com conversa aberta. O WhatsApp redesenha o topo ao
-  // trocar de conversa, então um observador recoloca o botão quando
-  // ele some (sem ficar checando de segundo em segundo).
+  // Aparecem só com conversa aberta. O WhatsApp redesenha a conversa
+  // ao trocar de chat, então um observador recoloca os botões quando
+  // eles somem — conferindo na hora, sem espera e sem ficar checando
+  // de segundo em segundo: se os dois já estão no lugar, ele nem
+  // procura nada.
   // ==================================================================
-  function garantirBotao() {
+  function campoMensagem() {
+    const rodape = document.querySelector('#main footer');
+    if (!rodape) return null;
+    let campo = rodape.querySelector(
+      '[data-testid="conversation-compose-box-input"]');
+    if (campo && !campo.isContentEditable) {
+      campo = campo.querySelector('[contenteditable="true"]') || campo;
+    }
+    if (!campo) {
+      campo = rodape.querySelector(
+        'div[contenteditable="true"][data-tab], ' +
+        'div[contenteditable="true"][role="textbox"]');
+    }
+    return campo;
+  }
+
+  function garantirBotaoCopiar() {
     const cab = document.querySelector('#main header');
     const painel = document.querySelector(
       '#main [data-testid="conversation-panel-messages"], #main footer');
@@ -786,12 +977,139 @@ body.dark #${ID}-btn{color:#aebac1}
     cab.appendChild(btn);
   }
 
-  let timerObservador = null;
+  function garantirBotaoColar() {
+    const rodape = document.querySelector('#main footer');
+    const campo = campoMensagem();
+    let btn = document.getElementById(ID + '-colar-btn');
+    if (!rodape || !campo) {
+      if (btn) btn.remove();
+      return;
+    }
+    // A linha da barra de mensagem é o filho direto do rodapé que
+    // contém o campo de digitar; o botão entra no fim dessa linha,
+    // depois do microfone/enviar, sem empurrar o campo.
+    let linha = campo;
+    while (linha.parentElement && linha.parentElement !== rodape) {
+      linha = linha.parentElement;
+    }
+    const destino = linha === campo ? rodape : linha;
+    if (btn && destino.contains(btn)) return;
+    if (!btn) {
+      btn = el('button');
+      btn.id = ID + '-colar-btn';
+      btn.type = 'button';
+      btn.title = 'Colar';
+      btn.setAttribute('aria-label', 'Colar');
+      btn.innerHTML = SVG_COLAR;
+      // Não rouba o foco nem o cursor do campo de mensagem.
+      btn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+      });
+      btn.addEventListener('click', colarNaBarra);
+    }
+    destino.appendChild(btn);
+  }
+
+  function garantirBotoes() {
+    garantirBotaoCopiar();
+    garantirBotaoColar();
+  }
+
+  // Aviso discreto na tela, sem alert.
+  let timerAviso = null;
+  function avisar(texto) {
+    montarEstilo();
+    let aviso = document.getElementById(ID + '-aviso');
+    if (!aviso) {
+      aviso = el('div');
+      aviso.id = ID + '-aviso';
+      aviso.setAttribute('role', 'status');
+      document.body.appendChild(aviso);
+    }
+    aviso.textContent = texto;
+    aviso.style.display = 'block';
+    clearTimeout(timerAviso);
+    timerAviso = setTimeout(function () {
+      aviso.style.display = 'none';
+    }, 3200);
+  }
+
+  // Cola a área de transferência no campo de mensagem, na posição do
+  // cursor, sem apagar o que já foi digitado e sem enviar.
+  async function colarNaBarra() {
+    const campo = campoMensagem();
+    if (!campo) {
+      avisar('Não achei o campo de mensagem.');
+      return;
+    }
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      avisar('Este navegador não deixou ler a área de transferência.');
+      return;
+    }
+    let texto = '';
+    try {
+      texto = await navigator.clipboard.readText();
+    } catch (e) {
+      avisar('Não consegui ler a área de transferência. ' +
+        'Confere a permissão de colar do WhatsApp Web no Chrome.');
+      return;
+    }
+    if (!texto) {
+      avisar('A área de transferência está vazia.');
+      return;
+    }
+    campo.focus();
+    const selecao = window.getSelection();
+    if (!selecao.rangeCount || !campo.contains(selecao.anchorNode)) {
+      // Sem cursor no campo: cola no fim do que já está digitado.
+      const faixa = document.createRange();
+      faixa.selectNodeContents(campo);
+      faixa.collapse(false);
+      selecao.removeAllRanges();
+      selecao.addRange(faixa);
+    }
+    let deu = false;
+    try {
+      deu = document.execCommand('insertText', false, texto);
+    } catch (e) { deu = false; }
+    if (!deu) {
+      // Reserva: avisa o editor do WhatsApp como uma digitação.
+      const evento = new InputEvent('beforeinput', {
+        inputType: 'insertText', data: texto,
+        bubbles: true, cancelable: true,
+      });
+      if (campo.dispatchEvent(evento)) {
+        const faixa = selecao.getRangeAt(0);
+        faixa.deleteContents();
+        const no = document.createTextNode(texto);
+        faixa.insertNode(no);
+        faixa.setStartAfter(no);
+        faixa.collapse(true);
+        selecao.removeAllRanges();
+        selecao.addRange(faixa);
+        campo.dispatchEvent(new InputEvent('input', {
+          inputType: 'insertText', data: texto, bubbles: true,
+        }));
+      }
+    }
+  }
+
+  let recolocacaoAgendada = false;
   const observador = new MutationObserver(function () {
-    clearTimeout(timerObservador);
-    timerObservador = setTimeout(garantirBotao, 250);
+    const btnCopiar = document.getElementById(ID + '-btn');
+    const btnColar = document.getElementById(ID + '-colar-btn');
+    if (btnCopiar && btnCopiar.isConnected &&
+        btnColar && btnColar.isConnected) return;
+    if (!btnCopiar && !btnColar &&
+        !document.querySelector('#main header')) return;
+    if (recolocacaoAgendada) return;
+    recolocacaoAgendada = true;
+    setTimeout(function () {
+      recolocacaoAgendada = false;
+      garantirBotoes();
+    }, 0);
   });
   observador.observe(document.body, { childList: true, subtree: true });
   montarEstilo();
-  garantirBotao();
+  garantirBotoes();
 })();

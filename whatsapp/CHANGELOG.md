@@ -1,5 +1,41 @@
 # Projeto WhatsApp — histórico
 
+## v1.1.0 — 2026-12-25
+
+Rodada de melhorias pedida pelo Edelweis depois de confirmar a
+v1.0.0 funcionando no WhatsApp real (require incluído):
+
+- **Filtro de data e hora**: barra nova no modal com campos De/Até
+  já preenchidos com a primeira e a última mensagem carregadas.
+  "Selecionar período" marca automaticamente só as mensagens dentro
+  do período (bordas incluídas, Até vale o minuto inteiro), sem
+  esconder as outras; depois desmarca/marca uma a uma. Mídia sem
+  legenda entra pela data inferida das mensagens vizinhas, só pro
+  filtro. Período inválido ou sem mensagem avisa no rodapé e não
+  mexe na seleção atual.
+- **Bolinha colorida por participante** na cópia, no início da
+  linha (🟢/🟣/🔵...), uma cor por pessoa na ordem em que aparece
+  na cópia, a mesma cor na cópia inteira, grupo incluído.
+- **Rodapé [Copiar] [Fechar]**: Copiar primeiro, o Cancelar vira
+  Fechar, e o Copiar mantém o modal aberto mostrando "Copiado ✓".
+- **Botão de colar na barra de mensagem**: cola a área de
+  transferência no campo de digitar, na posição do cursor, sem
+  apagar o já digitado e sem enviar. Área vazia ou permissão
+  negada mostram aviso discreto na tela, sem alert. Na primeira
+  vez o Chrome pode pedir permissão de colar pro WhatsApp Web.
+- **Botões quase na hora**: saiu a espera de 250ms do observador;
+  ele confere na hora se algum botão sumiu e recoloca no mesmo
+  instante, sem checagem periódica.
+
+Testado na página simulada (`testes/teste-v1.1.0.js`, 43/43):
+período com bordas e áudio inferido, período inválido/vazio sem
+mexer na seleção, bolinhas conferidas caractere a caractere, ordem
+do rodapé, colar no cursor sem apagar, avisos de área vazia e
+permissão negada, botões voltando em menos de 80ms, tamanhos
+medidos e temas claro/escuro. Prints em `testes/print-v1.1.0.png`
+e `testes/print-v1.1.0-claro.png`. Teste no WhatsApp real pendente
+com o Edelweis.
+
 ## v1.0.0 — 2026-12-25
 
 Primeira versão. Dois arquivos, como nos outros projetos: núcleo
@@ -39,9 +75,9 @@ versão nova no GitHub.
   direto pra área de transferência.
 
 Testado em página simulando a estrutura do WhatsApp Web no Chromium
-headless (`testes/teste-v1.0.0.js`, 26/26): cliques nos checkboxes,
+headless (`testes/teste-v1.0.0.js`, 30/30): cliques nos checkboxes,
 intervalo, desmarcar uma a uma, cópia conferida caractere a
 caractere, tamanhos medidos antes/durante/depois, Esc, clicar fora,
 histórico e tema escuro. Prints em `testes/print-v1.0.0.png` (escuro)
-e `testes/print-v1.0.0-claro.png` (claro). Teste no WhatsApp real
-pendente com o Edelweis.
+e `testes/print-v1.0.0-claro.png` (claro). Confirmada pelo Edelweis
+no WhatsApp real em 2026-12-25, require incluído.

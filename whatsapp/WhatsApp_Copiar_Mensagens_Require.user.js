@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — require
 // @namespace    sique.whatsapp.copiar
-// @version      1.0.0
+// @version      1.1.0
 // @description  Casca: carrega o núcleo "WhatsApp_Copiar_Mensagens.user.js" do GitHub (Edelweiso0o/home, pasta whatsapp/) pelo @require. É este arquivo que é importado no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
 // @grant        GM_setClipboard
-// @require      https://raw.githubusercontent.com/Edelweiso0o/home/main/whatsapp/WhatsApp_Copiar_Mensagens.user.js?v=1.0.0
+// @require      https://raw.githubusercontent.com/Edelweiso0o/home/main/whatsapp/WhatsApp_Copiar_Mensagens.user.js?v=1.1.0
 // @updateURL    https://raw.githubusercontent.com/Edelweiso0o/home/main/whatsapp/WhatsApp_Copiar_Mensagens_Require.user.js
 // @downloadURL  https://raw.githubusercontent.com/Edelweiso0o/home/main/whatsapp/WhatsApp_Copiar_Mensagens_Require.user.js
 // @noframes
