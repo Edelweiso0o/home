@@ -2626,9 +2626,11 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 /* v7.50.0: calculadora de tempo */
 .calculadora-tempo { padding: 4px 2px; }
 .calc-titulo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-mudo); margin-bottom: 8px; }
-.calc-linha { display: grid; grid-template-columns: minmax(0,1fr) 64px 48px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+.calc-linha { display: grid; grid-template-columns: minmax(0,1fr) 64px 48px 84px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
 .calc-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .calc-media { color: var(--texto-fraco); text-align: right; }
 .calc-qtd { width: 48px; padding: 4px 6px; background: var(--card); color: var(--texto); border: 1px solid var(--border); border-radius: 6px; text-align: center; }
 .calc-total { margin-top: 8px; font-size: 13px; color: var(--texto-fraco); }
 .calc-total strong { color: var(--texto); }
+.calc-inicio { width: 96px; }
+#btnConfirmarMeta { margin-top: 10px; }

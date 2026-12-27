@@ -936,6 +936,12 @@
         if (ev.key === 'Escape') document.getElementById('modalCalculadora').hidden = true;
     });
     var calcQtd = {};
+    try { calcQtd = JSON.parse(localStorage.getItem('assistidos.calcQtd') || '{}'); } catch (e) { calcQtd = {}; }
+    var calcInicio = localStorage.getItem('assistidos.calcInicio') || '';
+    var calcMeta = null;
+    try { calcMeta = JSON.parse(localStorage.getItem('assistidos.calcMeta') || 'null'); } catch (e) { calcMeta = null; }
+    var calcMarcados = {};
+    try { calcMarcados = JSON.parse(localStorage.getItem('assistidos.calcMarcados') || '{}'); } catch (e) { calcMarcados = {}; }
     function desenharCalculadora() {
         var caixa = document.getElementById('calculadoraTempo');
         if (!caixa) return;
@@ -950,33 +956,69 @@
             return { item: item, media: media };
         }).filter(Boolean);
         if (!linhas.length) { caixa.innerHTML = ''; return; }
-        caixa.innerHTML = '' +
+        caixa.innerHTML = '<div class="calc-linha"><span>Hora inicial</span><span></span>' +
+            '<input type="time" class="calc-qtd calc-inicio" id="calcInicio" value="' + calcInicio + '"></div>' +
             linhas.map(function (l) {
                 return '<div class="calc-linha">' +
                     '<span class="calc-nome" title="' + escaparHTML(l.item.titulo) + '">' + escaparHTML(l.item.titulo) + '</span>' +
                     '<span class="calc-media mono">' + segParaHMS(l.media) + '</span>' +
                     '<input type="number" class="calc-qtd" min="0" max="99" step="1" value="' + calcQtd[l.item.id] + '" data-calc="' + escaparHTML(l.item.id) + '" data-media="' + l.media + '" aria-label="Episódios de ' + escaparHTML(l.item.titulo) + '">' +
+                    '<button type="button" class="btn btn-ghost btn-mini calc-marcar" data-marcar="' + escaparHTML(l.item.id) + '">assisti ' + ((calcMarcados[l.item.id] || []).length) + '/' + calcQtd[l.item.id] + '</button>' +
                 '</div>';
             }).join('') +
-            '<div class="calc-total" id="calcTotal"></div>';
+            '<div class="calc-total" id="calcTotal"></div>' +
+            '<div class="calc-total" id="calcMetaInfo"></div>' +
+            '<button type="button" class="btn btn-primary btn-mini" id="btnConfirmarMeta">Confirmar meta</button>';
         caixa.querySelectorAll('.calc-qtd').forEach(function (inp) {
             inp.addEventListener('input', function () {
                 calcQtd[inp.getAttribute('data-calc')] = Math.max(0, parseInt(inp.value, 10) || 0);
+                localStorage.setItem('assistidos.calcQtd', JSON.stringify(calcQtd));
                 atualizarCalcTotal();
             });
+        });
+        caixa.querySelectorAll('.calc-marcar').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-marcar');
+                calcMarcados[id] = calcMarcados[id] || [];
+                calcMarcados[id].push(new Date().toISOString());
+                localStorage.setItem('assistidos.calcMarcados', JSON.stringify(calcMarcados));
+                desenharCalculadora();
+            });
+        });
+        document.getElementById('calcInicio').addEventListener('input', function (ev) {
+            calcInicio = ev.target.value;
+            localStorage.setItem('assistidos.calcInicio', calcInicio);
+            atualizarCalcTotal();
+        });
+        document.getElementById('btnConfirmarMeta').addEventListener('click', function () {
+            calcMeta = { inicio: calcInicio, qtd: Object.assign({}, calcQtd), quando: new Date().toISOString() };
+            localStorage.setItem('assistidos.calcMeta', JSON.stringify(calcMeta));
+            atualizarCalcTotal();
+            avisar('Meta confirmada e salva.');
         });
         atualizarCalcTotal();
     }
     function atualizarCalcTotal() {
         var el = document.getElementById('calcTotal');
         if (!el) return;
-        var totalSeg = 0;
-        document.querySelectorAll('.calc-qtd').forEach(function (inp) {
-            totalSeg += (parseInt(inp.value, 10) || 0) * (parseInt(inp.getAttribute('data-media'), 10) || 0);
+        var totalSeg = 0, restanteSeg = 0;
+        document.querySelectorAll('.calc-qtd[data-calc]').forEach(function (inp) {
+            var qtd = parseInt(inp.value, 10) || 0, media = parseInt(inp.getAttribute('data-media'), 10) || 0;
+            var feitos = (calcMarcados[inp.getAttribute('data-calc')] || []).length;
+            totalSeg += qtd * media;
+            restanteSeg += Math.max(0, qtd - feitos) * media;
         });
-        var fim = new Date(Date.now() + totalSeg * 1000);
+        var base = new Date();
+        if (calcInicio) { var p = calcInicio.split(':'); base.setHours(parseInt(p[0],10)||0, parseInt(p[1],10)||0, 0, 0); }
+        var fim = new Date(base.getTime() + totalSeg * 1000);
         var hh = String(fim.getHours()).padStart(2, '0'), mm = String(fim.getMinutes()).padStart(2, '0');
-        el.innerHTML = 'Total: <strong>' + segParaHMS(totalSeg) + '</strong> · termina às <strong>' + hh + ':' + mm + '</strong>';
+        var fimNovo = new Date(Date.now() + restanteSeg * 1000);
+        var nh = String(fimNovo.getHours()).padStart(2, '0'), nm = String(fimNovo.getMinutes()).padStart(2, '0');
+        el.innerHTML = 'Total: <strong>' + segParaHMS(totalSeg) + '</strong> · previsão inicial: <strong>' + hh + ':' + mm + '</strong>' +
+            '<br>Restam: <strong>' + segParaHMS(restanteSeg) + '</strong> · nova previsão: <strong>' + nh + ':' + nm + '</strong>' +
+            '<br>Tempo perdido: <strong>' + segParaHMS(Math.max(0, Math.round((fimNovo - fim) / 1000))) + '</strong>';
+        var mi = document.getElementById('calcMetaInfo');
+        if (mi) mi.innerHTML = calcMeta ? 'Meta confirmada: início ' + (calcMeta.inicio || 'agora') + ' · ' + Object.values(calcMeta.qtd).reduce(function(a,b){return a+b;},0) + ' episódio(s)' : '';
     }
 
     function desenharAgora() {
@@ -2238,12 +2280,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.50.1';
-    var VERSAO_DATA = '2026-12-27T09:58:00-03:00';
+    var VERSAO = '7.50.2';
+    var VERSAO_DATA = '2026-12-27T10:02:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.50.2', data: '27/12/2026', topicos: [
+            'Calculadora salva hora inicial, quantidades e meta confirmada.'
+        ] },
         { versao: '7.50.1', data: '27/12/2026', topicos: [
             'Calculadora vira botão no painel e abre em modal.'
         ] },
