@@ -968,7 +968,8 @@
             }).join('') +
             '<div class="calc-total" id="calcTotal"></div>' +
             '<div class="calc-total" id="calcMetaInfo"></div>' +
-            '<button type="button" class="btn btn-primary btn-mini" id="btnConfirmarMeta">Confirmar meta</button>';
+            '<div class="calc-acoes"><button type="button" class="btn btn-primary btn-mini" id="btnConfirmarMeta">Confirmar meta</button>' +
+            '<button type="button" class="btn btn-ghost btn-mini" id="btnResetCalc">Resetar</button></div>';
         caixa.querySelectorAll('.calc-qtd').forEach(function (inp) {
             inp.addEventListener('input', function () {
                 calcQtd[inp.getAttribute('data-calc')] = Math.max(0, parseInt(inp.value, 10) || 0);
@@ -989,6 +990,12 @@
             calcInicio = ev.target.value;
             localStorage.setItem('assistidos.calcInicio', calcInicio);
             atualizarCalcTotal();
+        });
+        document.getElementById('btnResetCalc').addEventListener('click', function () {
+            calcMarcados = {}; calcMeta = null;
+            localStorage.removeItem('assistidos.calcMarcados');
+            localStorage.removeItem('assistidos.calcMeta');
+            desenharCalculadora();
         });
         document.getElementById('btnConfirmarMeta').addEventListener('click', function () {
             calcMeta = { inicio: calcInicio, qtd: Object.assign({}, calcQtd), quando: new Date().toISOString() };
@@ -1014,9 +1021,13 @@
         var hh = String(fim.getHours()).padStart(2, '0'), mm = String(fim.getMinutes()).padStart(2, '0');
         var fimNovo = new Date(Date.now() + restanteSeg * 1000);
         var nh = String(fimNovo.getHours()).padStart(2, '0'), nm = String(fimNovo.getMinutes()).padStart(2, '0');
-        el.innerHTML = 'Total: <strong>' + segParaHMS(totalSeg) + '</strong> · previsão inicial: <strong>' + hh + ':' + mm + '</strong>' +
-            '<br>Restam: <strong>' + segParaHMS(restanteSeg) + '</strong> · nova previsão: <strong>' + nh + ':' + nm + '</strong>' +
-            '<br>Tempo perdido: <strong>' + segParaHMS(Math.max(0, Math.round((fimNovo - fim) / 1000))) + '</strong>';
+        el.innerHTML = '<div class="calc-grade">' +
+            '<div><span>Total</span><strong>' + segParaHMS(totalSeg) + '</strong></div>' +
+            '<div><span>Previsão inicial</span><strong>' + hh + ':' + mm + '</strong></div>' +
+            '<div><span>Restam</span><strong>' + segParaHMS(restanteSeg) + '</strong></div>' +
+            '<div><span>Nova previsão</span><strong>' + nh + ':' + nm + '</strong></div>' +
+            '<div><span>Tempo perdido</span><strong>' + segParaHMS(Math.max(0, Math.round((fimNovo - fim) / 1000))) + '</strong></div>' +
+            '</div>';
         var mi = document.getElementById('calcMetaInfo');
         if (mi) mi.innerHTML = calcMeta ? 'Meta confirmada: início ' + (calcMeta.inicio || 'agora') + ' · ' + Object.values(calcMeta.qtd).reduce(function(a,b){return a+b;},0) + ' episódio(s)' : '';
     }
@@ -2280,12 +2291,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.50.2';
-    var VERSAO_DATA = '2026-12-27T10:02:00-03:00';
+    var VERSAO = '7.50.3';
+    var VERSAO_DATA = '2026-12-27T10:11:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.50.3', data: '27/12/2026', topicos: [
+            'Calculadora com reset e informações organizadas.'
+        ] },
         { versao: '7.50.2', data: '27/12/2026', topicos: [
             'Calculadora salva hora inicial, quantidades e meta confirmada.'
         ] },

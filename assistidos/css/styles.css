@@ -2634,3 +2634,9 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 .calc-total strong { color: var(--texto); }
 .calc-inicio { width: 96px; }
 #btnConfirmarMeta { margin-top: 10px; }
+
+.calc-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.calc-grade > div { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.calc-grade span { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-mudo); }
+.calc-grade strong { font-size: 16px; color: var(--texto); }
+.calc-acoes { display: flex; gap: 8px; margin-top: 12px; }
