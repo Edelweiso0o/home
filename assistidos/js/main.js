@@ -176,7 +176,6 @@
     }
 
     function desenharResumo(resumo) {
-        desenharCalculadora();
         var el = document.getElementById('resumoTopo');
         if (!el) return;
         function num(v) { return (v === null || v === undefined || v === '') ? '—' : v; }
@@ -926,6 +925,16 @@
 
 
     // ---- calculadora de tempo (v7.50.0) ----
+    document.getElementById('btnCalculadora').addEventListener('click', function () {
+        desenharCalculadora();
+        document.getElementById('modalCalculadora').hidden = false;
+    });
+    document.getElementById('btnFecharCalc').addEventListener('click', function () {
+        document.getElementById('modalCalculadora').hidden = true;
+    });
+    document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') document.getElementById('modalCalculadora').hidden = true;
+    });
     var calcQtd = {};
     function desenharCalculadora() {
         var caixa = document.getElementById('calculadoraTempo');
@@ -941,7 +950,7 @@
             return { item: item, media: media };
         }).filter(Boolean);
         if (!linhas.length) { caixa.innerHTML = ''; return; }
-        caixa.innerHTML = '<div class="calc-titulo">Calculadora de tempo</div>' +
+        caixa.innerHTML = '' +
             linhas.map(function (l) {
                 return '<div class="calc-linha">' +
                     '<span class="calc-nome" title="' + escaparHTML(l.item.titulo) + '">' + escaparHTML(l.item.titulo) + '</span>' +
@@ -2229,12 +2238,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.50.0';
-    var VERSAO_DATA = '2026-12-27T09:54:00-03:00';
+    var VERSAO = '7.50.1';
+    var VERSAO_DATA = '2026-12-27T09:58:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.50.1', data: '27/12/2026', topicos: [
+            'Calculadora vira botão no painel e abre em modal.'
+        ] },
         { versao: '7.50.0', data: '27/12/2026', topicos: [
             'Calculadora de tempo no painel lateral, com previsão de término.'
         ] },

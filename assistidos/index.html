@@ -128,7 +128,9 @@
                 <button type="button" class="btn btn-ghost btn-mini" id="btnFormatarPlanilha">
                     <i class="fa-solid fa-border-all"></i> Formatar planilha
                 </button>
-                <div class="calculadora-tempo" id="calculadoraTempo"></div>
+                <button type="button" class="btn btn-ghost btn-mini" id="btnCalculadora">
+                    <i class="fa-solid fa-calculator"></i> Calculadora de tempo
+                </button>
                 <div class="credito-tvmaze">Dados e posters: TVmaze (CC BY-SA) · Títulos PT-BR: TMDB e Wikipédia</div>
             </div>
         </aside>
@@ -486,6 +488,19 @@
     </div>
 
     <!-- ============ Modal: histórico de versões (clique no rótulo) ============ -->
+
+    <div class="modal-overlay" id="modalCalculadora" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="calcTitulo">
+            <div class="modal-header">
+                <h2 id="calcTitulo"><i class="fa-solid fa-calculator"></i> Calculadora de tempo</h2>
+                <button type="button" class="btn-icon" id="btnFecharCalc" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="calculadora-tempo" id="calculadoraTempo"></div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="modalVersao" hidden>
         <div class="modal modal-versoes" role="dialog" aria-modal="true" aria-labelledby="versaoTitulo">
             <div class="modal-header">
