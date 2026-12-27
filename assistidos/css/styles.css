@@ -2622,3 +2622,13 @@ body:has(.modal-overlay:not([hidden])) { overflow: hidden; }
 .previa-titulo-bloco { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .previa-rotulo { color: var(--texto-mudo); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 #previaTitulosConteudo .previa-titulo-chk { width: 15px; height: 15px; margin: 0; accent-color: var(--acento); cursor: pointer; }
+
+/* v7.50.0: calculadora de tempo */
+.calculadora-tempo { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.calc-titulo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-mudo); margin-bottom: 8px; }
+.calc-linha { display: grid; grid-template-columns: minmax(0,1fr) 64px 48px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+.calc-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calc-media { color: var(--texto-fraco); text-align: right; }
+.calc-qtd { width: 48px; padding: 4px 6px; background: var(--card); color: var(--texto); border: 1px solid var(--border); border-radius: 6px; text-align: center; }
+.calc-total { margin-top: 8px; font-size: 13px; color: var(--texto-fraco); }
+.calc-total strong { color: var(--texto); }

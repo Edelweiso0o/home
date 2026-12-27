@@ -176,6 +176,7 @@
     }
 
     function desenharResumo(resumo) {
+        desenharCalculadora();
         var el = document.getElementById('resumoTopo');
         if (!el) return;
         function num(v) { return (v === null || v === undefined || v === '') ? '—' : v; }
@@ -921,6 +922,52 @@
         var paginas = paginasDoCarrossel(total);
         indiceCarrossel = Math.min(Math.max(0, indiceCarrossel + passo), paginas - 1);
         desenharAgora();
+    }
+
+
+    // ---- calculadora de tempo (v7.50.0) ----
+    var calcQtd = {};
+    function desenharCalculadora() {
+        var caixa = document.getElementById('calculadoraTempo');
+        if (!caixa) return;
+        var mes = hojeISO().slice(0, 7);
+        var linhas = itens.map(function (item) {
+            var epsMes = (item.episodios || []).filter(function (e) { return (e.data || '').slice(0, 7) === mes; });
+            if (!epsMes.length) return null;
+            var segs = epsMes.map(function (e) { return duracaoSegEp(e, item); }).filter(function (v) { return v > 0; });
+            if (!segs.length) return null;
+            var media = Math.round(segs.reduce(function (a, b) { return a + b; }, 0) / segs.length);
+            if (calcQtd[item.id] === undefined) calcQtd[item.id] = item.metaDiaria > 0 ? item.metaDiaria : 1;
+            return { item: item, media: media };
+        }).filter(Boolean);
+        if (!linhas.length) { caixa.innerHTML = ''; return; }
+        caixa.innerHTML = '<div class="calc-titulo">Calculadora de tempo</div>' +
+            linhas.map(function (l) {
+                return '<div class="calc-linha">' +
+                    '<span class="calc-nome" title="' + escaparHTML(l.item.titulo) + '">' + escaparHTML(l.item.titulo) + '</span>' +
+                    '<span class="calc-media mono">' + segParaHMS(l.media) + '</span>' +
+                    '<input type="number" class="calc-qtd" min="0" max="99" step="1" value="' + calcQtd[l.item.id] + '" data-calc="' + escaparHTML(l.item.id) + '" data-media="' + l.media + '" aria-label="Episódios de ' + escaparHTML(l.item.titulo) + '">' +
+                '</div>';
+            }).join('') +
+            '<div class="calc-total" id="calcTotal"></div>';
+        caixa.querySelectorAll('.calc-qtd').forEach(function (inp) {
+            inp.addEventListener('input', function () {
+                calcQtd[inp.getAttribute('data-calc')] = Math.max(0, parseInt(inp.value, 10) || 0);
+                atualizarCalcTotal();
+            });
+        });
+        atualizarCalcTotal();
+    }
+    function atualizarCalcTotal() {
+        var el = document.getElementById('calcTotal');
+        if (!el) return;
+        var totalSeg = 0;
+        document.querySelectorAll('.calc-qtd').forEach(function (inp) {
+            totalSeg += (parseInt(inp.value, 10) || 0) * (parseInt(inp.getAttribute('data-media'), 10) || 0);
+        });
+        var fim = new Date(Date.now() + totalSeg * 1000);
+        var hh = String(fim.getHours()).padStart(2, '0'), mm = String(fim.getMinutes()).padStart(2, '0');
+        el.innerHTML = 'Total: <strong>' + segParaHMS(totalSeg) + '</strong> · termina às <strong>' + hh + ':' + mm + '</strong>';
     }
 
     function desenharAgora() {
@@ -2182,12 +2229,15 @@
     }
 
     // ---- versão do app (atualizada a cada release) ----
-    var VERSAO = '7.49.4';
-    var VERSAO_DATA = '2026-12-25T14:41:00-03:00';
+    var VERSAO = '7.50.0';
+    var VERSAO_DATA = '2026-12-27T09:54:00-03:00';
 
     // Histórico de versões em tópicos, igual ao CHANGELOG do projeto.
     // A versão mais nova fica no topo; a lista rola dentro do modal.
     var HISTORICO_VERSOES = [
+        { versao: '7.50.0', data: '27/12/2026', topicos: [
+            'Calculadora de tempo no painel lateral, com previsão de término.'
+        ] },
         { versao: '7.49.4', data: '25/12/2026', topicos: [
             'Notificações por cima dos modais, não mais debaixo do blur.'
         ] },
