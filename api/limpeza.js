@@ -159,13 +159,6 @@ function normalizarStatusMissao(valor) {
   return 'Pendente';
 }
 
-function selecionarMissao(dados, pedido, hojeStr) {
-  const dataAlvo = String(pedido.data || hojeStr).trim();
-  if (pedido.id === undefined || pedido.id === null || pedido.id === '') return null;
-  const candidatas = dados.filter(m => String(m.id) === String(pedido.id) && normalizarData(m.data) === normalizarData(dataAlvo));
-  return candidatas.length === 1 ? candidatas[0] : null;
-}
-
 // Linhas cruas da planilha -> objetos (mesmo formato que o front recebe).
 function objetosDeLinhas(rows) {
   if (!rows || rows.length === 0) return [];
@@ -187,6 +180,10 @@ function objetosDeLinhas(rows) {
     obj.frequenciaDias = parseInt(obj["Frequência (Dias)"] || 1, 10) || 1;
     // Ordem de execucao (coluna opcional "Ordem" na aba Missoes). 0 = sem ordem.
     obj.ordem = parseInt(obj["Ordem"], 10) || 0;
+    obj.pulada = String(obj["Pulada"] || "").trim();
+    obj.repetir = String(obj["Repetir"] || "").trim();
+    obj.validade = normalizarData(obj["Validade"] || "");
+    obj.missaoUnica = !!obj.validade;
     obj.status = obj["Status"] !== undefined ? normalizarStatusMissao(obj["Status"]) : obj["Status do Turno"] || "";
     if (obj["Status"] !== undefined) obj["Status"] = obj.status;
     return obj;
@@ -534,357 +531,254 @@ async function formatarLinhasNovas(sheets, spreadsheetId, sheetName, linhaInicio
   }
 }
 
-// ===== CICLO DE FOLGA =====
-// A configuracao mora na aba "Configuracoes" (linha 2 = cabecalho, coluna B = chave, C = valor).
-// A contagem de dias trabalhados vem do "Registro de Ponto": 1 turno por dia conta 1 dia.
-const ABA_CONFIG = "Configurações";
-const CONFIG_PADRAO = { diasParaFolga: 9, percentualDia: 90 };
+// ===== NOVO FLUXO DE MISSOES (v3.0.0) =====
+// A missao pra hoje aparece no site direto do catalogo (aba Missoes), sem
+// gravar nada no Progresso Diario. So ao INICIAR (ou concluir pelo ajuste
+// de tempo) a linha nasce no Progresso. Colunas no fim da aba Missoes:
+//   Pulada   - marca do pulo (sem data; limpa ao bater o ponto)
+//   Repetir  - numero romano da repeticao pedida (II, III; limpa no ponto)
+//   Validade - data da missao unica (vazia = recorrente)
+const COLUNAS_NOVAS_MISSOES = ["Pulada", "Repetir", "Validade"];
 
-function cfgDeLinhas(rows) {
+const chaveMissao = (t, c) => String(t || "").trim().toLowerCase() + "|" + String(c || "").trim().toLowerCase();
+
+function separarSufixoRomano(titulo) {
+  const t = String(titulo || "").trim();
+  const m = t.match(/^(.*?)\s+([IVXLC]+)$/i);
+  if (!m) return { base: t, romano: 0 };
+  const val = { I: 1, V: 5, X: 10, L: 50, C: 100 };
+  let total = 0, anterior = 0;
+  for (const ch of m[2].toUpperCase().split('').reverse()) {
+    const v = val[ch] || 0;
+    if (v < anterior) total -= v; else { total += v; anterior = v; }
+  }
+  if (total < 2) return { base: t, romano: 0 };
+  return { base: m[1].trim(), romano: total };
+}
+
+function intParaRomano(n) {
+  const tabela = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let resto = n, saida = '';
+  for (const [v, r] of tabela) while (resto >= v) { saida += r; resto -= v; }
+  return saida || 'I';
+}
+
+// Garante as colunas Pulada/Repetir/Validade no FIM da aba Missoes.
+// Devolve as linhas (ja com os cabecalhos novos, se criou).
+async function garantirColunasMissoes(sheets, spreadsheetId, rows) {
   rows = rows || [];
-  const cfg = { ...CONFIG_PADRAO };
-    for (let i = 2; i < rows.length; i++) {          // linha 1 vazia, linha 2 = cabecalho
-      const chave = String((rows[i] && rows[i][1]) || "").trim();
-      const valor = rows[i] && rows[i][2];
-      if (!chave || valor === undefined || valor === "") continue;
-      cfg[chave] = valor;
+  const { colMap } = parseSheetRows(rows);
+  const faltando = COLUNAS_NOVAS_MISSOES.filter(c => colMap[c] === undefined);
+  if (faltando.length === 0) return rows;
+  let proximaCol = Math.max(-1, ...Object.values(colMap)) + 1;
+  const updates = faltando.map(nome => {
+    const col = proximaCol++;
+    return { range: `Missões!${columnToLetter(col + 1)}${LINHA_CABECALHO + 1}`, values: [[nome]], _col: col, _nome: nome };
+  });
+  await sheets.spreadsheets.values.batchUpdate({
+    spreadsheetId,
+    requestBody: { valueInputOption: 'RAW', data: updates.map(({ range, values }) => ({ range, values })) }
+  });
+  const novas = rows.map(r => (r || []).slice());
+  while (novas.length <= LINHA_CABECALHO) novas.push([]);
+  updates.forEach(u => { novas[LINHA_CABECALHO][u._col] = u._nome; });
+  try { await formatarTabelaCompleta(sheets, spreadsheetId, "Missões"); } catch (e) { /* formato nao trava o fluxo */ }
+  return novas;
+}
+
+// Tempo que a missao mostra na lista: Tempo Medio da planilha, senao o estimado.
+function tempoDaMissaoCatalogo(m) {
+  const medio = parseFloat(m.tempoMedio);
+  if (!isNaN(medio) && medio > 0) return medio;
+  return m.tempoEstimado || 15;
+}
+
+// Monta a lista de hoje SEM gravar nada: linhas de hoje do Progresso
+// (iniciadas/concluidas) + missoes do catalogo pra hoje que ainda nao
+// foram iniciadas (origem "catalogo") + repetidas pedidas (origem
+// "repetida"). Sem ponto batido hoje, a lista de hoje vem vazia
+// (site zerado); o historico de dias anteriores vai junto sempre.
+function montarMissoes(progresso, catalogo, hojeStr, tevePontoHoje) {
+  const historico = (progresso || []).filter(p => normalizarData(p.data) !== hojeStr);
+  if (!tevePontoHoje) return historico;
+
+  const hojeMs = parseDataPtBrParaMs(hojeStr);
+  const doProgressoHoje = (progresso || []).filter(p => normalizarData(p.data) === hojeStr);
+  const lista = doProgressoHoje.map(p => ({ ...p, origem: 'progresso' }));
+  const chavesProgresso = new Set(doProgressoHoje.map(p => chaveMissao(p.titulo, p.comodo)));
+
+  (catalogo || []).forEach(m => {
+    if (!m.titulo) return;
+    const chave = chaveMissao(m.titulo, m.comodo);
+    const validade = normalizarData(m.validade || m["Validade"] || "");
+    const pulada = String(m.pulada || m["Pulada"] || "").trim() !== "";
+
+    if (validade) {
+      // Unica: so aparece no dia da validade, se nao foi pulada nem iniciada.
+      if (validade === hojeStr && !pulada && !chavesProgresso.has(chave)) {
+        lista.push({
+          ...m, data: hojeStr, status: 'Pendente', origem: 'catalogo',
+          missaoUnica: true, tempoEstimado: tempoDaMissaoCatalogo(m)
+        });
+      }
+      return;
     }
-    cfg.diasParaFolga = parseInt(cfg.diasParaFolga, 10) || CONFIG_PADRAO.diasParaFolga;
-    if (cfg.diasParaFolga < 1) cfg.diasParaFolga = CONFIG_PADRAO.diasParaFolga;
-    cfg.percentualDia = parseInt(cfg.percentualDia, 10) > 0 ? Math.min(100, parseInt(cfg.percentualDia, 10)) : PADRAO_PERCENTUAL_DIA;
-    return cfg;
-}
 
-async function lerConfiguracoes(sheets, spreadsheetId) {
-  try {
-    const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_CONFIG}!A:D` });
-    return cfgDeLinhas(res.data.values || []);
-  } catch (e) {
-    console.error("[lerConfiguracoes] ERRO:", e && e.message);
-    return { ...CONFIG_PADRAO };
-  }
-}
+    // Recorrente pra hoje: Proxima <= hoje (vazia = pra hoje, como antes).
+    const proximaMs = parseDataPtBrParaMs(normalizarData(m["Próxima"] || ""));
+    const praHoje = !(proximaMs > 0 && proximaMs > hojeMs);
+    if (praHoje && !pulada && !chavesProgresso.has(chave)) {
+      lista.push({
+        ...m, data: hojeStr, status: 'Pendente', origem: 'catalogo',
+        missaoUnica: false, tempoEstimado: tempoDaMissaoCatalogo(m)
+      });
+    }
 
-async function salvarConfiguracoes(sheets, spreadsheetId, patch) {
-  const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_CONFIG}!A:D` });
-  const rows = res.data.values || [];
-  const chaves = {};
-  for (let i = 2; i < rows.length; i++) {
-    const chave = String((rows[i] && rows[i][1]) || "").trim();
-    if (chave) chaves[chave] = i + 1;               // numero da linha na planilha
-  }
-
-  const atualizacoes = [];
-  const novasLinhas = [];
-
-  Object.keys(patch).forEach(chave => {
-    const valor = patch[chave];
-    if (chaves[chave]) {
-      atualizacoes.push({ range: `${ABA_CONFIG}!C${chaves[chave]}`, values: [[valor]] });
-    } else {
-      novasLinhas.push([chave, valor]);
+    // Repetidas pedidas: coluna Repetir guarda o maior romano pedido.
+    // As pendentes sao os romanos acima do maior ja existente hoje no
+    // Progresso, ate o pedido (repetir 2x sem iniciar mostra II e III).
+    const pedido = separarSufixoRomano("x " + String(m.repetir || m["Repetir"] || "").trim()).romano;
+    if (pedido >= 2 && !pulada) {
+      let maiorExistente = 1;
+      doProgressoHoje.forEach(p => {
+        if (String(p.comodo || "").trim().toLowerCase() !== String(m.comodo || "").trim().toLowerCase()) return;
+        const s = separarSufixoRomano(p.titulo);
+        if (s.base.toLowerCase() !== String(m.titulo).trim().toLowerCase()) return;
+        const peso = s.romano === 0 ? 1 : s.romano;
+        if (peso > maiorExistente) maiorExistente = peso;
+      });
+      for (let n = maiorExistente + 1; n <= pedido; n++) {
+        const tituloRep = `${m.titulo} ${intParaRomano(n)}`;
+        if (chavesProgresso.has(chaveMissao(tituloRep, m.comodo))) continue;
+        lista.push({
+          ...m, titulo: tituloRep, data: hojeStr, status: 'Pendente',
+          origem: 'repetida', missaoUnica: false, tempoEstimado: tempoDaMissaoCatalogo(m)
+        });
+      }
     }
   });
 
-  if (atualizacoes.length > 0) {
+  return historico.concat(lista);
+}
+
+// Rotina do bater ponto (entrada = novo turno): limpa as colunas Pulada e
+// Repetir e apaga as unicas vencidas. Devolve as linhas do catalogo ja
+// refletindo a limpeza, para montar a lista sem reler a aba.
+async function rotinaBaterPonto(sheets, spreadsheetId, missoesValores, hojeStr) {
+  let rows = await garantirColunasMissoes(sheets, spreadsheetId, missoesValores || []);
+  const { colMap, dataRows } = parseSheetRows(rows);
+  const hojeMs = parseDataPtBrParaMs(hojeStr);
+  const updates = [];
+  const linhasApagar = [];
+
+  dataRows.forEach((row, idx) => {
+    const linha = idx + LINHA_CABECALHO + 2;
+    const validade = colMap["Validade"] !== undefined ? normalizarData(row[colMap["Validade"]] || "") : "";
+    if (validade && parseDataPtBrParaMs(validade) < hojeMs) {
+      linhasApagar.push(linha);
+      return;
+    }
+    ["Pulada", "Repetir"].forEach(nome => {
+      if (colMap[nome] !== undefined && String(row[colMap[nome]] || "").trim() !== "") {
+        updates.push({ range: `Missões!${columnToLetter(colMap[nome] + 1)}${linha}`, values: [[""]] });
+      }
+    });
+  });
+
+  if (updates.length > 0) {
     await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId,
-      requestBody: { valueInputOption: 'USER_ENTERED', data: atualizacoes }
+      requestBody: { valueInputOption: 'RAW', data: updates }
     });
   }
-
-  if (novasLinhas.length > 0) {
-    await sheets.spreadsheets.values.append({
-      spreadsheetId,
-      range: `${ABA_CONFIG}!B${rows.length + 1}`,
-      valueInputOption: 'USER_ENTERED',
-      requestBody: { values: novasLinhas }
-    });
+  if (linhasApagar.length > 0) {
+    const meta = await sheets.spreadsheets.get({ spreadsheetId });
+    const aba = (meta.data.sheets || []).find(sh => sh.properties.title === "Missões");
+    if (aba) {
+      const requests = linhasApagar.sort((a, b) => b - a).map(linha => ({
+        deleteDimension: { range: { sheetId: aba.properties.sheetId, dimension: "ROWS", startIndex: linha - 1, endIndex: linha } }
+      }));
+      await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+    }
   }
 
-  return await lerConfiguracoes(sheets, spreadsheetId);
-}
-
-// Tolerancia de missoes PULADAS por dia: ate esse numero de "Cancelado"
-// o dia continua valido (desde que todas as outras estejam concluidas).
-// Percentual minimo de conclusao para o dia valer no ciclo de folga.
-// Ex.: 90 = com 10 missoes, 9 concluidas ja contam o dia (1 pulada).
-const PADRAO_PERCENTUAL_DIA = 90;
-
-// Um dia entra no ciclo de folga quando:
-//   1) teve turno no Registro de Ponto
-//   2) o percentual de conclusao do dia atinge o minimo (padrao 90%):
-//      concluidas / total lancado. "Cancelado" conta como nao concluida,
-//      "Pendente"/"Em Andamento" tambem
-//   3) esta dentro do MES corrente: o ciclo reinicia todo dia 1
-// A contagem e em SEQUENCIA: no primeiro dia invalido a contagem para e vale
-// o que foi acumulado antes dele.
-function contarDiasTrabalhados(turnos, referenciaStr, progresso, hojeStr, percentualMin) {
-  const alvoPct = Number.isFinite(percentualMin) ? percentualMin : PADRAO_PERCENTUAL_DIA;
-  const hojeMs = hojeStr ? parseDataPtBrParaMs(hojeStr) : Date.now();
-  const hojeDate = new Date(hojeMs);
-  const mesRef = hojeDate.getMonth();
-  const anoRef = hojeDate.getFullYear();
-  const refMs = referenciaStr ? parseDataPtBrParaMs(referenciaStr) : 0;
-
-  // Inicio do mes corrente (o ciclo zera todo dia 1)
-  const inicioMesMs = new Date(anoRef, mesRef, 1).getTime();
-
-  // dias com turno (dentro do mes, apos a ultima folga)
-  const diasComTurno = new Map(); // "13/11/2026" -> ms
-  (turnos || []).forEach(t => {
-    const dataNorm = normalizarData(t.data);
-    if (!dataNorm) return;
-    const ms = parseDataPtBrParaMs(dataNorm);
-    if (!ms) return;
-    if (ms < inicioMesMs) return;
-    if (refMs && ms <= refMs) return;
-    diasComTurno.set(dataNorm, ms);
+  // Reflete a limpeza nas linhas em memoria.
+  const apagar = new Set(linhasApagar);
+  rows = rows.filter((_, i) => !apagar.has(i + 1)).map(r => (r || []).slice());
+  const parsed = parseSheetRows(rows);
+  parsed.dataRows.forEach(row => {
+    ["Pulada", "Repetir"].forEach(nome => {
+      if (parsed.colMap[nome] !== undefined) row[parsed.colMap[nome]] = "";
+    });
   });
-  if (diasComTurno.size === 0) return 0;
+  return rows;
+}
 
-  // status das missoes por dia
-  const missoesPorDia = new Map(); // data -> { concluidas, puladas, abertas }
-  (progresso || []).forEach(pRow => {
-    const dataNorm = normalizarData(pRow.data);
-    if (!dataNorm) return;
-    const ms = parseDataPtBrParaMs(dataNorm);
-    if (!ms) return;
-    if (ms < inicioMesMs) return;
-    if (refMs && ms <= refMs) return;
-    if (!diasComTurno.has(dataNorm)) return;
-    const st = normalizarStatusMissao(pRow.status);
-    const reg = missoesPorDia.get(dataNorm) || { concluidas: 0, puladas: 0, abertas: 0 };
-    if (st === 'Concluído') reg.concluidas += 1;
-    else if (st === 'Cancelado') reg.puladas += 1;
-    else reg.abertas += 1;
-    missoesPorDia.set(dataNorm, reg);
+// Acha a linha do catalogo por titulo+cômodo (titulo base, sem romano).
+function acharLinhaCatalogo(missoesValores, titulo, comodo) {
+  const { colMap, dataRows } = parseSheetRows(missoesValores || []);
+  const alvoT = String(titulo || "").trim().toLowerCase();
+  const alvoC = String(comodo || "").trim().toLowerCase();
+  for (let idx = 0; idx < dataRows.length; idx++) {
+    const row = dataRows[idx];
+    const t = String(row[colMap["Título da Missão"]] || "").trim().toLowerCase();
+    const c = colMap["Cômodo"] !== undefined ? String(row[colMap["Cômodo"]] || "").trim().toLowerCase() : "";
+    if (t === alvoT && c === alvoC) return { linha: idx + LINHA_CABECALHO + 2, row, colMap };
+  }
+  return null;
+}
+
+// Cria a linha da missao no Progresso Diario (iniciar/concluir sem linha).
+// ID = ultimo ID do Progresso + 1. Devolve o ID novo.
+async function criarLinhaProgresso(sheets, spreadsheetId, dados, status, horaInicio, horaFim, hojeStr) {
+  const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
+  const rows = progRes.data.values || [];
+  const { colMap, dataRows } = parseSheetRows(rows);
+  let maxId = 999;
+  dataRows.forEach(r => {
+    const idVal = parseInt(r[colMap["ID"]], 10);
+    if (!isNaN(idVal) && idVal > maxId) maxId = idVal;
   });
-
-  // ordena os dias com turno do mais antigo para o mais recente
-  const ordenados = Array.from(diasComTurno.entries())
-    .sort((a, b) => a[1] - b[1]);
-
-  // conta em sequencia ate o primeiro dia que reprova
-  let validos = 0;
-  for (const [dataStr] of ordenados) {
-    const reg = missoesPorDia.get(dataStr);
-    const total = reg ? (reg.concluidas + reg.puladas + reg.abertas) : 0;
-    const pctDia = total > 0 ? (reg.concluidas / total) * 100 : 0;
-    const diaValido = !!reg && total > 0 && pctDia >= alvoPct;
-    if (!diaValido) break;
-    validos += 1;
-  }
-  return validos;
+  const novoId = maxId + 1;
+  const nextRow = rows.length + 1;
+  const rowArray = new Array(Math.max(...Object.values(colMap), 0) + 1).fill("");
+  const por = (nome, valor) => { if (colMap[nome] !== undefined) rowArray[colMap[nome]] = valor; };
+  por("ID", novoId);
+  por("Data", hojeStr);
+  por("Título da Missão", dados.titulo);
+  por("Cômodo", dados.comodo);
+  if (colMap["Tempo Estimado (Minutos)"] !== undefined) por("Tempo Estimado (Minutos)", dados.tempoEstimado);
+  else por("Tempo Est. (min)", dados.tempoEstimado);
+  por("Frequência (Dias)", dados.frequenciaDias || 1);
+  por("Prioridade", dados.prioridade || "Média");
+  por("Status", status);
+  por("Hora de Início", horaInicio || "");
+  por("Hora de Término", horaFim || "");
+  await sheets.spreadsheets.values.append({
+    spreadsheetId,
+    range: `Progresso Diário!A${nextRow}`,
+    valueInputOption: 'USER_ENTERED',
+    requestBody: { values: [rowArray] }
+  });
+  await formatarLinhasNovas(sheets, spreadsheetId, "Progresso Diário", nextRow, nextRow, colMap);
+  return novoId;
 }
 
-// Devolve o estado do ciclo de folga para hoje.
-// Usa "ultimaFolga" (data) como marco zero; sem ela, conta todos os dias trabalhados.
-function calcularCicloFolga(cfg, turnos, hojeStr, progresso) {
-  const diasParaFolga = parseInt(cfg.diasParaFolga, 10) || CONFIG_PADRAO.diasParaFolga;
-  const ultimaFolga = cfg.ultimaFolga ? normalizarData(cfg.ultimaFolga) : "";
-
-  const trabalhouHoje = (turnos || []).some(t => normalizarData(t.data) === hojeStr);
-  const percentualDia = parseInt(cfg.percentualDia, 10) > 0 ? Math.min(100, parseInt(cfg.percentualDia, 10)) : PADRAO_PERCENTUAL_DIA;
-  const diasTrabalhados = contarDiasTrabalhados(turnos, ultimaFolga, progresso, hojeStr, percentualDia);
-
-  // "pularFolgaAte": se voce decidiu trabalhar no dia de folga, a folga
-  // e empurrada para depois dessa data.
-  const pularAte = cfg.pularFolgaAte ? normalizarData(cfg.pularFolgaAte) : "";
-  const hojeMs = parseDataPtBrParaMs(hojeStr);
-  const puladaHoje = pularAte && parseDataPtBrParaMs(pularAte) >= hojeMs;
-
-  // A folga e o dia SEGUINTE ao fechamento do ciclo.
-  // Se voce bateu ponto hoje, o ciclo ja avancou hoje: hoje nao e folga.
-  // Sem turno hoje e com o ciclo cheio, hoje e o dia de folga.
-  const valorTeste = cfg.modoTeste;
-  const modoTeste = valorTeste === true
-    || String(valorTeste || '').toUpperCase() === 'TRUE';
-  const cicloCheio = diasTrabalhados >= diasParaFolga;
-  const ehFolgaHoje = modoTeste || (!puladaHoje && cicloCheio && !trabalhouHoje);
-  const faltam = Math.max(0, diasParaFolga - diasTrabalhados);
-
-  // Contadores do dia, para o card mostrar a tolerancia real de puladas.
-  const progHoje = (progresso || []).filter(pRow => normalizarData(pRow.data) === hojeStr);
-  const canceladasHoje = progHoje.filter(pRow => normalizarStatusMissao(pRow.status) === 'Cancelado').length;
-  const concluidasHoje = progHoje.filter(pRow => normalizarStatusMissao(pRow.status) === 'Concluído').length;
-
-  return {
-    diasParaFolga: diasParaFolga,
-    percentualDia: percentualDia,
-    canceladasHoje: canceladasHoje,
-    concluidasHoje: concluidasHoje,
-    totalHoje: progHoje.length,
-    percentualHoje: progHoje.length > 0 ? Math.round((concluidasHoje / progHoje.length) * 100) : 0,
-    mesCiclo: hojeStr ? hojeStr.slice(3) : "",
-    diasTrabalhados: diasTrabalhados,
-    faltam: faltam,
-    cicloCheio: cicloCheio,
-    modoTeste: modoTeste,
-    ehFolgaHoje: ehFolgaHoje,
-    trabalhouHoje: trabalhouHoje,
-    ultimaFolga: ultimaFolga,
-    pularFolgaAte: pularAte
-  };
-}
-
-// Lanca as missoes do dia no Progresso Diario. `pre` traz as abas ja lidas
-// por quem chamou (bater ponto / GET leem tudo num batchGet so); sem ele,
-// le as 4 abas numa chamada. Devolve o progresso ja atualizado, para a
-// resposta do bater ponto mostrar as missoes sem recarregar tudo depois.
-async function sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId, pre) {
-  try {
-    const hojeStr = getDataHojeStr();
-    const hojeMs = parseDataPtBrParaMs(hojeStr);
-
-    if (!pre) {
-      const abas = await lerAbas(sheets, spreadsheetId, [
-        `${ABA_CONFIG}!A:D`, "Registro de Ponto!A:Z", "Progresso Diário!A:Z", "Missões!A:Z"
-      ]);
-      pre = {
-        cfg: cfgDeLinhas(abas[`${ABA_CONFIG}!A:D`]),
-        turnos: objetosDeLinhas(abas["Registro de Ponto!A:Z"]),
-        progressoValores: abas["Progresso Diário!A:Z"],
-        missoesValores: abas["Missões!A:Z"]
-      };
-    }
-    const pRows = pre.progressoValores || [];
-    const progressoAtual = objetosDeLinhas(pRows);
-
-    // Dia de folga: nao lanca missao nenhuma.
-    try {
-      const ciclo = calcularCicloFolga(pre.cfg, pre.turnos, hojeStr, progressoAtual);
-      if (ciclo.ehFolgaHoje) {
-        console.log("[sincronizar] Hoje e dia de folga - nenhuma missao sera lancada.");
-        return { progresso: progressoAtual, lancadas: 0, ehFolgaHoje: true };
-      }
-    } catch (eCiclo) {
-      console.error("[sincronizar] falha ao avaliar folga (segue normal):", eCiclo && eCiclo.message);
-    }
-
-    const mParsed = parseSheetRows(pre.missoesValores || []);
-    if (mParsed.dataRows.length === 0) return { progresso: progressoAtual, lancadas: 0 };
-    const mColMap = mParsed.colMap;
-
-    const pParsed = parseSheetRows(pRows);
-    const pColMap = pParsed.colMap;
-    const pData = pParsed.dataRows;
-
-    const missoesHojeNaPlanilha = pData.filter(row => {
-      const dataVal = row[pColMap["Data"]] || "";
-      return normalizarData(dataVal) === hojeStr;
-    });
-
-    let maxId = 999;
-    pData.forEach(row => {
-      const idVal = parseInt(row[pColMap["ID"]], 10);
-      if (!isNaN(idVal) && idVal > maxId) maxId = idVal;
-    });
-
-    let nextRow = pRows.length + 1;
-    let newRows = [];
-    let currentId = maxId + 1;
-
-    // Controlar para garantir que missões repetidas no mesmo dia sejam únicas na aba Progresso Diário
-    // Chave = titulo + comodo (mesma missao em comodos diferentes e missao diferente).
-    const chaveMissao = (t, c) => String(t || "").trim().toLowerCase() + "|" + String(c || "").trim().toLowerCase();
-    const titulosAdicionadosHoje = new Set(missoesHojeNaPlanilha.map(r => chaveMissao(r[pColMap["Título da Missão"]], r[pColMap["Cômodo"]])));
-
-    mParsed.dataRows.forEach(mRow => {
-      let titulo = mRow[mColMap["Título da Missão"]] || "";
-      let comodo = mRow[mColMap["Cômodo"]] || "";
-      let tempoMedio = mRow[mColMap["Tempo Médio (Minutos)"]] || "";
-      let prioridade = mRow[mColMap["Prioridade"]] || "Média";
-      let frequenciaDias = parseInt(mRow[mColMap["Frequência (Dias)"]] || 1, 10) || 1;
-      // Ordem de execucao escolhida no modal "Ordem" (0/"" = sem ordem).
-      let ordemMissao = parseInt(mRow[mColMap["Ordem"]] || 0, 10) || 0;
-
-      if (titulo) {
-        const tituloLower = chaveMissao(titulo, comodo);
-        if (!titulosAdicionadosHoje.has(tituloLower)) {
-          // A PLANILHA CALCULA, O CODIGO APENAS LE.
-          // Coluna I (Ultima), J (Proxima) e F (Tempo Medio) sao formulas (MAP/FILTER/LAMBDA).
-          // Nada aqui refaz essas contas: le-se o valor ja calculado.
-          const ultimaStr = mRow[mColMap["Última"]] || "";
-          const ultimaConclusaoMs = parseDataPtBrParaMs(ultimaStr);
-
-          // Tempo: usa o "Tempo Medio (Minutos)" da coluna F.
-          // Se a formula devolver "-" (missao nunca concluida), cai no Tempo Estimado.
-          const tMedioNum = parseFloat(tempoMedio);
-          let tempoParaLancar;
-          if (!isNaN(tMedioNum) && tMedioNum > 0) {
-            tempoParaLancar = tMedioNum;
-          } else {
-            tempoParaLancar = mRow[mColMap["Tempo Estimado (Minutos)"]] || mRow[mColMap["Tempo Est. (min)"]] || 15;
-          }
-
-          // Lanca quando a data da coluna J (Proxima) ja chegou.
-          // J usa MAX(ultima + frequencia, HOJE), entao nunca fica no passado.
-          let deveLancar = true;
-          const proximaStr = mRow[mColMap["Próxima"]] || "";
-          const proximaMs = parseDataPtBrParaMs(proximaStr);
-          if (proximaMs > 0 && proximaMs > hojeMs) {
-            deveLancar = false;
-          }
-
-          if (deveLancar) {
-            let maxColIndex = Math.max(...Object.values(pColMap), 0);
-            let rowArray = new Array(maxColIndex + 1).fill("");
-            
-            if (pColMap["ID"] !== undefined) rowArray[pColMap["ID"]] = currentId;
-            if (pColMap["Data"] !== undefined) rowArray[pColMap["Data"]] = hojeStr;
-            if (pColMap["Título da Missão"] !== undefined) rowArray[pColMap["Título da Missão"]] = titulo;
-            if (pColMap["Cômodo"] !== undefined) rowArray[pColMap["Cômodo"]] = comodo;
-            if (pColMap["Tempo Estimado (Minutos)"] !== undefined) rowArray[pColMap["Tempo Estimado (Minutos)"]] = tempoParaLancar;
-            else if (pColMap["Tempo Est. (min)"] !== undefined) rowArray[pColMap["Tempo Est. (min)"]] = tempoParaLancar;
-            if (pColMap["Frequência (Dias)"] !== undefined) rowArray[pColMap["Frequência (Dias)"]] = frequenciaDias;
-            if (pColMap["Prioridade"] !== undefined) rowArray[pColMap["Prioridade"]] = prioridade;
-            if (pColMap["Status"] !== undefined) rowArray[pColMap["Status"]] = "Pendente";
-            if (pColMap["Hora de Início"] !== undefined) rowArray[pColMap["Hora de Início"]] = "";
-            if (pColMap["Hora de Término"] !== undefined) rowArray[pColMap["Hora de Término"]] = "";
-
-            newRows.push({ rowArray, ordem: ordemMissao });
-            titulosAdicionadosHoje.add(tituloLower);
-            currentId++;
-          }
-        }
-      }
-    });
-
-    // Lanca na ordem escolhida (coluna "Ordem"). Sem ordem, mantem a ordem da planilha.
-    newRows.sort((a, b) => {
-      const oa = a.ordem || 0, ob = b.ordem || 0;
-      if (oa > 0 && ob > 0 && oa !== ob) return oa - ob;
-      if (oa > 0 && ob === 0) return -1;
-      if (oa === 0 && ob > 0) return 1;
-      return 0;
-    });
-
-    if (newRows.length > 0) {
-      await sheets.spreadsheets.values.append({
-        spreadsheetId,
-        range: `Progresso Diário!A${nextRow}`,
-        valueInputOption: 'USER_ENTERED',
-        requestBody: { values: newRows.map(r => r.rowArray) }
-      });
-
-      // Formata so as linhas novas. A aba Missoes nao muda ao lancar o dia,
-      // e a formatacao completa do Progresso (autofit, filtro, cabecalho)
-      // ja esta gravada: reaplicar tudo era o que segurava o bater ponto.
-      await formatarLinhasNovas(
-        sheets, spreadsheetId, "Progresso Diário",
-        nextRow, nextRow + newRows.length - 1, pColMap
-      );
-      return {
-        progresso: objetosDeLinhas(pRows.concat(newRows.map(r => r.rowArray))),
-        lancadas: newRows.length
-      };
-    }
-    return { progresso: progressoAtual, lancadas: 0 };
-  } catch (e) {
-    console.error("Erro ao sincronizar missões do dia:", e);
-    return null;
-  }
+// Apaga a linha da missao unica do catalogo (ao iniciar/concluir).
+async function apagarUnicaDoCatalogo(sheets, spreadsheetId, titulo, comodo) {
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" });
+  const achada = acharLinhaCatalogo(res.data.values || [], titulo, comodo);
+  if (!achada) return false;
+  if (achada.colMap["Validade"] === undefined) return false;
+  if (!normalizarData(achada.row[achada.colMap["Validade"]] || "")) return false;
+  const meta = await sheets.spreadsheets.get({ spreadsheetId });
+  const aba = (meta.data.sheets || []).find(sh => sh.properties.title === "Missões");
+  if (!aba) return false;
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: { requests: [{ deleteDimension: { range: { sheetId: aba.properties.sheetId, dimension: "ROWS", startIndex: achada.linha - 1, endIndex: achada.linha } } }] }
+  });
+  return true;
 }
 
 // ===== CONQUISTAS (TROFEUS) =====
@@ -895,8 +789,6 @@ const TIPOS_META = {
   missoes_total: "Missões concluídas (total)",
   missoes_comodo: "Missões concluídas em um cômodo",
   missoes_tarefa: "Vezes que concluiu uma tarefa",
-  dias_zerados: "Dias zerados",
-  sequencia_dias: "Sequência de dias zerados",
   dias_trabalhados: "Dias trabalhados",
   tempo_economizado: "Tempo economizado (min)"
 };
@@ -911,20 +803,6 @@ const CONQUISTAS_INICIAIS = [
   ["Mestre da Limpeza", "Conclua 200 missões.", "💎", "Épico", "missoes_total", "", 200],
   ["Lenda Viva da Casa", "Conclua 500 missões.", "🌟", "Lendário", "missoes_total", "", 500],
   ["Imortal do Esfregão", "Conclua 1000 missões.", "☄️", "Lendário", "missoes_total", "", 1000],
-
-  // --- Dias zerados ---
-  ["Dia Zerado", "Conclua todas as missões de um dia.", "🏆", "Comum", "dias_zerados", "", 1],
-  ["Trio de Ouro", "Feche 3 dias zerados.", "🎯", "Comum", "dias_zerados", "", 3],
-  ["Dez de Dez", "Feche 10 dias zerados.", "🥇", "Raro", "dias_zerados", "", 10],
-  ["Mês Impecável", "Feche 30 dias zerados.", "📆", "Épico", "dias_zerados", "", 30],
-  ["Centurião", "Feche 100 dias zerados.", "🏛️", "Lendário", "dias_zerados", "", 100],
-
-  // --- Sequências ---
-  ["Embalo", "3 dias zerados em sequência.", "🎵", "Comum", "sequencia_dias", "", 3],
-  ["Semana Impecável", "7 dias zerados em sequência.", "🔥", "Raro", "sequencia_dias", "", 7],
-  ["Quinzena de Ferro", "15 dias zerados em sequência.", "🛡️", "Épico", "sequencia_dias", "", 15],
-  ["Lenda da Casa", "30 dias zerados em sequência.", "👑", "Lendário", "sequencia_dias", "", 30],
-  ["Máquina do Tempo", "60 dias zerados em sequência.", "⏳", "Lendário", "sequencia_dias", "", 60],
 
   // --- Dias trabalhados ---
   ["Primeiro Turno", "Trabalhe 1 dia.", "🕐", "Comum", "dias_trabalhados", "", 1],
@@ -1006,6 +884,7 @@ async function lerConquistasBrutas(sheets, spreadsheetId) {
   dataRows.forEach((row, idx) => {
     if (!g(row, "Título").trim()) return;
     const tipoChave = chaveTipoMeta(g(row, "Tipo de Meta"));
+    if (!tipoChave) return; // tipo removido (dias zerados/sequencia): nao mostra nem conta
     lista.push({
       linha: idx + LINHA_CABECALHO + 2,
       id: g(row, "ID"),
@@ -1067,28 +946,8 @@ async function garantirConquistasDoCatalogo(sheets, spreadsheetId, lista, colMap
 
 function calcularMetricasConquistas(progresso, turnos) {
   const concl = (progresso || []).filter(p => p.status === 'Concluído');
-
-  // dias com missoes
-  const porDia = new Map();
-  (progresso || []).forEach(p => {
-    const d = normalizarData(p.data);
-    const ms = parseDataPtBrParaMs(d);
-    if (!d || !ms) return;
-    const r = porDia.get(d) || { ms, total: 0, concl: 0 };
-    r.total++;
-    if (p.status === 'Concluído') r.concl++;
-    porDia.set(d, r);
-  });
   const diasTurno = new Set();
   (turnos || []).forEach(t => { const d = normalizarData(t.data); if (d) diasTurno.add(d); });
-
-  let diasZerados = 0, melhor = 0, atual = 0;
-  Array.from(porDia.entries()).sort((a, b) => a[1].ms - b[1].ms).forEach(([d, r]) => {
-    const valido = r.total > 0 && r.concl === r.total;
-    if (valido) diasZerados++;
-    if (valido && diasTurno.has(d)) { atual++; if (atual > melhor) melhor = atual; }
-    else atual = 0;
-  });
 
   let economizadoSeg = 0;
   concl.forEach(p => {
@@ -1101,7 +960,7 @@ function calcularMetricasConquistas(progresso, turnos) {
     }
   });
 
-  return { concl, diasZerados, sequencia: melhor, diasTrabalhados: diasTurno.size, economizadoMin: Math.floor(economizadoSeg / 60) };
+  return { concl, diasTrabalhados: diasTurno.size, economizadoMin: Math.floor(economizadoSeg / 60) };
 }
 
 function progressoDaConquista(c, m) {
@@ -1109,8 +968,6 @@ function progressoDaConquista(c, m) {
     case 'missoes_total': return m.concl.length;
     case 'missoes_comodo': return m.concl.filter(p => normTxt(p.comodo) === normTxt(c.filtro)).length;
     case 'missoes_tarefa': return m.concl.filter(p => normTxt(p.titulo) === normTxt(c.filtro)).length;
-    case 'dias_zerados': return m.diasZerados;
-    case 'sequencia_dias': return m.sequencia;
     case 'dias_trabalhados': return m.diasTrabalhados;
     case 'tempo_economizado': return m.economizadoMin;
     default: return 0;
@@ -1299,72 +1156,51 @@ export default async function handler(req, res) {
         return res.status(200).json({ status: "success", abas: resultado });
       }
 
-      // As missoes do dia SO entram na planilha quando o usuario bate o ponto de ENTRADA.
-      // Abrir o site nao lanca nada: primeiro le o ponto, depois decide.
-      // As 4 abas numa chamada so (batchGet), nao 4 em fila.
+      // Novo fluxo: abrir o site nao grava nada. A lista de hoje e
+      // montada do catalogo + Progresso, e so aparece se ja bateu o
+      // ponto hoje (sem ponto, site zerado).
       const abasGet = await lerAbas(sheets, spreadsheetId, [
-        "Progresso Diário!A:Z", "Registro de Ponto!A:Z", "Missões!A:Z", `${ABA_CONFIG}!A:D`
+        "Progresso Diário!A:Z", "Registro de Ponto!A:Z", "Missões!A:Z"
       ]);
-      let progresso = objetosDeLinhas(abasGet["Progresso Diário!A:Z"]);
+      const progresso = objetosDeLinhas(abasGet["Progresso Diário!A:Z"]);
       const turnos = objetosDeLinhas(abasGet["Registro de Ponto!A:Z"]);
-      const missoes = objetosDeLinhas(abasGet["Missões!A:Z"]);
-      const cfgGet = cfgDeLinhas(abasGet[`${ABA_CONFIG}!A:D`]);
+      const missoesValores = await garantirColunasMissoes(sheets, spreadsheetId, abasGet["Missões!A:Z"]);
+      const catalogo = objetosDeLinhas(missoesValores);
 
       const hojeStr = getDataHojeStr();
       let pontoAtivo = false;
+      let tevePontoHoje = false;
       let horaEntradaMs = null;
 
       for (let i = turnos.length - 1; i >= 0; i--) {
         const t = turnos[i];
-        if (normalizarData(t.data) === hojeStr) {
-          const st = (t["Status do Turno"] || "").toUpperCase();
-          const hs = t["Hora Saída"] || "";
-          if (st === "EM SERVIÇO" || !hs) {
-            pontoAtivo = true;
-            const horaEnt = t["Hora Entrada"] || "";
-            if (horaEnt) {
-              const [d, m, y] = hojeStr.split('/');
-              const [h, min, s] = horaEnt.split(':');
-              horaEntradaMs = new Date(y, m - 1, d, h, min, s || 0).getTime();
-            }
-            break;
+        if (normalizarData(t.data) !== hojeStr) continue;
+        tevePontoHoje = true;
+        const st = (t["Status do Turno"] || "").toUpperCase();
+        const hs = t["Hora Saída"] || "";
+        if (st === "EM SERVIÇO" || !hs) {
+          pontoAtivo = true;
+          const horaEnt = t["Hora Entrada"] || "";
+          if (horaEnt) {
+            const [d, m, y] = hojeStr.split('/');
+            const [h, min, seg] = horaEnt.split(':');
+            horaEntradaMs = new Date(y, m - 1, d, h, min, seg || 0).getTime();
           }
         }
+        break;
       }
 
-      // Lanca as missoes do dia somente com turno aberto (ponto batido e nao encerrado).
-      // Sem turno aberto nao mexe na aba Progresso Diario. Reaproveita as abas
-      // ja lidas e usa o progresso ATUALIZADO na resposta (antes devolvia a
-      // leitura de antes do lancamento).
-      if (pontoAtivo) {
-        const sinc = await sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId, {
-          cfg: cfgGet,
-          turnos,
-          progressoValores: abasGet["Progresso Diário!A:Z"],
-          missoesValores: abasGet["Missões!A:Z"]
-        });
-        if (sinc && sinc.progresso) progresso = sinc.progresso;
-      }
-
+      const missoes = montarMissoes(progresso, catalogo, hojeStr, tevePontoHoje);
       const concluidasCount = progresso.filter(p => p.status === "Concluído").length;
-
-      let cicloFolga = null;
-      try {
-        cicloFolga = calcularCicloFolga(cfgGet, turnos, hojeStr, progresso);
-      } catch (eCiclo) {
-        console.error("[GET] falha ao calcular ciclo de folga:", eCiclo && eCiclo.message);
-      }
 
       return res.status(200).json({
         status: "success",
-        // Sem nenhuma linha na aba Progresso Diario ainda, cai para o catalogo de
-        // Missoes, senao a tela abre vazia e o modal de frequencias nao lista nada.
-        missoes: progresso.length > 0 ? progresso : missoes,
-        catalogo: missoes,
+        missoes: missoes,
+        catalogo: catalogo,
         turnos: turnos,
         pontoAtivo: pontoAtivo,
+        tevePontoHoje: tevePontoHoje,
         horaEntradaMs: horaEntradaMs,
-        cicloFolga: cicloFolga,
         estatisticas: { concluidas: concluidasCount }
       });
     }
@@ -1381,82 +1217,19 @@ export default async function handler(req, res) {
         return res.status(200).json({ status: "success", id: r.id, ...av });
       }
 
-      if (acao === 'testarFolga') {
-        const ativo = data.ativo === true;
-        const cfgAtual = await salvarConfiguracoes(sheets, spreadsheetId, { modoTeste: ativo ? 'TRUE' : 'FALSE' });
-        const turnosCfg = await getSheetData(sheets, spreadsheetId, "Registro de Ponto!A:Z");
-        const progressoCfg = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
-        return res.status(200).json({
-          status: "success",
-          cicloFolga: calcularCicloFolga(cfgAtual, turnosCfg, hojeStr, progressoCfg)
-        });
-      }
-
-      if (acao === 'salvarConfigFolga') {
-        const novoValor = parseInt(data.diasParaFolga, 10);
-        if (!Number.isFinite(novoValor) || novoValor < 1 || novoValor > 365) {
-          return res.status(400).json({ status: "error", message: "diasParaFolga deve ser um numero entre 1 e 365." });
-        }
-        const cfgAtual = await salvarConfiguracoes(sheets, spreadsheetId, { diasParaFolga: novoValor });
-        const turnosCfg = await getSheetData(sheets, spreadsheetId, "Registro de Ponto!A:Z");
-        const progressoCfg = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
-        return res.status(200).json({
-          status: "success",
-          cicloFolga: calcularCicloFolga(cfgAtual, turnosCfg, hojeStr, progressoCfg)
-        });
-      }
-
-      if (acao === 'resetarCicloFolga') {
-        // Zera a contagem: a partir de hoje comeca um ciclo novo.
-        const cfgAtual = await salvarConfiguracoes(sheets, spreadsheetId, { ultimaFolga: hojeStr, pularFolgaAte: "" });
-        const turnosCfg = await getSheetData(sheets, spreadsheetId, "Registro de Ponto!A:Z");
-        const progressoCfg = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
-        return res.status(200).json({
-          status: "success",
-          cicloFolga: calcularCicloFolga(cfgAtual, turnosCfg, hojeStr, progressoCfg)
-        });
-      }
-
-      if (acao === 'trabalharNaFolga') {
-        // Decide trabalhar no dia de folga: empurra a folga para amanha.
-        const amanha = new Date(parseDataPtBrParaMs(hojeStr) + 86400000);
-        const amanhaStr = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(amanha);
-        const cfgAtual = await salvarConfiguracoes(sheets, spreadsheetId, { pularFolgaAte: amanhaStr });
-        const turnosCfg = await getSheetData(sheets, spreadsheetId, "Registro de Ponto!A:Z");
-        const progressoCfg = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
-        return res.status(200).json({
-          status: "success",
-          cicloFolga: calcularCicloFolga(cfgAtual, turnosCfg, hojeStr, progressoCfg)
-        });
-      }
-
       if (acao === 'baterPonto') {
-        // Uma leitura so para tudo (batchGet): configuracoes, ponto,
-        // progresso e catalogo. Antes eram dezenas de chamadas em fila
-        // (leituras repetidas + formatacao completa de 3 abas) e a tela
-        // ainda recarregava tudo depois. Agora a resposta ja traz os
-        // dados novos em `dados`, no mesmo formato do GET.
+        // Uma leitura so para tudo (batchGet). Na ENTRADA roda a rotina
+        // do novo turno: limpa Pulada/Repetir e apaga unicas vencidas.
+        // A resposta ja traz os dados novos em `dados` (formato do GET).
         const abasPonto = await lerAbas(sheets, spreadsheetId, [
-          `${ABA_CONFIG}!A:D`, "Registro de Ponto!A:Z", "Progresso Diário!A:Z", "Missões!A:Z"
+          "Registro de Ponto!A:Z", "Progresso Diário!A:Z", "Missões!A:Z"
         ]);
-        const cfgPonto = cfgDeLinhas(abasPonto[`${ABA_CONFIG}!A:D`]);
         const registroValores = abasPonto["Registro de Ponto!A:Z"] || [];
         const pParsed = parseSheetRows(registroValores);
         const colMap = pParsed.colMap;
         let turnosPonto = objetosDeLinhas(registroValores);
-        let progressoPonto = objetosDeLinhas(abasPonto["Progresso Diário!A:Z"]);
-        const catalogoPonto = objetosDeLinhas(abasPonto["Missões!A:Z"]);
-
-        // Bater ponto encerra o modo teste: se voce decidiu trabalhar, o teste acabou.
-        try {
-          const vt = cfgPonto.modoTeste;
-          if (vt === true || String(vt || '').toUpperCase() === 'TRUE') {
-            await salvarConfiguracoes(sheets, spreadsheetId, { modoTeste: 'FALSE' });
-            cfgPonto.modoTeste = 'FALSE';
-          }
-        } catch (eT) {
-          console.error("[baterPonto] falha ao encerrar modo teste:", eT && eT.message);
-        }
+        const progressoPonto = objetosDeLinhas(abasPonto["Progresso Diário!A:Z"]);
+        let missoesValores = abasPonto["Missões!A:Z"] || [];
 
         let pontoAtivoResp = data.status === 'ENTRADA';
         let horaEntradaMsResp = null;
@@ -1493,21 +1266,11 @@ export default async function handler(req, res) {
           const [dMs, mMs, yMs] = hojeStr.split('/').map(Number);
           horaEntradaMsResp = new Date(yMs, mMs - 1, dMs, heMs || 0, meMs || 0, seMs || 0).getTime();
 
-          // Ponto batido: agora sim entram as missoes do dia. Formatar a
-          // linha nova do Registro anda em paralelo com o lancamento.
-          const [sinc] = await Promise.all([
-            sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId, {
-              cfg: cfgPonto,
-              turnos: turnosPonto,
-              progressoValores: abasPonto["Progresso Diário!A:Z"],
-              missoesValores: abasPonto["Missões!A:Z"]
-            }).catch(eSinc => {
-              console.error("[baterPonto ENTRADA] falha ao lancar missoes:", eSinc && eSinc.message);
-              return null;
-            }),
+          const [valoresLimpos] = await Promise.all([
+            rotinaBaterPonto(sheets, spreadsheetId, missoesValores, hojeStr),
             formatarLinhasNovas(sheets, spreadsheetId, "Registro de Ponto", nextRow, nextRow, colMap)
           ]);
-          if (sinc && sinc.progresso) progressoPonto = sinc.progresso;
+          missoesValores = valoresLimpos;
         } else if (data.status === 'SAIDA') {
           const dadosPonto = turnosPonto;
           let linhaTurno = -1;
@@ -1560,285 +1323,212 @@ export default async function handler(req, res) {
                 requestBody: { valueInputOption: 'USER_ENTERED', data: dataUpdates }
               });
             }
-            // Reflete na resposta o que acabou de gravar, sem reler a aba.
             if (turnoAlvo) {
               turnoAlvo["Hora Saída"] = horaSaidaStr;
               turnoAlvo["Status do Turno"] = "Encerrado";
               turnoAlvo["Tempo Trabalhado"] = tempoTrabalhadoFormatado;
             }
           }
-          // Saida so atualiza celulas de uma linha ja formatada: nada a formatar.
+          missoesValores = await garantirColunasMissoes(sheets, spreadsheetId, missoesValores);
         }
 
-        let cicloFolgaResp = null;
-        try {
-          cicloFolgaResp = calcularCicloFolga(cfgPonto, turnosPonto, hojeStr, progressoPonto);
-        } catch (eCiclo) {
-          console.error("[baterPonto] falha ao calcular ciclo de folga:", eCiclo && eCiclo.message);
-        }
+        const catalogoPonto = objetosDeLinhas(missoesValores);
+        const tevePontoHoje = turnosPonto.some(t => normalizarData(t.data) === hojeStr);
 
         return res.status(200).json({
           status: "success",
           dados: {
             status: "success",
-            missoes: progressoPonto.length > 0 ? progressoPonto : catalogoPonto,
+            missoes: montarMissoes(progressoPonto, catalogoPonto, hojeStr, tevePontoHoje),
             catalogo: catalogoPonto,
             turnos: turnosPonto,
             pontoAtivo: pontoAtivoResp,
+            tevePontoHoje: tevePontoHoje,
             horaEntradaMs: horaEntradaMsResp,
-            cicloFolga: cicloFolgaResp,
             estatisticas: { concluidas: progressoPonto.filter(p => p.status === "Concluído").length }
           }
         });
       }
 
       if (acao === 'adicionarMissao') {
-        // CORREÇÃO: Repetir/adicionar missão não deve criar nova linha na aba "Missões", apenas lançar no "Progresso Diário" (ou se for criada via interface do usuário explicitamente, mas aqui na sincronização e repetição tratamos de forma única).
-        // Vamos verificar se a missão já existe na aba "Missões" antes de inserir, evitando duplicação na aba Missões.
-        const missoesRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" });
-        const mParsed = parseSheetRows(missoesRes.data.values || []);
+        // Recorrente e unica nascem na aba Missoes. A unica leva a coluna
+        // Validade = hoje; a recorrente aparece no site se tiver ponto
+        // batido (a Proxima dela e hoje). Nada vai pro Progresso aqui.
+        const ehUnica = data.missaoUnica === true || data.unica === true;
+        let missoesValores = await garantirColunasMissoes(sheets, spreadsheetId,
+          (await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" })).data.values || []);
+        const mParsed = parseSheetRows(missoesValores);
         const mColMap = mParsed.colMap;
 
-        const tituloDesejado = String(data.titulo || "").trim();
-        const tituloDesejadoLower = tituloDesejado.toLowerCase();
-
-        // Repeticao: nao cadastra na aba Missoes, lanca apenas no Progresso Diario.
-        // Detectado de duas formas:
-        //   1) o front envia data.repeticao === true
-        //   2) o titulo ja vem com sufixo de repeticao (II, III, IV...)
-        const sufixoRepeticao = /\s(I{2,3}|IV|VI{0,3}|IX|X)$/i.test(tituloDesejado);
-        const ehRepeticao = data.repeticao === true || sufixoRepeticao;
-        // Missao unica: existe so no dia (aba Progresso Diario). Nunca vai para a aba Missoes.
-        const ehUnica = data.missaoUnica === true || data.unica === true;
-
-        let missaoExistenteNaAba = (ehRepeticao || ehUnica) ? null
-          : mParsed.dataRows.find(r => String(r[mColMap["Título da Missão"]] || "").trim().toLowerCase() === tituloDesejadoLower);
-
-        if (!ehRepeticao && !ehUnica && !missaoExistenteNaAba) {
-          // Só adiciona na aba Missões se realmente não existir nenhuma com esse nome (garantindo que missões repetidas sejam únicas)
-          let maxIdMissao = 999;
-          mParsed.dataRows.forEach(r => {
-            let idVal = parseInt(r[mColMap["ID"]], 10);
-            if (!isNaN(idVal) && idVal > maxIdMissao) maxIdMissao = idVal;
-          });
-          const novoIdBase = maxIdMissao + 1;
-          const nextRowMissao = (missoesRes.data.values || []).length + 1;
-
-          let maxColM = Math.max(...Object.values(mColMap), 0);
-          let rowArrayM = new Array(maxColM + 1).fill("");
-          if (mColMap["ID"] !== undefined) rowArrayM[mColMap["ID"]] = novoIdBase;
-          if (mColMap["Título da Missão"] !== undefined) rowArrayM[mColMap["Título da Missão"]] = data.titulo;
-          if (mColMap["Cômodo"] !== undefined) rowArrayM[mColMap["Cômodo"]] = data.comodo;
-          // "Tempo Médio (Minutos)" tem formula (MAP/LAMBDA) e NAO deve ser escrito.
-          // O tempo informado vai sempre para "Tempo Estimado (Minutos)".
-          if (mColMap["Tempo Estimado (Minutos)"] !== undefined) rowArrayM[mColMap["Tempo Estimado (Minutos)"]] = data.tempoEstimado;
-          else if (mColMap["Tempo Est. (min)"] !== undefined) rowArrayM[mColMap["Tempo Est. (min)"]] = data.tempoEstimado;
-          if (mColMap["Frequência (Dias)"] !== undefined) rowArrayM[mColMap["Frequência (Dias)"]] = data.frequenciaDias || 1;
-          if (mColMap["Prioridade"] !== undefined) rowArrayM[mColMap["Prioridade"]] = data.prioridade;
-
-          await sheets.spreadsheets.values.append({
-            spreadsheetId,
-            range: `Missões!A${nextRowMissao}`,
-            valueInputOption: 'USER_ENTERED',
-            requestBody: { values: [rowArrayM] }
-          });
-          await formatarTabelaCompleta(sheets, spreadsheetId, "Missões");
+        const existente = acharLinhaCatalogo(missoesValores, data.titulo, data.comodo);
+        if (existente && !ehUnica) {
+          const idExistente = existente.row[mColMap["ID"]];
+          return res.status(200).json({ status: "success", id: idExistente, jaExistia: true });
         }
 
-        const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
-        const pParsed = parseSheetRows(progRes.data.values || []);
-        const pColMap = pParsed.colMap;
-
-        // Verificar se já existe no Progresso Diário para o dia atual para evitar duplicatas
-        const dataAlvo = data.data || hojeStr;
-        const jaExisteProgresso = pParsed.dataRows.some(r => {
-          return normalizarData(r[pColMap["Data"]]) === normalizarData(dataAlvo) &&
-                 String(r[pColMap["Título da Missão"]] || "").trim().toLowerCase() === tituloDesejadoLower;
+        let maxIdMissao = 999;
+        mParsed.dataRows.forEach(r => {
+          const idVal = parseInt(r[mColMap["ID"]], 10);
+          if (!isNaN(idVal) && idVal > maxIdMissao) maxIdMissao = idVal;
         });
+        const novoId = maxIdMissao + 1;
+        const nextRow = missoesValores.length + 1;
 
-        if (jaExisteProgresso) {
-          return res.status(200).json({ status: "success", message: "Missão já existe no progresso diário de hoje." });
-        }
+        const rowArray = new Array(Math.max(...Object.values(mColMap), 0) + 1).fill("");
+        const por = (nome, valor) => { if (mColMap[nome] !== undefined) rowArray[mColMap[nome]] = valor; };
+        por("ID", novoId);
+        por("Título da Missão", data.titulo);
+        por("Cômodo", data.comodo);
+        // "Tempo Médio (Minutos)" tem formula e NAO deve ser escrito.
+        if (mColMap["Tempo Estimado (Minutos)"] !== undefined) por("Tempo Estimado (Minutos)", data.tempoEstimado);
+        else por("Tempo Est. (min)", data.tempoEstimado);
+        por("Frequência (Dias)", ehUnica ? "" : (data.frequenciaDias || 1));
+        por("Prioridade", data.prioridade);
+        por("Validade", ehUnica ? hojeStr : "");
 
-        let maxIdProg = 999;
-        pParsed.dataRows.forEach(r => {
-          let idVal = parseInt(r[pColMap["ID"]], 10);
-          if (!isNaN(idVal) && idVal > maxIdProg) maxIdProg = idVal;
+        await sheets.spreadsheets.values.append({
+          spreadsheetId,
+          range: `Missões!A${nextRow}`,
+          valueInputOption: 'USER_ENTERED',
+          requestBody: { values: [rowArray] }
         });
-        const novoIdProg = maxIdProg + 1;
-        const nextRowProg = (progRes.data.values || []).length + 1;
+        await formatarLinhasNovas(sheets, spreadsheetId, "Missões", nextRow, nextRow, mColMap);
+        return res.status(200).json({ status: "success", id: novoId });
+      }
 
-        let maxColP = Math.max(...Object.values(pColMap), 0);
-        let rowArrayP = new Array(maxColP + 1).fill("");
-        if (pColMap["ID"] !== undefined) rowArrayP[pColMap["ID"]] = novoIdProg;
-        if (pColMap["Data"] !== undefined) rowArrayP[pColMap["Data"]] = dataAlvo;
-        if (pColMap["Título da Missão"] !== undefined) rowArrayP[pColMap["Título da Missão"]] = data.titulo;
-        if (pColMap["Cômodo"] !== undefined) rowArrayP[pColMap["Cômodo"]] = data.comodo;
-        if (pColMap["Tempo Estimado (Minutos)"] !== undefined) rowArrayP[pColMap["Tempo Estimado (Minutos)"]] = data.tempoEstimado;
-        else if (pColMap["Tempo Est. (min)"] !== undefined) rowArrayP[pColMap["Tempo Est. (min)"]] = data.tempoEstimado;
-        if (pColMap["Frequência (Dias)"] !== undefined) rowArrayP[pColMap["Frequência (Dias)"]] = data.frequenciaDias || 1;
-        if (pColMap["Prioridade"] !== undefined) rowArrayP[pColMap["Prioridade"]] = data.prioridade;
-        if (pColMap["Status"] !== undefined) rowArrayP[pColMap["Status"]] = "Pendente";
-
-        try {
-          await sheets.spreadsheets.values.append({
-            spreadsheetId,
-            range: `Progresso Diário!A${nextRowProg}`,
-            valueInputOption: 'USER_ENTERED',
-            requestBody: { values: [rowArrayP] }
-          });
-        } catch (errAppend) {
-          console.error('[adicionarMissao] ERRO no append:', errAppend.message, errAppend.response && errAppend.response.data);
-          throw errAppend;
+      if (acao === 'repetirMissao') {
+        // Grava o proximo numero romano na coluna Repetir do catalogo.
+        // A repetida aparece no site como pendente e so grava no
+        // Progresso ao iniciar.
+        const missoesValores = await garantirColunasMissoes(sheets, spreadsheetId,
+          (await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" })).data.values || []);
+        const base = separarSufixoRomano(data.titulo).base;
+        const achada = acharLinhaCatalogo(missoesValores, base, data.comodo);
+        if (!achada) {
+          return res.status(404).json({ status: 'error', message: 'Missão não encontrada na aba Missões.' });
+        }
+        if (achada.colMap["Validade"] !== undefined && normalizarData(achada.row[achada.colMap["Validade"]] || "")) {
+          return res.status(400).json({ status: 'error', message: 'Missão única não repete.' });
         }
 
-        await formatarTabelaCompleta(sheets, spreadsheetId, "Progresso Diário");
-        return res.status(200).json({ status: "success", id: novoIdProg });
+        const progresso = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
+        let maior = 1;
+        progresso.forEach(pr => {
+          if (normalizarData(pr.data) !== hojeStr) return;
+          if (String(pr.comodo || "").trim().toLowerCase() !== String(data.comodo || "").trim().toLowerCase()) return;
+          const sep = separarSufixoRomano(pr.titulo);
+          if (sep.base.toLowerCase() !== base.toLowerCase()) return;
+          const peso = sep.romano === 0 ? 1 : sep.romano;
+          if (peso > maior) maior = peso;
+        });
+        const jaPedido = separarSufixoRomano("x " + String(achada.row[achada.colMap["Repetir"]] || "").trim()).romano;
+        const proximo = Math.max(maior, jaPedido) + 1;
+        const romano = intParaRomano(proximo);
+
+        await sheets.spreadsheets.values.update({
+          spreadsheetId,
+          range: `Missões!${columnToLetter(achada.colMap["Repetir"] + 1)}${achada.linha}`,
+          valueInputOption: 'RAW',
+          requestBody: { values: [[romano]] }
+        });
+        return res.status(200).json({ status: "success", romano, tituloNovo: `${base} ${romano}` });
+      }
+
+      if (acao === 'pularMissao') {
+        // Carimba a coluna Pulada do catalogo; a missao sai da lista e
+        // nao entra em conta nenhuma. Repetida pendente: reduz um nivel
+        // da coluna Repetir (tira uma repeticao pedida).
+        const missoesValores = await garantirColunasMissoes(sheets, spreadsheetId,
+          (await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" })).data.values || []);
+        const sep = separarSufixoRomano(data.titulo);
+        const achada = acharLinhaCatalogo(missoesValores, sep.base, data.comodo);
+        if (!achada) {
+          return res.status(404).json({ status: 'error', message: 'Missão não encontrada na aba Missões.' });
+        }
+        if (sep.romano >= 2 && data.origem === 'repetida') {
+          const pedido = separarSufixoRomano("x " + String(achada.row[achada.colMap["Repetir"]] || "").trim()).romano;
+          const novoPedido = pedido - 1;
+          await sheets.spreadsheets.values.update({
+            spreadsheetId,
+            range: `Missões!${columnToLetter(achada.colMap["Repetir"] + 1)}${achada.linha}`,
+            valueInputOption: 'RAW',
+            requestBody: { values: [[novoPedido >= 2 ? intParaRomano(novoPedido) : ""]] }
+          });
+        } else {
+          await sheets.spreadsheets.values.update({
+            spreadsheetId,
+            range: `Missões!${columnToLetter(achada.colMap["Pulada"] + 1)}${achada.linha}`,
+            valueInputOption: 'RAW',
+            requestBody: { values: [["Sim"]] }
+          });
+        }
+        return res.status(200).json({ status: "success" });
       }
 
       if (acao === 'editarMissao') {
-        const tituloBusca = String(data.tituloOriginal || data.titulo).trim().toLowerCase();
+        // Editar mexe SO na aba Missoes (vale pra sempre). Missao ja
+        // iniciada/concluida hoje nao pode ser editada.
+        const tituloOriginal = String(data.tituloOriginal || data.titulo || "").trim();
+        const comodoOriginal = String(data.comodoOriginal || data.comodo || "").trim();
 
-        const missoesRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" });
-        const mParsed = parseSheetRows(missoesRes.data.values || []);
-        const mColMap = mParsed.colMap;
-        const mDataRows = mParsed.dataRows;
-
-        let mLinhaAlvo = -1;
-        mDataRows.forEach((row, idx) => {
-          const tVal = String(row[mColMap["Título da Missão"]] || "").trim().toLowerCase();
-          if (tVal === tituloBusca) {
-            mLinhaAlvo = idx + (missoesRes.data.values.length - mDataRows.length + 1);
-          }
-        });
-
-        if (mLinhaAlvo !== -1) {
-          let mUpdates = [];
-          if (data.titulo && mColMap["Título da Missão"] !== undefined) mUpdates.push({ range: `Missões!${columnToLetter(mColMap["Título da Missão"] + 1)}${mLinhaAlvo}`, values: [[data.titulo]] });
-          if (data.comodo && mColMap["Cômodo"] !== undefined) mUpdates.push({ range: `Missões!${columnToLetter(mColMap["Cômodo"] + 1)}${mLinhaAlvo}`, values: [[data.comodo]] });
-          if (data.tempoEstimado !== undefined) {
-            // "Tempo Médio (Minutos)" tem formula (MAP/LAMBDA) e NAO deve ser escrito.
-            const colTempoEst = mColMap["Tempo Estimado (Minutos)"] !== undefined ? mColMap["Tempo Estimado (Minutos)"] : mColMap["Tempo Est. (min)"];
-            if (colTempoEst !== undefined) mUpdates.push({ range: `Missões!${columnToLetter(colTempoEst + 1)}${mLinhaAlvo}`, values: [[data.tempoEstimado]] });
-          }
-          if (data.prioridade && mColMap["Prioridade"] !== undefined) mUpdates.push({ range: `Missões!${columnToLetter(mColMap["Prioridade"] + 1)}${mLinhaAlvo}`, values: [[data.prioridade]] });
-
-          if (mUpdates.length > 0) {
-            await sheets.spreadsheets.values.batchUpdate({
-              spreadsheetId,
-              requestBody: { valueInputOption: 'USER_ENTERED', data: mUpdates }
-            });
-          }
+        const progresso = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
+        const jaComecou = progresso.some(pr =>
+          normalizarData(pr.data) === hojeStr &&
+          chaveMissao(pr.titulo, pr.comodo) === chaveMissao(tituloOriginal, comodoOriginal) &&
+          (pr.status === 'Em Andamento' || pr.status === 'Concluído'));
+        if (jaComecou) {
+          return res.status(409).json({ status: 'error', message: 'Missão já iniciada não pode ser editada.' });
         }
 
-        const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
-        const pParsed = parseSheetRows(progRes.data.values || []);
-        const pColMap = pParsed.colMap;
-        const pDataRows = pParsed.dataRows;
-
-        const candidatas = pDataRows.map((row, idx) => ({ row, linha: idx + pParsed.headerRowIndex + 2 }))
-          .filter(({ row }) => String(row[pColMap['ID']]) === String(data.id) && normalizarData(row[pColMap['Data']]) === normalizarData(data.data || hojeStr));
-        const pLinhaAlvo = candidatas.length === 1 ? candidatas[0].linha : -1;
-
-        if (pLinhaAlvo !== -1) {
-          let pUpdates = [];
-          if (data.titulo && pColMap["Título da Missão"] !== undefined) pUpdates.push({ range: `Progresso Diário!${columnToLetter(pColMap["Título da Missão"] + 1)}${pLinhaAlvo}`, values: [[data.titulo]] });
-          if (data.comodo && pColMap["Cômodo"] !== undefined) pUpdates.push({ range: `Progresso Diário!${columnToLetter(pColMap["Cômodo"] + 1)}${pLinhaAlvo}`, values: [[data.comodo]] });
-          if (data.tempoEstimado !== undefined) {
-            const colTempoP = pColMap["Tempo Estimado (Minutos)"] !== undefined ? pColMap["Tempo Estimado (Minutos)"] : pColMap["Tempo Est. (min)"];
-            if (colTempoP !== undefined) pUpdates.push({ range: `Progresso Diário!${columnToLetter(colTempoP + 1)}${pLinhaAlvo}`, values: [[data.tempoEstimado]] });
-          }
-          if (data.prioridade && pColMap["Prioridade"] !== undefined) pUpdates.push({ range: `Progresso Diário!${columnToLetter(pColMap["Prioridade"] + 1)}${pLinhaAlvo}`, values: [[data.prioridade]] });
-
-          if (pUpdates.length > 0) {
-            await sheets.spreadsheets.values.batchUpdate({
-              spreadsheetId,
-              requestBody: { valueInputOption: 'USER_ENTERED', data: pUpdates }
-            });
-          }
+        const missoesValores = await garantirColunasMissoes(sheets, spreadsheetId,
+          (await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" })).data.values || []);
+        const achada = acharLinhaCatalogo(missoesValores, tituloOriginal, comodoOriginal);
+        if (!achada) {
+          return res.status(404).json({ status: 'error', message: 'Missão não encontrada na aba Missões.' });
         }
+        const { colMap, linha } = achada;
+        const updates = [];
+        const por = (nome, valor) => {
+          if (valor !== undefined && valor !== "" && colMap[nome] !== undefined) {
+            updates.push({ range: `Missões!${columnToLetter(colMap[nome] + 1)}${linha}`, values: [[valor]] });
+          }
+        };
+        por("Título da Missão", data.titulo);
+        por("Cômodo", data.comodo);
+        // "Tempo Médio (Minutos)" tem formula e NAO deve ser escrito.
+        if (data.tempoEstimado !== undefined) {
+          if (colMap["Tempo Estimado (Minutos)"] !== undefined) por("Tempo Estimado (Minutos)", data.tempoEstimado);
+          else por("Tempo Est. (min)", data.tempoEstimado);
+        }
+        por("Prioridade", data.prioridade);
 
+        if (updates.length > 0) {
+          await sheets.spreadsheets.values.batchUpdate({
+            spreadsheetId,
+            requestBody: { valueInputOption: 'USER_ENTERED', data: updates }
+          });
+        }
         return res.status(200).json({ status: "success" });
       }
 
       if (acao === 'editarFrequencia') {
-        const tituloBusca = String(data.titulo || "").trim().toLowerCase();
+        // Frequencia mora so no catalogo; a lista do dia monta a partir dele.
         const novaFreq = parseInt(data.frequenciaDias, 10) || 1;
-
-        const missoesRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" });
-        const mParsed = parseSheetRows(missoesRes.data.values || []);
-        const mColMap = mParsed.colMap;
-        const mDataRows = mParsed.dataRows;
-
-        // Duas missoes podem ter o MESMO titulo em comodos diferentes
-        // ("Juntar o lixo" no Quarto e no Banheiro). O comodo desempata.
-        const comodoBusca = String(data.comodo || "").trim().toLowerCase();
-        let mLinhaAlvo = -1;
-        let mIdxAlvo = -1;
-        mDataRows.forEach((row, idx) => {
-          const tVal = String(row[mColMap["Título da Missão"]] || "").trim().toLowerCase();
-          if (tVal !== tituloBusca) return;
-          if (comodoBusca && mColMap["Cômodo"] !== undefined) {
-            const cVal = String(row[mColMap["Cômodo"]] || "").trim().toLowerCase();
-            if (cVal !== comodoBusca) return;
-          }
-          mIdxAlvo = idx;
-          mLinhaAlvo = idx + (missoesRes.data.values.length - mDataRows.length + 1);
-        });
-
-        if (mLinhaAlvo === -1) {
+        const missoesValores = await garantirColunasMissoes(sheets, spreadsheetId,
+          (await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" })).data.values || []);
+        const achada = acharLinhaCatalogo(missoesValores, data.titulo, data.comodo);
+        if (!achada) {
           return res.status(409).json({ status: "error", message: "Missão não encontrada na aba Missões." });
         }
-
-        if (mColMap["Frequência (Dias)"] !== undefined) {
+        if (achada.colMap["Frequência (Dias)"] !== undefined) {
           await sheets.spreadsheets.values.update({
             spreadsheetId,
-            range: `Missões!${columnToLetter(mColMap["Frequência (Dias)"] + 1)}${mLinhaAlvo}`,
+            range: `Missões!${columnToLetter(achada.colMap["Frequência (Dias)"] + 1)}${achada.linha}`,
             valueInputOption: 'USER_ENTERED',
             requestBody: { values: [[novaFreq]] }
           });
         }
-
-        // A missao de HOJE tambem existe na aba Progresso Diario, com a frequencia
-        // copiada no lancamento. Sem atualizar la tambem, o app volta a mostrar
-        // a frequencia antiga e o valor gravado em Missoes nao aparece.
-        const comodoAlvo = mColMap["Cômodo"] !== undefined
-          ? String(mDataRows[mIdxAlvo][mColMap["Cômodo"]] || "").trim().toLowerCase()
-          : "";
-        const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
-        const pRows = progRes.data.values || [];
-        const pParsed = parseSheetRows(pRows);
-        const pColMap = pParsed.colMap;
-        const colFreqP = pColMap["Frequência (Dias)"];
-        const colTitP = pColMap["Título da Missão"];
-        const colComP = pColMap["Cômodo"];
-        const colStP = pColMap["Status"];
-
-        if (colFreqP !== undefined && colTitP !== undefined) {
-          const updates = [];
-          pParsed.dataRows.forEach((row, idx) => {
-            if (String(row[colTitP] || "").trim().toLowerCase() !== tituloBusca) return;
-            if (comodoAlvo && colComP !== undefined && String(row[colComP] || "").trim().toLowerCase() !== comodoAlvo) return;
-            // nao mexe no historico: so linhas que ainda nao foram concluidas/canceladas
-            if (colStP !== undefined) {
-              const st = normalizarStatusMissao(row[colStP]);
-              if (st === 'Concluído' || st === 'Cancelado') return;
-            }
-            const linhaReal = idx + pParsed.headerRowIndex + 2;
-            updates.push({ range: `Progresso Diário!${columnToLetter(colFreqP + 1)}${linhaReal}`, values: [[novaFreq]] });
-          });
-          if (updates.length > 0) {
-            await sheets.spreadsheets.values.batchUpdate({
-              spreadsheetId,
-              requestBody: { valueInputOption: 'USER_ENTERED', data: updates }
-            });
-          }
-        }
-
-        await formatarTabelaCompleta(sheets, spreadsheetId, "Missões");
-        await formatarTabelaCompleta(sheets, spreadsheetId, "Progresso Diário");
-
-        return res.status(200).json({ status: "success", atualizou: true, linha: mLinhaAlvo });
+        return res.status(200).json({ status: "success", atualizou: true, linha: achada.linha });
       }
 
       if (acao === 'salvarOrdem') {
@@ -2010,156 +1700,141 @@ export default async function handler(req, res) {
       }
 
       if (acao === 'excluirMissao') {
+        // Excluir apaga o cadastro da aba Missoes. Se a missao de hoje
+        // ainda esta Pendente no Progresso (linha do modelo antigo),
+        // apaga ela tambem; iniciada/concluida fica no historico.
         const meta = await sheets.spreadsheets.get({ spreadsheetId });
-        const sheetProgresso = meta.data.sheets.find(s => s.properties.title === "Progresso Diário");
-        const sheetMissoes = meta.data.sheets.find(s => s.properties.title === "Missões");
+        const sheetMissoes = (meta.data.sheets || []).find(sh => sh.properties.title === "Missões");
+        const sheetProgresso = (meta.data.sheets || []).find(sh => sh.properties.title === "Progresso Diário");
 
-        const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
-        const pParsed = parseSheetRows(progRes.data.values || []);
-        const pColMap = pParsed.colMap;
+        const missoesValores = await garantirColunasMissoes(sheets, spreadsheetId,
+          (await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" })).data.values || []);
+        const base = separarSufixoRomano(data.titulo).base;
+        const achada = acharLinhaCatalogo(missoesValores, base, data.comodo);
 
-        let pLinhaAlvo = -1;
-        let tituloMissao = "";
-        pParsed.dataRows.forEach((row, idx) => {
-          if (String(row[pColMap["ID"]]) === String(data.id)) {
-            pLinhaAlvo = idx + pParsed.headerRowIndex + 2;
-            tituloMissao = String(row[pColMap["Título da Missão"]] || "").trim();
-          }
-        });
+        const progresso = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
+        const pendenteHoje = progresso.find(pr =>
+          normalizarData(pr.data) === hojeStr &&
+          chaveMissao(pr.titulo, pr.comodo) === chaveMissao(data.titulo, data.comodo) &&
+          pr.status === 'Pendente');
 
-        if (pLinhaAlvo === -1) {
-          return res.status(404).json({ status: 'error', message: 'Missão não encontrada no Progresso Diário.' });
+        if (!achada && !pendenteHoje) {
+          return res.status(404).json({ status: 'error', message: 'Missão não encontrada.' });
         }
 
-        // 1. Localiza o cadastro correspondente na aba Missões, pelo titulo
-        const missoesRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" });
-        const mParsed = parseSheetRows(missoesRes.data.values || []);
-        const mColMap = mParsed.colMap;
-
-        let mLinhaAlvo = -1;
-        if (tituloMissao && mColMap["Título da Missão"] !== undefined) {
-          const tituloBusca = tituloMissao.toLowerCase();
-          mParsed.dataRows.forEach((row, idx) => {
-            const tVal = String(row[mColMap["Título da Missão"]] || "").trim().toLowerCase();
-            if (tVal === tituloBusca) {
-              mLinhaAlvo = idx + mParsed.headerRowIndex + 2;
-            }
-          });
+        const requests = [];
+        if (achada && sheetMissoes) {
+          requests.push({ deleteDimension: { range: { sheetId: sheetMissoes.properties.sheetId, dimension: "ROWS", startIndex: achada.linha - 1, endIndex: achada.linha } } });
         }
-
-        // 2. Remove do Progresso Diario e de Missoes na mesma chamada.
-        //    Indices de exclusao sao 0-based e ordenados do maior para o menor,
-        //    para que apagar uma linha nao desloque a outra.
-        const alvos = [];
-        if (sheetProgresso) alvos.push({ sheetId: sheetProgresso.properties.sheetId, linha: pLinhaAlvo });
-        if (mLinhaAlvo !== -1 && sheetMissoes) alvos.push({ sheetId: sheetMissoes.properties.sheetId, linha: mLinhaAlvo });
-        alvos.sort((a, b) => b.linha - a.linha);
-
-        const requests = alvos.map(a => ({
-          deleteDimension: {
-            range: { sheetId: a.sheetId, dimension: "ROWS", startIndex: a.linha - 1, endIndex: a.linha }
-          }
-        }));
-
+        if (pendenteHoje && sheetProgresso) {
+          requests.push({ deleteDimension: { range: { sheetId: sheetProgresso.properties.sheetId, dimension: "ROWS", startIndex: pendenteHoje._linha - 1, endIndex: pendenteHoje._linha } } });
+        }
         await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
-
-        await formatarTabelaCompleta(sheets, spreadsheetId, "Missões");
-        await formatarTabelaCompleta(sheets, spreadsheetId, "Progresso Diário");
         return res.status(200).json({
           status: "success",
-          removidoDoProgresso: true,
-          removidoDoCadastro: mLinhaAlvo !== -1
+          removidoDoCadastro: !!achada,
+          removidoDoProgresso: !!pendenteHoje
         });
       }
 
-      // Ajuste manual de tempo: o usuario esqueceu de clicar em Iniciar e
-      // informa a hora de inicio e de termino reais. Grava as duas horas e
-      // conclui a missao. O tempo ocioso do painel se recalcula sozinho,
-      // porque e turno - soma das duracoes concluidas.
+      // Ajuste manual de tempo. modo 'concluir': grava inicio+termino e
+      // conclui. modo 'inicio': grava so o inicio e a missao fica Em
+      // Andamento (ja inicia). Sem linha no Progresso, cria a linha.
       if (acao === 'ajustarTempoMissao') {
-        const dados = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
-        const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
-        const pParsed = parseSheetRows(progRes.data.values || []);
-        const colMap = pParsed.colMap;
-
-        const missaoAlvo = selecionarMissao(dados, data, hojeStr);
-        if (!missaoAlvo) {
-          return res.status(409).json({ status: 'error', message: 'Missão não encontrada ou ID/data ambíguos.' });
-        }
-
+        const modo = data.modo === 'inicio' ? 'inicio' : 'concluir';
         const horaInicioStr = String(data.horaInicio || '').trim();
         const horaFimStr = String(data.horaFim || '').trim();
         const segIni = horaParaSeg(horaInicioStr);
         const segFim = horaParaSeg(horaFimStr);
-        if (segIni === null || segFim === null || segFim <= segIni) {
+        if (segIni === null || (modo === 'concluir' && (segFim === null || segFim <= segIni))) {
           return res.status(400).json({ status: 'error', message: 'Horários inválidos: o término precisa ser depois do início.' });
         }
 
-        const linha = missaoAlvo._linha;
-        const updates = [];
-        if (colMap["Status"] !== undefined) updates.push({ range: `Progresso Diário!${columnToLetter(colMap["Status"] + 1)}${linha}`, values: [["Concluído"]] });
-        if (colMap["Hora de Início"] !== undefined) updates.push({ range: `Progresso Diário!${columnToLetter(colMap["Hora de Início"] + 1)}${linha}`, values: [[horaInicioStr]] });
-        if (colMap["Hora de Término"] !== undefined) updates.push({ range: `Progresso Diário!${columnToLetter(colMap["Hora de Término"] + 1)}${linha}`, values: [[horaFimStr]] });
+        const progresso = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
+        const existente = progresso.find(pr =>
+          normalizarData(pr.data) === hojeStr &&
+          chaveMissao(pr.titulo, pr.comodo) === chaveMissao(data.titulo, data.comodo));
 
-        if (updates.length > 0) {
-          await sheets.spreadsheets.values.batchUpdate({
-            spreadsheetId,
-            requestBody: { valueInputOption: 'RAW', data: updates }
-          });
+        let idMissao = existente ? existente.id : null;
+        if (existente) {
+          const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
+          const { colMap } = parseSheetRows(progRes.data.values || []);
+          const linha = existente._linha;
+          const updates = [];
+          const por = (nome, valor) => {
+            if (colMap[nome] !== undefined) updates.push({ range: `Progresso Diário!${columnToLetter(colMap[nome] + 1)}${linha}`, values: [[valor]] });
+          };
+          por("Status", modo === 'inicio' ? "Em Andamento" : "Concluído");
+          por("Hora de Início", horaInicioStr);
+          if (modo === 'concluir') por("Hora de Término", horaFimStr);
+          if (updates.length > 0) {
+            await sheets.spreadsheets.values.batchUpdate({
+              spreadsheetId,
+              requestBody: { valueInputOption: 'RAW', data: updates }
+            });
+          }
+        } else {
+          idMissao = await criarLinhaProgresso(sheets, spreadsheetId, data,
+            modo === 'inicio' ? "Em Andamento" : "Concluído",
+            horaInicioStr, modo === 'concluir' ? horaFimStr : "", hojeStr);
+          if (data.missaoUnica) await apagarUnicaDoCatalogo(sheets, spreadsheetId, data.titulo, data.comodo);
         }
 
         return res.status(200).json({
           status: "success",
-          duracaoSeg: segFim - segIni,
-          duracaoMin: Math.round((segFim - segIni) / 60)
+          id: idMissao,
+          duracaoSeg: modo === 'concluir' ? segFim - segIni : null
         });
       }
 
       if (acao === 'atualizarEstadoMissao' || acao === 'concluirMissao') {
-        const dados = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
-        const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
-        const pParsed = parseSheetRows(progRes.data.values || []);
-        const colMap = pParsed.colMap;
+        // Iniciar/concluir: se a missao ainda nao tem linha no Progresso
+        // hoje, cria a linha agora (e devolve o ID novo). Unica sai do
+        // catalogo ao iniciar/concluir.
+        const progresso = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
+        const existente = progresso.find(pr =>
+          normalizarData(pr.data) === hojeStr &&
+          chaveMissao(pr.titulo, pr.comodo) === chaveMissao(data.titulo, data.comodo));
 
-        const missaoAlvo = selecionarMissao(dados, data, hojeStr);
-        if (!missaoAlvo) {
-          return res.status(409).json({ status: 'error', message: 'Missão não encontrada ou ID/data ambíguos.' });
+        if (existente && existente.status === 'Concluído') {
+          return res.status(200).json({ status: 'success', jaConcluida: true, id: existente.id });
         }
-        if (missaoAlvo.status === 'Concluído') {
-          return res.status(200).json({ status: 'success', jaConcluida: true });
-        }
 
-        const linha = missaoAlvo._linha;
-        let dataUpdates = [];
+        const ehInicio = data.estadoMissao === 'EmAndamento';
+        const horaInicio = ehInicio ? (data.horaExata || getHoraAtualStr()) : (data.horaInicio || "");
+        const horaFim = ehInicio ? "" : (data.horaExata || getHoraAtualStr());
+        const statusNovo = ehInicio ? "Em Andamento" : "Concluído";
 
-        if (data.estadoMissao === 'EmAndamento') {
-          if (colMap["Status"] !== undefined) dataUpdates.push({ range: `Progresso Diário!${columnToLetter(colMap["Status"] + 1)}${linha}`, values: [["Em Andamento"]] });
-          if (data.horaExata && colMap["Hora de Início"] !== undefined) {
-            dataUpdates.push({ range: `Progresso Diário!${columnToLetter(colMap["Hora de Início"] + 1)}${linha}`, values: [[data.horaExata]] });
+        let idMissao = existente ? existente.id : null;
+        if (existente) {
+          const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
+          const { colMap } = parseSheetRows(progRes.data.values || []);
+          const linha = existente._linha;
+          const updates = [];
+          const por = (nome, valor) => {
+            if (colMap[nome] !== undefined) updates.push({ range: `Progresso Diário!${columnToLetter(colMap[nome] + 1)}${linha}`, values: [[valor]] });
+          };
+          por("Status", statusNovo);
+          if (ehInicio) por("Hora de Início", horaInicio);
+          else {
+            por("Hora de Término", horaFim);
+            if (horaInicio && !existente["Hora de Início"]) por("Hora de Início", horaInicio);
           }
-        } else if (acao === 'concluirMissao') {
-          if (colMap["Status"] !== undefined) dataUpdates.push({ range: `Progresso Diário!${columnToLetter(colMap["Status"] + 1)}${linha}`, values: [["Concluído"]] });
-          
-          const horaTerminoStr = data.horaExata || getHoraAtualStr();
-          if (colMap["Hora de Término"] !== undefined) {
-            dataUpdates.push({ range: `Progresso Diário!${columnToLetter(colMap["Hora de Término"] + 1)}${linha}`, values: [[horaTerminoStr]] });
+          if (updates.length > 0) {
+            await sheets.spreadsheets.values.batchUpdate({
+              spreadsheetId,
+              requestBody: { valueInputOption: 'RAW', data: updates }
+            });
           }
-
-          if (colMap["Hora de Início"] !== undefined && data.horaInicio && !missaoAlvo["Hora de Início"]) {
-            dataUpdates.push({ range: `Progresso Diário!${columnToLetter(colMap["Hora de Início"] + 1)}${linha}`, values: [[data.horaInicio]] });
+        } else {
+          if (!data.titulo) {
+            return res.status(400).json({ status: 'error', message: 'Dados da missão não informados.' });
           }
-        } else if (data.estadoMissao === 'Cancelado') {
-          if (colMap["Status"] !== undefined) dataUpdates.push({ range: `Progresso Diário!${columnToLetter(colMap["Status"] + 1)}${linha}`, values: [["Cancelado"]] });
+          idMissao = await criarLinhaProgresso(sheets, spreadsheetId, data, statusNovo, horaInicio, horaFim, hojeStr);
+          if (data.missaoUnica) await apagarUnicaDoCatalogo(sheets, spreadsheetId, data.titulo, data.comodo);
         }
 
-        if (dataUpdates.length > 0) {
-          await sheets.spreadsheets.values.batchUpdate({
-            spreadsheetId,
-            requestBody: { valueInputOption: 'RAW', data: dataUpdates }
-          });
-        }
-
-        return res.status(200).json({ status: "success" });
+        return res.status(200).json({ status: "success", id: idMissao });
       }
 
       return res.status(400).json({ status: "error", message: "Ação desconhecida" });

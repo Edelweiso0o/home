@@ -1,12 +1,21 @@
 const API_URL = "/api/limpeza";
 
 // ---- versão do app (atualizada a cada release) ----
-const VERSAO = '2.12.0';
-const VERSAO_DATA = '2026-12-29T12:55:00-03:00';
+const VERSAO = '3.0.0';
+const VERSAO_DATA = '2026-12-29T16:51:00-03:00';
 
 // Histórico de versões em topicos, igual ao CHANGELOG do projeto.
 // A versão mais nova fica no topo; a lista rola dentro do modal.
 const HISTORICO_VERSOES = [
+    { versao: '3.0.0', data: '29/12/2026 16:51', topicos: [
+        'Fluxo novo: a missão pra hoje aparece no site direto do cadastro, sem gravar nada no Progresso Diário. Só grava ao iniciar (ou concluir pelo ajuste de tempo). Sem ponto batido, o site abre zerado.',
+        'Pular vira uma marca na aba Missões e sai de todas as contas: cards, rank e conquistas só contam pendentes e concluídas.',
+        'Repetir só lista missão já concluída hoje, só a principal; a repetida aparece no site e só grava no Progresso ao iniciar.',
+        'Missão única fica no cadastro com validade de hoje; ao iniciar sai de lá e vai pro Progresso.',
+        'Ciclo de folga removido inteiro: card, banner, bloqueios e configuração. Todo dia é dia normal.',
+        'Conquistas de dia zerado e sequência removidas.',
+        'Ajustar tempo: opção de salvar só o início já iniciando a missão, botões de hora mínima e hora atual, e duração exibida como na planilha (3min e 44s).'
+    ] },
     { versao: '2.12.0', data: '29/12/2026 12:55', topicos: [
         'Layout novo: os cards (tempo em turno, ciclo de folga, pendentes e concluídas) saíram de cima e foram para um painel lateral na direita. A lista de missões ganhou a altura inteira da tela e coisa nova entra no painel sem empurrar a lista.',
         'Bater o ponto ficou bem mais rápido: o servidor lê a planilha de uma vez só, sem leituras repetidas nem formatação de abas que não mudaram, e já devolve as missões na resposta — a tela não precisa recarregar tudo depois.',
@@ -98,6 +107,7 @@ function botaoSalvando(btn, sim) {
 
 let estadoPonto = {
     trabalhando: false,
+    tevePontoHoje: false,
     inicioTurnoMs: null,
     segundosTurnoAtual: 0,
     totalSegundosTrabalhados: 0,
@@ -111,21 +121,44 @@ let missoes = [];
 let catalogoMissoes = [];
 let turnosRegistrados = [];
 let contadorConcluidas = 0;
-let visaoAtual = 'fila'; 
-let cicloFolgaAtual = null;
+let visaoAtual = 'fila';
 
 function obterDataHojeStr() {
     const d = new Date();
     return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
 }
 
-function encontrarMissaoHoje(id) {
+// Chave interna da missao na tela: diferencia catalogo x repetida x
+// progresso sem mexer nos IDs da planilha (cada aba tem sua sequencia).
+function chaveLocalMissao(m) {
+    if (m.chaveLocal) return m.chaveLocal;
+    return (m.origem || 'progresso') + '|' + m.id + '|' + String(m.titulo || '').trim().toLowerCase() +
+        '|' + String(m.comodo || '').trim().toLowerCase() + '|' + (m.data || '');
+}
+
+function chaveSeguraMissao(m) {
+    return chaveLocalMissao(m).replace(/[^a-zA-Z0-9]+/g, '-');
+}
+
+function encontrarMissaoHoje(chave) {
     const hojeStr = obterDataHojeStr();
-    let m = missoes.find(x => String(x.id) === String(id) && String(x.data || hojeStr) === hojeStr);
-    if (!m) {
-        m = missoes.find(x => String(x.id) === String(id));
-    }
+    let m = missoes.find(x => chaveLocalMissao(x) === String(chave) && String(x.data || hojeStr) === hojeStr);
+    if (!m) m = missoes.find(x => chaveLocalMissao(x) === String(chave));
+    if (!m) m = missoes.find(x => String(x.id) === String(chave) && String(x.data || hojeStr) === hojeStr);
     return m;
+}
+
+// Dados da missao que o servidor precisa para criar a linha no Progresso.
+function dadosMissaoServidor(m) {
+    return {
+        titulo: m.titulo,
+        comodo: m.comodo,
+        tempoEstimado: m.tempoEstimado,
+        prioridade: m.prioridade,
+        frequenciaDias: m.frequenciaDias || 1,
+        origem: m.origem || 'progresso',
+        missaoUnica: !!m.missaoUnica
+    };
 }
 
 function mostrarLoader(status, tempoMs = null) {
@@ -257,8 +290,8 @@ function processarCicloSegundo() {
 
     missoes.forEach(m => {
         if (m.estadoMissao === 'EmAndamento' && m.tempoInicioMs) {
-            const elTimer = document.getElementById(`timer-missao-${m.id}`);
-            const elAvisoAtraso = document.getElementById(`aviso-atraso-${m.id}`);
+            const elTimer = document.getElementById(`timer-missao-${chaveSeguraMissao(m)}`);
+            const elAvisoAtraso = document.getElementById(`aviso-atraso-${chaveSeguraMissao(m)}`);
             
             const diffSec = Math.floor((agora - m.tempoInicioMs) / 1000);
             if (elTimer) {
@@ -842,7 +875,7 @@ function statusLocalMaisRecente(mServidor, mLocal) {
     const stLocal = String(mLocal.status || '').trim();
     if (!stLocal || stLocal === stServ) return null;
     // A planilha so pode "ganhar" quando avancou para o estado final.
-    if (stServ === 'Concluído' || stServ === 'Cancelado') return null;
+    if (stServ === 'Concluído') return null;
     return mLocal;
 }
 
@@ -850,26 +883,21 @@ function statusLocalMaisRecente(mServidor, mLocal) {
 // resposta do bater ponto, que ja vem com as missoes: v2.12.0).
 function aplicarDadosDoServidor(data) {
     if (!data || data.status !== "success") return;
-        if (data.cicloFolga) {
-            cicloFolgaAtual = data.cicloFolga;
-            atualizarPainelFolga();
-        }
 
+        if (data.tevePontoHoje !== undefined) estadoPonto.tevePontoHoje = !!data.tevePontoHoje;
         if (data.pontoAtivo !== undefined) {
             if (data.pontoAtivo) {
                 estadoPonto.trabalhando = true;
-                if (data.horaEntradaMs && !estadoPonto.inicioTurnoMs) {
-                    estadoPonto.inicioTurnoMs = data.horaEntradaMs;
-                }
+                estadoPonto.tevePontoHoje = true;
+                if (data.horaEntradaMs) estadoPonto.inicioTurnoMs = data.horaEntradaMs;
                 localStorage.setItem('cq_ponto_trabalhando', 'true');
                 if (estadoPonto.inicioTurnoMs) localStorage.setItem('cq_ponto_inicio', estadoPonto.inicioTurnoMs);
             } else {
-                if (!localStorage.getItem('cq_ponto_inicio')) {
-                    estadoPonto.trabalhando = false;
-                    estadoPonto.inicioTurnoMs = null;
-                    estadoPonto.segundosTurnoAtual = 0;
-                    localStorage.setItem('cq_ponto_trabalhando', 'false');
-                }
+                estadoPonto.trabalhando = false;
+                estadoPonto.inicioTurnoMs = null;
+                estadoPonto.segundosTurnoAtual = 0;
+                localStorage.setItem('cq_ponto_trabalhando', 'false');
+                if (!estadoPonto.tevePontoHoje) localStorage.removeItem('cq_ponto_inicio');
             }
         }
 
@@ -881,11 +909,18 @@ function aplicarDadosDoServidor(data) {
             }
         }
 
-        // PLANILHA É A FONTE ABSOLUTA DA VERDADE
-        if (data.missoes && data.missoes.length > 0) {
+        // PLANILHA É A FONTE ABSOLUTA DA VERDADE. Lista vazia tambem vale
+        // (site zerado sem ponto): nao mantem resto antigo na tela.
+        if (Array.isArray(data.missoes)) {
+            const locaisAntes = missoes;
             missoes = data.missoes.map(mServidor => {
+                const chave = chaveLocalMissao(mServidor);
+                const mLocal = locaisAntes.find(x => chaveLocalMissao(x) === chave) ||
+                    locaisAntes.find(x => String(x.titulo || '').trim().toLowerCase() === String(mServidor.titulo || '').trim().toLowerCase() &&
+                        String(x.comodo || '').trim().toLowerCase() === String(mServidor.comodo || '').trim().toLowerCase() &&
+                        String(x.data || '') === String(mServidor.data || ''));
                 // Leitura antiga: mantem o status que a tela ja tem.
-                const localNovo = statusLocalMaisRecente(mServidor, missoes.find(x => String(x.id) === String(mServidor.id) && (!x.data || x.data === mServidor.data)));
+                const localNovo = statusLocalMaisRecente(mServidor, mLocal);
                 if (localNovo) {
                     mServidor = Object.assign({}, mServidor, {
                         "Status": localNovo.status,
@@ -896,34 +931,27 @@ function aplicarDadosDoServidor(data) {
                 }
 
                 let statusServidor = (mServidor["Status"] || mServidor.status || "Pendente").trim();
-                
+
                 let estadoObj = {
                     ...mServidor,
+                    chaveLocal: chave,
                     status: statusServidor,
-                    estadoMissao: statusServidor === "Concluído" ? "Concluído" : (statusServidor === "Cancelado" ? "Cancelado" : (statusServidor === "Em Andamento" ? "EmAndamento" : "Pendente"))
+                    estadoMissao: statusServidor === "Concluído" ? "Concluído" : (statusServidor === "Em Andamento" ? "EmAndamento" : "Pendente")
                 };
 
-                // Se a planilha marca Concluído ou Cancelado, limpa qualquer estado temporário local
-                if (estadoObj.status === 'Concluído' || estadoObj.status === 'Cancelado') {
+                if (estadoObj.status === 'Concluído') {
                     estadoObj.tempoInicioMs = null;
                     estadoObj.horaInicioStr = null;
                 } else if (estadoObj.status === 'Em Andamento') {
                     estadoObj.estadoMissao = 'EmAndamento';
-                    let mLocal = missoes.find(x => String(x.id) === String(mServidor.id));
-                    // A resposta do servidor pode chegar ANTES de a planilha gravar a
-                    // hora de inicio. Sem hora local e sem hora da planilha, a missao
-                    // fica "Em Andamento" sem cronometro (relogio zerado). Nesse caso
-                    // aproveita a hora da planilha ou fixa o inicio agora, uma vez so.
                     if (mLocal && mLocal.tempoInicioMs) {
                         estadoObj.tempoInicioMs = mLocal.tempoInicioMs;
                         if (mLocal.horaInicioStr) estadoObj.horaInicioStr = mLocal.horaInicioStr;
                     } else {
                         const inicioMs = msDoHoraString(mServidor["Hora de Início"]);
                         estadoObj.tempoInicioMs = inicioMs || Date.now();
-                        estadoObj.horaInicioStr = String(new Date(estadoObj.tempoInicioMs).getHours()).padStart(2, '0') + ":" + String(new Date(estadoObj.tempoInicioMs).getMinutes()).padStart(2, '0');
-                        // fixa no estado em memoria para as proximas respostas nao recalcularem
-                        const alvoFix = missoes.find(x => String(x.id) === String(mServidor.id));
-                        if (alvoFix) { alvoFix.tempoInicioMs = estadoObj.tempoInicioMs; alvoFix.horaInicioStr = estadoObj.horaInicioStr; }
+                        const dIni = new Date(estadoObj.tempoInicioMs);
+                        estadoObj.horaInicioStr = String(dIni.getHours()).padStart(2, '0') + ":" + String(dIni.getMinutes()).padStart(2, '0');
                     }
                 } else {
                     estadoObj.tempoInicioMs = null;
@@ -932,7 +960,7 @@ function aplicarDadosDoServidor(data) {
                 return estadoObj;
             });
         }
-        if (data.catalogo && data.catalogo.length > 0) {
+        if (Array.isArray(data.catalogo)) {
             catalogoMissoes = data.catalogo.map(m => ({
                 ...m,
                 frequenciaDias: parseInt(m.frequenciaDias, 10) || 1
@@ -1052,6 +1080,7 @@ async function alternarPonto() {
         const horaEntradaStr = String(dataAtual.getHours()).padStart(2, '0') + ":" + String(dataAtual.getMinutes()).padStart(2, '0') + ":" + String(dataAtual.getSeconds()).padStart(2, '0');
         
         estadoPonto.trabalhando = true;
+        estadoPonto.tevePontoHoje = true;
         estadoPonto.inicioTurnoMs = dataAtual.getTime();
         estadoPonto.segundosTurnoAtual = 0;
         
@@ -1073,7 +1102,7 @@ async function alternarPonto() {
         localStorage.setItem('cq_ponto_trabalhando', 'false');
 
         atualizarDisplaysPonto();
-        mostrarNotificacao("Turno Encerrado", "Você entrou em folga.", "atencao", 2000);
+        mostrarNotificacao("Turno Encerrado", "Ponto de saída registrado.", "atencao", 2000);
 
         sincronizarComServidorEmSegundoPlano('baterPonto', { status: 'SAIDA', duracaoSegundos: duracaoSegs });
     }
@@ -1107,7 +1136,7 @@ function atualizarDisplaysPonto() {
             btnLabel.innerText = 'Encerrar Turno';
         } else {
             badge.className = 'w-2.5 h-2.5 rounded-full bg-[#64748b]';
-            textStatus.innerText = 'DE FOLGA';
+            textStatus.innerText = 'SEM PONTO';
             textStatus.className = 'text-xs font-bold font-mono-code text-slate-400';
             btnLabel.innerText = 'Bater Ponto';
         }
@@ -1373,10 +1402,16 @@ async function cadastrarMissao(event) {
         estadoMissao: 'Pendente',
         tempoInicioMs: null,
         horaInicioStr: null,
-        missaoUnica: missaoUnica
+        missaoUnica: missaoUnica,
+        origem: 'catalogo'
     };
+    novaMissao.chaveLocal = chaveLocalMissao(novaMissao);
 
-    missoes.push(novaMissao);
+    // Sem ponto batido o site fica zerado: a missao entra no cadastro e
+    // aparece na lista so depois do ponto.
+    const mostrarNaFila = estadoPonto.tevePontoHoje;
+    if (mostrarNaFila) missoes.push(novaMissao);
+    catalogoMissoes.push({ ...novaMissao });
     salvarDadosLocalStorage();
     renderizarVisaoAtual();
 
@@ -1384,6 +1419,7 @@ async function cadastrarMissao(event) {
     const resposta = await sincronizarComServidorEmSegundoPlano('adicionarMissao', novaMissao);
     if (resposta && resposta.status === 'success' && resposta.id) {
         novaMissao.id = resposta.id;
+        novaMissao.chaveLocal = chaveLocalMissao({ ...novaMissao, chaveLocal: '' });
         salvarDadosLocalStorage();
         renderizarVisaoAtual();
     }
@@ -1394,7 +1430,7 @@ async function cadastrarMissao(event) {
     fecharModalNovaMissao();
     carregarUltimasPreferenciasSelects();
     if (resposta && resposta.status === 'success') {
-        mostrarNotificacao("Sucesso", "Missão adicionada.", "sucesso", 2000);
+        mostrarNotificacao("Sucesso", mostrarNaFila ? "Missão adicionada." : "Missão cadastrada. Aparece após bater o ponto.", "sucesso", 2500);
     } else {
         mostrarNotificacao("Atenção", "Missão salva na tela, mas a planilha não confirmou. Recarregue depois.", "aviso", 4000);
     }
@@ -1458,13 +1494,19 @@ function renderizarListaDuplicar(termo) {
     const hojeStr = obterDataHojeStr();
     const unicasBase = {};
 
-    // Somente missoes de HOJE. A chave inclui o comodo, para nao misturar
-    // "Juntar o lixo" do Quarto com "Juntar o lixo" da Sala.
+    // So missoes ja CONCLUIDAS hoje, e so a principal (sem sufixo romano):
+    // se a II ja foi feita, o modal mostra a principal e a proxima
+    // repeticao nasce III. Unica nao repete: precisa existir no catalogo
+    // como recorrente (sem validade).
+    const catalogoRecorrente = new Set((catalogoMissoes || [])
+        .filter(c => !c.validade && !c["Validade"])
+        .map(c => chaveDuplicar(c.titulo, c.comodo)));
     missoes
-        .filter(m => String(m.data || hojeStr).trim() === hojeStr)
+        .filter(m => String(m.data || hojeStr).trim() === hojeStr && (m.status || '').trim() === 'Concluído')
         .forEach(m => {
-            const tituloBaseClean = String(m.titulo || '').replace(/\s+(I|II|III|IV|V|VI|VII|VIII|IX|X)$/i, '').trim();
-            const chave = tituloBaseClean.toLowerCase() + '|' + String(m.comodo || '').trim().toLowerCase();
+            const tituloBaseClean = String(m.titulo || '').replace(/\s+(II|III|IV|V|VI|VII|VIII|IX|X)$/i, '').trim();
+            const chave = chaveDuplicar(tituloBaseClean, m.comodo);
+            if (!catalogoRecorrente.has(chave)) return;
             if (!unicasBase[chave]) {
                 unicasBase[chave] = { ...m, _tituloBase: tituloBaseClean };
             }
@@ -1473,7 +1515,7 @@ function renderizarListaDuplicar(termo) {
     const lista = filtrarPorBusca(Object.values(unicasBase), termo, ['_tituloBase', 'comodo']);
     listaDuplicarAtual = lista;
     if (lista.length === 0) {
-        container.innerHTML = `<p class="text-xs text-purple-300/50 p-3 text-center">Nenhuma missão encontrada.</p>`;
+        container.innerHTML = `<p class="text-xs text-purple-300/50 p-3 text-center">Nenhuma missão concluída hoje para repetir.</p>`;
     } else {
         container.innerHTML = lista.map((m, indice) => {
             const selecionada = duplicarSelecionadas.has(chaveDuplicar(m._tituloBase, m.comodo));
@@ -1537,111 +1579,54 @@ async function duplicarMissaoPorTitulo(tituloOriginal, comodoOriginal, opcoes = 
     if (!opcoes.emLote) fecharModalDuplicarRapido();
 
     const hojeStr = obterDataHojeStr();
-    const alvoLower = String(tituloOriginal || '').trim().toLowerCase();
-    const comodoAlvo = String(comodoOriginal || '').trim().toLowerCase();
-
-    // Busca apenas entre as missoes de HOJE, do mesmo comodo, com o titulo exato
-    // (ou titulo + sufixo romano). Evita pegar a missao de outro dia.
-    const missaoRef = missoes.find(m => {
-        if (String(m.data || hojeStr).trim() !== hojeStr) return false;
-        if (comodoAlvo && String(m.comodo || '').trim().toLowerCase() !== comodoAlvo) return false;
-        const base = String(m.titulo || '').replace(/\s+(I|II|III|IV|V|VI|VII|VIII|IX|X)$/i, '').trim().toLowerCase();
-        return base === alvoLower;
-    });
+    const base = String(tituloOriginal || '').trim();
+    const missaoRef = missoes.find(m =>
+        String(m.data || hojeStr).trim() === hojeStr &&
+        (m.status || '').trim() === 'Concluído' &&
+        String(m.titulo || '').replace(/\s+(II|III|IV|V|VI|VII|VIII|IX|X)$/i, '').trim().toLowerCase() === base.toLowerCase() &&
+        String(m.comodo || '').trim().toLowerCase() === String(comodoOriginal || '').trim().toLowerCase());
     if (!missaoRef) {
-        if (!opcoes.emLote) mostrarNotificacao("Aviso", "Missão de hoje não encontrada para repetir.", "erro", 2500);
+        if (!opcoes.emLote) mostrarNotificacao("Aviso", "Missão concluída hoje não encontrada para repetir.", "erro", 2500);
         return false;
     }
 
-    // --- Separar titulo base do sufixo romano ---
-    // "Juntar o lixo II" -> base "Juntar o lixo", romano 2
-    // "Juntar o lixo"    -> base "Juntar o lixo", romano 1  (a original conta como I)
-    const romanos = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
-                     'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
-
-    // Mapa numero -> romano, para nao depender da posicao do array
-    const intParaRomano = (n) => {
-        const tabela = [[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
-        let resto = n, saida = '';
-        for (const [v, s] of tabela) {
-            while (resto >= v) { saida += s; resto -= v; }
-        }
-        return saida || 'I';
-    };
-
-    // Mapa romano -> numero
-    const romanoParaInt = (r) => {
-        const val = { I: 1, V: 5, X: 10, L: 50, C: 100 };
-        let total = 0, anterior = 0;
-        for (const ch of String(r).toUpperCase().split('').reverse()) {
-            const v = val[ch] || 0;
-            if (v < anterior) total -= v; else { total += v; anterior = v; }
-        }
-        return total;
-    };
-
-    const separarSufixo = (titulo) => {
-        const t = String(titulo || '').trim();
-        const m = t.match(/^(.*?)\s+([IVXLC]+)$/i);
-        if (!m) return { base: t, romano: 0 };   // sem sufixo: romano 0 = "original"
-        const n = romanoParaInt(m[2]);
-        if (n <= 0) return { base: t, romano: 0 };
-        return { base: m[1].trim(), romano: n };
-    };
-
-    const ref = separarSufixo(missaoRef.titulo);
-    const baseRef = ref.base;
-    const baseLower = baseRef.toLowerCase();
-    const comodoRef = String(missaoRef.comodo || '').trim().toLowerCase();
-
-    // --- Filtrar: 1) do dia  2) do mesmo comodo  3) mesmo titulo base ---
-    let maiorRomano = 0;
-
-    missoes.forEach(m => {
-        if (String(m.data || '').trim() !== hojeStr) return;                 // 1) somente hoje
-        if (String(m.comodo || '').trim().toLowerCase() !== comodoRef) return; // 2) somente o comodo
-        const s = separarSufixo(m.titulo);
-        if (s.base.toLowerCase() !== baseLower) return;                       // 3) somente o titulo
-        // Original (sem sufixo) vale 1; "II" vale 2; "III" vale 3...
-        const peso = s.romano === 0 ? 1 : s.romano;
-        if (peso > maiorRomano) maiorRomano = peso;
+    // O servidor grava o proximo romano na coluna Repetir do catalogo e
+    // devolve o titulo novo; a repetida so grava no Progresso ao iniciar.
+    const resposta = await sincronizarComServidorEmSegundoPlano('repetirMissao', {
+        titulo: base,
+        comodo: missaoRef.comodo
     });
+    if (!resposta || resposta.status !== 'success' || !resposta.tituloNovo) {
+        if (!opcoes.emLote) mostrarNotificacao("Aviso", "Não foi possível repetir a missão.", "erro", 2500);
+        return false;
+    }
 
-    // Proximo = maior encontrado + 1. Sem nenhuma ocorrencia -> "I".
-    const proximoNum = maiorRomano + 1;
-    const proximoSufixo = intParaRomano(proximoNum);
-    const tituloNovo = `${baseRef} ${proximoSufixo}`;
+    const catalogoRef = (catalogoMissoes || []).find(c =>
+        String(c.titulo || '').trim().toLowerCase() === base.toLowerCase() &&
+        String(c.comodo || '').trim().toLowerCase() === String(missaoRef.comodo || '').trim().toLowerCase());
 
     const novaMissaoDuplicada = {
-        // ID local unico mesmo repetindo varias no mesmo instante.
-        id: Date.now() + (opcoes.indice || 0),
+        id: catalogoRef ? catalogoRef.id : missaoRef.id,
         data: hojeStr,
-        titulo: tituloNovo,
+        titulo: resposta.tituloNovo,
         comodo: missaoRef.comodo,
         tempoEstimado: tempoReferenciaMissao(missaoRef),
         tempoMedio: String(missaoRef.tempoMedio || '').trim(),
         prioridade: missaoRef.prioridade,
+        frequenciaDias: missaoRef.frequenciaDias || 1,
         status: 'Pendente',
         estadoMissao: 'Pendente',
         tempoInicioMs: null,
         horaInicioStr: null,
-        missaoUnica: true
+        missaoUnica: false,
+        origem: 'repetida'
     };
+    novaMissaoDuplicada.chaveLocal = chaveLocalMissao(novaMissaoDuplicada);
 
     missoes.push(novaMissaoDuplicada);
     salvarDadosLocalStorage();
     renderizarVisaoAtual();
-    if (!opcoes.emLote) mostrarNotificacao("Sucesso", `Missão repetida: ${tituloNovo}`, "sucesso", 2000);
-
-    const sincronizacao = sincronizarComServidorEmSegundoPlano('adicionarMissao', { ...novaMissaoDuplicada, repeticao: true }).then(resposta => {
-        if (resposta && resposta.status === 'success' && resposta.id) {
-            novaMissaoDuplicada.id = resposta.id;
-            salvarDadosLocalStorage();
-            renderizarVisaoAtual();
-        }
-    });
-    // Em lote, espera este salvamento terminar antes da proxima repetida.
-    if (opcoes.emLote) await sincronizacao;
+    if (!opcoes.emLote) mostrarNotificacao("Sucesso", `Missão repetida: ${resposta.tituloNovo}`, "sucesso", 2000);
     return true;
 }
 
@@ -1680,8 +1665,10 @@ function abrirModalEdicao(id) {
     const elPrioridade = document.getElementById('editSelectPrioridade');
     const elUnica = document.getElementById('editInputUnica');
 
-    if (elId) elId.value = missao.id;
+    if (elId) elId.value = chaveLocalMissao(missao);
     if (elTituloOriginal) elTituloOriginal.value = missao.titulo;
+    const elComodoOriginal = document.getElementById('editComodoOriginal');
+    if (elComodoOriginal) elComodoOriginal.value = missao.comodo;
     if (elTitulo) elTitulo.value = missao.titulo;
     if (elComodo) elComodo.value = missao.comodo;
     if (elTempo) elTempo.value = missao.tempoEstimado;
@@ -1732,9 +1719,10 @@ async function salvarEdicaoMissao(event) {
     renderizarVisaoAtual();
 
     botaoSalvando(btn, true);
+    const comodoOriginal = document.getElementById('editComodoOriginal').value;
     const resposta = await sincronizarComServidorEmSegundoPlano('editarMissao', {
-        id: missao.id,
         tituloOriginal: tituloOriginal,
+        comodoOriginal: comodoOriginal,
         titulo: tituloNovo,
         comodo: comodoNovo,
         tempoEstimado: tempoNovo,
@@ -1749,7 +1737,7 @@ async function salvarEdicaoMissao(event) {
 
 function iniciarMissao(id) {
     if (!estadoPonto.trabalhando) {
-        mostrarNotificacao("Atenção", "Você está de folga! Bata o ponto para iniciar.", "aviso");
+        mostrarNotificacao("Atenção", "Bata o ponto para iniciar.", "aviso");
         return;
     }
 
@@ -1785,7 +1773,17 @@ function iniciarMissao(id) {
 
         mostrarNotificacao("Missão Iniciada", `Cronômetro rodando para: ${missao.titulo}`, "sucesso", 2000);
 
-        sincronizarComServidorEmSegundoPlano('atualizarEstadoMissao', { id: missao.id, estadoMissao: 'EmAndamento', horaExata: horaInicioExata });
+        sincronizarComServidorEmSegundoPlano('atualizarEstadoMissao', {
+            ...dadosMissaoServidor(missao),
+            estadoMissao: 'EmAndamento',
+            horaExata: horaInicioExata
+        }).then(resposta => {
+            if (resposta && resposta.status === 'success' && resposta.id) {
+                missao.id = resposta.id;
+                missao.origem = 'progresso';
+                salvarDadosLocalStorage();
+            }
+        });
     }
 }
 
@@ -1799,7 +1797,7 @@ function concluirMissao(id) {
     }
 
     if (!estadoPonto.trabalhando) {
-        mostrarNotificacao("Atenção", "Você está de folga!", "aviso");
+        mostrarNotificacao("Atenção", "Bata o ponto primeiro.", "aviso");
         return;
     }
 
@@ -1838,7 +1836,7 @@ function concluirMissao(id) {
     const aindaPendentes = missoes.some(m => {
         if (m.data && m.data !== hojeStr) return false;
         const st = (m.status || '').trim();
-        return st !== 'Concluído' && st !== 'Cancelado';
+        return st !== 'Concluído';
     });
 
     const resComodo = resumoComodoHoje(missao.comodo);
@@ -1850,13 +1848,18 @@ function concluirMissao(id) {
         mostrarNotificacao("Missão Concluída!", "Tarefa finalizada com sucesso.", "sucesso", 2500);
     }
 
-    sincronizarComServidorEmSegundoPlano('concluirMissao', { 
-        id: missao.id,
-        titulo: missao.titulo,
+    sincronizarComServidorEmSegundoPlano('concluirMissao', {
+        ...dadosMissaoServidor(missao),
         horaInicio: horaInicioExata,
-        horaExata: horaTerminoExata,
-        tempoEst: missao.tempoEstimado
-    }).then(() => verificarConquistasEmSegundoPlano());
+        horaExata: horaTerminoExata
+    }).then(resposta => {
+        if (resposta && resposta.status === 'success' && resposta.id) {
+            missao.id = resposta.id;
+            missao.origem = 'progresso';
+            salvarDadosLocalStorage();
+        }
+        verificarConquistasEmSegundoPlano();
+    });
 }
 
 // =====================================================================
@@ -1866,12 +1869,6 @@ function concluirMissao(id) {
 // partir do historico e da janela livre do turno, e grava na planilha.
 // =====================================================================
 let ajusteTempoAtual = null;
-
-function hhmmParaMin(txt) {
-    const m = String(txt || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-    if (!m) return null;
-    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + (parseInt(m[3] || '0', 10) / 60);
-}
 
 // Segundos desde a meia-noite de uma hora "HH:MM" ou "HH:MM:SS".
 // Tempo de referencia da missao na aba "Missões": o Tempo Médio (min) calculado
@@ -1894,18 +1891,6 @@ function segundosParaHora(seg) {
     return String(Math.floor(t / 3600) % 24).padStart(2, '0') + ':' +
            String(Math.floor((t % 3600) / 60)).padStart(2, '0') + ':' +
            String(t % 60).padStart(2, '0');
-}
-
-function minParaHHMM(min) {
-    const total = Math.round(min);
-    return String(Math.floor(total / 60) % 24).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
-}
-
-function minParaHHMMSS(min) {
-    const total = Math.round((min || 0) * 60);
-    return String(Math.floor(total / 3600)).padStart(2, '0') + ':' +
-           String(Math.floor((total % 3600) / 60)).padStart(2, '0') + ':' +
-           String(total % 60).padStart(2, '0');
 }
 
 // Estatisticas do historico daquele titulo: min / medio / max do tempo real.
@@ -2032,26 +2017,30 @@ function atualizarAjusteTempo() {
     const elDur = document.getElementById('ajusteTempoDuracao');
     const elDica = document.getElementById('ajusteTempoDica');
     const btn = document.getElementById('btnSalvarAjusteTempo');
+    const btnInicio = document.getElementById('btnSalvarInicioAjuste');
     if (!elIni || !elFim || !elDur || !elDica) return;
 
     const ini = horaParaSegundos(elIni.value);
     const fim = horaParaSegundos(elFim.value);
     const durSeg = (ini !== null && fim !== null && fim > ini) ? (fim - ini) : null;
-    // Duracao em MINUTOS com precisao de segundos: 1 min 30 s -> "1.50".
     if (durSeg !== null && document.activeElement !== elDur) elDur.value = fmtMinDuracao(durSeg);
 
-    let erro = '';
-    if (ini === null) erro = 'Informe a hora de início (HH:MM:SS).';
-    else if (fim === null) erro = 'Informe a hora de término (HH:MM:SS).';
-    else if (fim <= ini) erro = 'O término tem que ser depois do início.';
-    else if (ini < janela.pisoSeg) erro = `O início não pode ser antes de ${segundosParaHora(janela.pisoSeg)} (última missão finalizada / início do turno).`;
-    else {
-        // "Agora" e' lido a cada validacao: se o modal ficou aberto 1 min,
-        // o limite andou junto e 16:05:30 continua valido.
-        const agora = new Date();
-        const agoraSeg = agora.getHours() * 3600 + agora.getMinutes() * 60 + agora.getSeconds();
-        janela.tetoSeg = agoraSeg;
-        if (fim > agoraSeg + 1) erro = `O término não pode passar de agora (${segundosParaHora(agoraSeg)}).`;
+    const agora = new Date();
+    const agoraSeg = agora.getHours() * 3600 + agora.getMinutes() * 60 + agora.getSeconds();
+    janela.tetoSeg = agoraSeg;
+
+    // Salvar inicio: so a hora de inicio precisa estar na janela.
+    let erroInicio = '';
+    if (ini === null) erroInicio = 'Informe a hora de início (HH:MM:SS).';
+    else if (ini < janela.pisoSeg) erroInicio = `O início não pode ser antes de ${segundosParaHora(janela.pisoSeg)} (última missão finalizada / início do turno).`;
+    else if (ini > agoraSeg + 1) erroInicio = `O início não pode passar de agora (${segundosParaHora(agoraSeg)}).`;
+    if (btnInicio) btnInicio.disabled = !!erroInicio;
+
+    let erro = erroInicio;
+    if (!erro) {
+        if (fim === null) erro = 'Informe a hora de término (HH:MM:SS).';
+        else if (fim <= ini) erro = 'O término tem que ser depois do início.';
+        else if (fim > agoraSeg + 1) erro = `O término não pode passar de agora (${segundosParaHora(agoraSeg)}).`;
     }
 
     if (erro) {
@@ -2063,7 +2052,7 @@ function atualizarAjusteTempo() {
 
     if (btn) btn.disabled = false;
     const durMin = durSeg / 60;
-    let aviso = `Duração: ${fmtHMS(durSeg)} (${fmtMinDuracao(durSeg)} min) · média ${stats.media} min.`;
+    let aviso = `Duração: ${fmtMinDuracao(durSeg)} · média ${stats.media} min.`;
     if (durMin < stats.media) aviso += ` Abaixo da média — ganho de ${Math.round(stats.media - durMin)} min.`;
     else if (durMin > stats.media) aviso += ` Acima da média — ${Math.round(durMin - stats.media)} min a mais.`;
     if (durMin > stats.maximo) aviso += ` Passa do máximo já registrado (${stats.maximo} min).`;
@@ -2071,12 +2060,45 @@ function atualizarAjusteTempo() {
     elDica.className = 'text-[11px] font-mono-code text-emerald-300 bg-emerald-950/25 border border-emerald-900/50 rounded-lg px-3 py-2';
 }
 
-// Alterar a duracao move a hora de inicio (mantendo o termino).
-// Duracao em minutos para o campo do modal: 1 min 30 s -> "1.5".
-// Segundos sempre com duas casas (o campo aceita decimal, nunca "#,#").
+// Botao "minimo" em cima do Inicio: hora minima permitida da janela.
+function preencherInicioMinimo() {
+    if (!ajusteTempoAtual) return;
+    const elIni = document.getElementById('ajusteTempoInicio');
+    if (elIni) elIni.value = segundosParaHora(ajusteTempoAtual.janela.pisoSeg);
+    atualizarAjusteTempo();
+}
+
+// Botao "agora" em cima do Termino: hora atual no clique.
+function preencherFimAgora() {
+    if (!ajusteTempoAtual) return;
+    const agora = new Date();
+    const elFim = document.getElementById('ajusteTempoFim');
+    if (elFim) elFim.value = segundosParaHora(agora.getHours() * 3600 + agora.getMinutes() * 60 + agora.getSeconds());
+    atualizarAjusteTempo();
+}
+
+// Duracao igual a planilha: "3min e 44s".
 function fmtMinDuracao(seg) {
-    const m = Math.max(0, seg || 0) / 60;
-    return (Math.round(m * 100) / 100).toFixed(2);
+    const total = Math.max(0, Math.round(seg || 0));
+    const min = Math.floor(total / 60);
+    const s = total % 60;
+    if (min === 0) return s + 's';
+    if (s === 0) return min + 'min';
+    return min + 'min e ' + s + 's';
+}
+
+// Aceita "3min e 44s", "3min", "44s", "3:44" e decimal "3,73" (minutos).
+function parseDuracaoManual(txt) {
+    const t = String(txt || '').trim().toLowerCase();
+    let m = t.match(/^(?:(\d+)\s*min)?\s*(?:e\s*)?(?:(\d+)\s*s)?$/);
+    if (m && (m[1] !== undefined || m[2] !== undefined)) {
+        return (parseInt(m[1] || '0', 10) * 60) + parseInt(m[2] || '0', 10);
+    }
+    m = t.match(/^(\d+):(\d{1,2})$/);
+    if (m) return (parseInt(m[1], 10) * 60) + parseInt(m[2], 10);
+    const dec = parseFloat(t.replace(',', '.'));
+    if (Number.isFinite(dec) && dec > 0) return Math.round(dec * 60);
+    return null;
 }
 
 function ajustarDuracaoManual() {
@@ -2085,30 +2107,40 @@ function ajustarDuracaoManual() {
     const elIni = document.getElementById('ajusteTempoInicio');
     const elFim = document.getElementById('ajusteTempoFim');
     if (!elDur || !elIni || !elFim) return;
-    // Duracao digitada em MINUTOS, com segundos como decimal: 1.5 = 1 min 30 s.
-    const dur = parseFloat(String(elDur.value).replace(',', '.'));
+    const durSeg = parseDuracaoManual(elDur.value);
     const fim = horaParaSegundos(elFim.value);
-    if (!Number.isFinite(dur) || dur <= 0 || fim === null) return;
-    const ini = Math.max(0, fim - Math.round(dur * 60));
+    if (!durSeg || durSeg <= 0 || fim === null) return;
+    const ini = Math.max(0, fim - durSeg);
     elIni.value = segundosParaHora(ini);
     atualizarAjusteTempo();
 }
 
-async function salvarAjusteTempo() {
+async function salvarAjusteTempo(modo) {
     if (!ajusteTempoAtual) return;
     const missao = ajusteTempoAtual.missao;
     const ini = horaParaSegundos(document.getElementById('ajusteTempoInicio').value);
     const fim = horaParaSegundos(document.getElementById('ajusteTempoFim').value);
-    if (ini === null || fim === null || fim <= ini) return;
+    if (ini === null) return;
+    if (modo !== 'inicio' && (fim === null || fim <= ini)) return;
 
-    const durSeg = Math.round(fim - ini);
-    const durMin = Math.max(1, Math.round(durSeg / 60));
     const horaInicio = segundosParaHora(ini);
-    const horaFim = segundosParaHora(fim);
+    const horaFim = fim !== null ? segundosParaHora(fim) : '';
     const hojeStr = obterDataHojeStr();
+    const alvo = missoes.find(m => chaveLocalMissao(m) === chaveLocalMissao(missao)) || missao;
 
-    const alvo = missoes.find(m => String(m.id) === String(missao.id) && (!m.data || m.data === hojeStr));
-    if (alvo) {
+    if (modo === 'inicio') {
+        // Salvar so o inicio JA INICIA a missao, com a hora ajustada.
+        const agora = new Date();
+        const inicioMs = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(),
+            Math.floor(ini / 3600), Math.floor((ini % 3600) / 60), ini % 60).getTime();
+        alvo.status = 'Em Andamento';
+        alvo.estadoMissao = 'EmAndamento';
+        alvo.statusEm = Date.now();
+        alvo['Hora de Início'] = horaInicio;
+        alvo.tempoInicioMs = inicioMs;
+        alvo.horaInicioStr = horaInicio.slice(0, 5);
+    } else {
+        const durSeg = Math.round(fim - ini);
         alvo.status = 'Concluído';
         alvo.estadoMissao = 'Concluído';
         alvo.statusEm = Date.now();
@@ -2118,28 +2150,39 @@ async function salvarAjusteTempo() {
         alvo.duracaoSeg = durSeg;
         alvo.tempoInicioMs = null;
         alvo.horaInicioStr = null;
+        contadorConcluidas++;
     }
-    contadorConcluidas++;
 
     salvarDadosLocalStorage();
     persistirMissoesAgora();
     renderizarVisaoAtual();
+    if (modo === 'inicio') {
+        const secaoFila = document.getElementById('secaoFilaMissoes');
+        if (secaoFila) secaoFila.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
-    const btn = document.getElementById('btnSalvarAjusteTempo');
+    const btn = document.getElementById(modo === 'inicio' ? 'btnSalvarInicioAjuste' : 'btnSalvarAjusteTempo');
     botaoSalvando(btn, true);
     let gravou = true;
     try {
-        await chamarAPI(API_URL, {
+        const resp = await chamarAPI(API_URL, {
             method: 'POST',
             body: JSON.stringify({
                 acao: 'ajustarTempoMissao',
-                id: missao.id,
+                modo: modo === 'inicio' ? 'inicio' : 'concluir',
+                ...dadosMissaoServidor(alvo),
                 data: hojeStr,
-                titulo: missao.titulo,
                 horaInicio: horaInicio,
                 horaFim: horaFim
             })
         });
+        const json = await resp.json();
+        if (!json || json.status !== 'success') gravou = false;
+        else if (json.id) {
+            alvo.id = json.id;
+            alvo.origem = 'progresso';
+            salvarDadosLocalStorage();
+        }
     } catch (err) {
         gravou = false;
         console.warn('Falha ao gravar ajuste de tempo:', err);
@@ -2147,38 +2190,41 @@ async function salvarAjusteTempo() {
     botaoSalvando(btn, false);
     fecharAjusteTempo();
     if (gravou) {
-        mostrarNotificacao("Tempo ajustado", `"${missao.titulo}" concluída em ${fmtHMS(durSeg)} (${horaInicio} → ${horaFim}). Tempo ocioso recalculado.`, "sucesso", 4000);
+        if (modo === 'inicio') {
+            mostrarNotificacao("Missão Iniciada", `Cronômetro rodando para: ${alvo.titulo} (início ${horaInicio}).`, "sucesso", 3000);
+        } else {
+            mostrarNotificacao("Tempo ajustado", `"${alvo.titulo}" concluída em ${fmtMinDuracao(Math.round(fim - ini))} (${horaInicio} → ${horaFim}).`, "sucesso", 4000);
+        }
     } else {
         mostrarNotificacao("Atenção", "Salvo na tela, mas a planilha não confirmou. Recarregue depois.", "aviso", 4000);
     }
     atualizarOcioso();
 }
 
-function alternarNaoFazerHoje(id) {
-    const missao = encontrarMissaoHoje(id);
-    if (missao) {
-        missao.status = 'Cancelado';
-        missao.estadoMissao = 'Cancelado';
-        missao.statusEm = Date.now();
-        missao.tempoInicioMs = null;
-        missao.horaInicioStr = null;
-        
-        salvarDadosLocalStorage();
-        persistirMissoesAgora();
-        renderizarVisaoAtual();
-        mostrarNotificacao("Cancelado", "Missão cancelada para hoje.", "atencao", 2000);
-
-        sincronizarComServidorEmSegundoPlano('atualizarEstadoMissao', { id: missao.id, estadoMissao: 'Cancelado' });
-    }
+function alternarNaoFazerHoje(chave) {
+    const missao = encontrarMissaoHoje(chave);
+    if (!missao) return;
+    // Pular tira da fila e carimba a coluna Pulada no catalogo.
+    // Nao entra em conta nenhuma.
+    missoes = missoes.filter(m => chaveLocalMissao(m) !== chaveLocalMissao(missao));
+    salvarDadosLocalStorage();
+    persistirMissoesAgora();
+    renderizarVisaoAtual();
+    mostrarNotificacao("Pulada", "Missão pulada para hoje.", "atencao", 2000);
+    sincronizarComServidorEmSegundoPlano('pularMissao', dadosMissaoServidor(missao));
 }
 
-function excluirMissao(id) {
-    const hojeStr = obterDataHojeStr();
-    missoes = missoes.filter(m => !(String(m.id) === String(id) && String(m.data || hojeStr) === hojeStr));
+function excluirMissao(chave) {
+    const missao = encontrarMissaoHoje(chave);
+    if (!missao) return;
+    missoes = missoes.filter(m => chaveLocalMissao(m) !== chaveLocalMissao(missao));
+    catalogoMissoes = catalogoMissoes.filter(c =>
+        !(String(c.titulo || '').trim().toLowerCase() === String(missao.titulo || '').replace(/\s+(II|III|IV|V|VI|VII|VIII|IX|X)$/i, '').trim().toLowerCase() &&
+          String(c.comodo || '').trim().toLowerCase() === String(missao.comodo || '').trim().toLowerCase()));
     salvarDadosLocalStorage();
     renderizarVisaoAtual();
-    mostrarNotificacao("Excluído", "Missão removida.", "atencao", 2000);
-    sincronizarComServidorEmSegundoPlano('excluirMissao', { id });
+    mostrarNotificacao("Excluído", "Missão removida do cadastro.", "atencao", 2000);
+    sincronizarComServidorEmSegundoPlano('excluirMissao', dadosMissaoServidor(missao));
 }
 
 function getIconeComodo(comodo) {
@@ -2254,7 +2300,6 @@ function renderizarMissoes() {
         const rc = resumoComodoHoje(fComodo);
         const ganho = rc.prev - rc.real;
         const ganhoTxt = ganho >= 0 ? '+' + fmtMin(ganho) : '-' + fmtMin(-ganho);
-        const cancTxt = rc.canceladas > 0 ? `<p class="text-[11px] text-purple-300/70 font-mono-code">${rc.canceladas} ${rc.canceladas === 1 ? 'missão pulada' : 'missões puladas'} hoje</p>` : '';
         container.innerHTML = `
             <div class="card-vitoria-dia relative overflow-hidden bg-gradient-to-br from-[#1b1438] via-[#17112d] to-[#111c2b] border border-emerald-400/40 p-8 rounded-2xl text-center space-y-4">
                 <div class="vitoria-brilho"></div>
@@ -2264,7 +2309,6 @@ function renderizarMissoes() {
                 <div class="relative space-y-1.5">
                     <h3 class="text-lg font-black uppercase tracking-wider text-white">Parabéns! ${fComodo} concluído</h3>
                     <p class="text-xs text-purple-200/80 max-w-md mx-auto leading-relaxed">Todas as tarefas de ${fComodo} de hoje estão feitas.</p>
-                    ${cancTxt}
                 </div>
                 <div class="relative grid grid-cols-4 gap-2 max-w-lg mx-auto pt-1 font-mono-code">
                     <div class="bg-[#090614]/80 border border-emerald-500/30 rounded-xl px-2 py-2"><div class="text-[10px] text-purple-300/60 uppercase">Concluídas</div><div class="text-sm font-black text-emerald-400">${rc.concluidas}</div></div>
@@ -2281,10 +2325,9 @@ function renderizarMissoes() {
         const missoesHoje = missoes.filter(m => !m.data || m.data === hojeStr);
         const totalPendentesHoje = missoesHoje.filter(m => {
             const st = (m.status || '').trim();
-            return st !== 'Concluído' && st !== 'Cancelado';
+            return st === 'Pendente' || st === 'Em Andamento';
         }).length;
         const concluidasHoje = missoesHoje.filter(m => (m.status || '').trim() === 'Concluído');
-        const totalCanceladasHoje = missoesHoje.filter(m => (m.status || '').trim() === 'Cancelado').length;
 
         if (totalPendentesHoje === 0 && concluidasHoje.length > 0) {
             let tempoGanhoMin = 0;
@@ -2296,17 +2339,13 @@ function renderizarMissoes() {
                 if (est - real > 0) tempoGanhoMin += (est - real);
             });
 
-            // Puladas contam como feitas: 30 feitas + 5 puladas de 35 = 100%.
-            // Pulada fica de fora: só o que foi realmente feito conta no rank.
-            const taxaConclusao = missoesHoje.length > 0 ? concluidasHoje.length / missoesHoje.length : 1;
+            // Rank so conta concluidas: S = fez tudo que sobrou e ganhou
+            // tempo; senao A.
             let rank = 'A';
             let rankCor = 'text-emerald-300 border-emerald-400/50 bg-emerald-500/15';
-            if (taxaConclusao === 1 && tempoGanhoMin > 0) {
+            if (tempoGanhoMin > 0) {
                 rank = 'S';
                 rankCor = 'text-amber-300 border-amber-400/60 bg-amber-500/20';
-            } else if (totalCanceladasHoje > concluidasHoje.length) {
-                rank = 'B';
-                rankCor = 'text-purple-300 border-purple-400/50 bg-purple-500/15';
             }
 
             container.innerHTML = `
@@ -2403,16 +2442,16 @@ function renderizarMissoes() {
         if (!emAndamento) {
             statusBadge = '<span class="text-[9px] bg-purple-500/10 text-purple-300 border border-purple-500/30 px-1.5 py-0.5 rounded font-mono-code">PENDENTE</span>';
             botoesAcao = `
-                <button onclick="abrirModalEdicao('${m.id}')" class="text-purple-300/50 hover:text-purple-300 px-2 py-2 text-xs transition" title="Editar">
+                <button onclick="abrirModalEdicao('${chaveLocalMissao(m)}')" class="text-purple-300/50 hover:text-purple-300 px-2 py-2 text-xs transition" title="Editar">
                     <i class="fa-solid fa-pen"></i>
                 </button>
-                <button onclick="abrirAjusteTempo('${m.id}')" class="text-indigo-300/50 hover:text-indigo-300 px-2 py-2 text-xs transition" title="Ajustar tempo / marcar como feita">
+                <button onclick="abrirAjusteTempo('${chaveLocalMissao(m)}')" class="text-indigo-300/50 hover:text-indigo-300 px-2 py-2 text-xs transition" title="Ajustar tempo / marcar como feita">
                     <i class="fa-solid fa-clock-rotate-left"></i>
                 </button>
-                <button onclick="alternarNaoFazerHoje('${m.id}')" class="text-slate-400 hover:text-amber-400 px-2 py-2 text-xs transition" title="Não fazer hoje">
+                <button onclick="alternarNaoFazerHoje('${chaveLocalMissao(m)}')" class="text-slate-400 hover:text-amber-400 px-2 py-2 text-xs transition" title="Não fazer hoje">
                     <i class="fa-solid fa-ban"></i>
                 </button>
-                <button onclick="iniciarMissao('${m.id}')" class="bg-purple-600 hover:bg-purple-500 text-white px-3 py-2 rounded-xl text-xs font-mono-code transition flex items-center space-x-1.5 shadow-md">
+                <button onclick="iniciarMissao('${chaveLocalMissao(m)}')" class="bg-purple-600 hover:bg-purple-500 text-white px-3 py-2 rounded-xl text-xs font-mono-code transition flex items-center space-x-1.5 shadow-md">
                     <i class="fa-solid fa-play"></i>
                     <span>Iniciar</span>
                 </button>
@@ -2423,12 +2462,12 @@ function renderizarMissoes() {
             botoesAcao = `
                 <div class="flex items-center space-x-2 mr-2 font-mono-code text-xs text-amber-400 bg-[#090614] px-2.5 py-1 rounded-lg border border-amber-500/30">
                     <i class="fa-solid fa-stopwatch animate-spin"></i>
-                    <span id="timer-missao-${m.id}">00:00:00</span>
+                    <span id="timer-missao-${chaveSeguraMissao(m)}">00:00:00</span>
                 </div>
-                <button onclick="abrirAjusteTempo('${m.id}')" class="text-indigo-300/60 hover:text-indigo-300 px-2 py-2 text-xs transition" title="Ajustar o tempo (esqueceu de iniciar?)">
+                <button onclick="abrirAjusteTempo('${chaveLocalMissao(m)}')" class="text-indigo-300/60 hover:text-indigo-300 px-2 py-2 text-xs transition" title="Ajustar o tempo (esqueceu de iniciar?)">
                     <i class="fa-solid fa-clock-rotate-left"></i>
                 </button>
-                <button onclick="concluirMissao('${m.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-2 rounded-xl text-xs font-mono-code transition flex items-center space-x-1.5 shadow-md">
+                <button onclick="concluirMissao('${chaveLocalMissao(m)}')" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-2 rounded-xl text-xs font-mono-code transition flex items-center space-x-1.5 shadow-md">
                     <i class="fa-solid fa-check"></i>
                     <span>Finalizar</span>
                 </button>
@@ -2457,7 +2496,7 @@ function renderizarMissoes() {
                                 tempo missão: ${m.tempoEstimado} min
                             </span>
                             ${infoDinamicaInicioEPrevisao}
-                            <span id="aviso-atraso-${m.id}" class="hidden bg-red-950/40 text-red-400 px-2 py-0.5 rounded border border-red-900/60 animate-pulse font-bold">
+                            <span id="aviso-atraso-${chaveSeguraMissao(m)}" class="hidden bg-red-950/40 text-red-400 px-2 py-0.5 rounded border border-red-900/60 animate-pulse font-bold">
                                 ⚠️ ATRASADO
                             </span>
                         </div>
@@ -2466,7 +2505,7 @@ function renderizarMissoes() {
 
                 <div class="flex items-center space-x-2">
                     ${botoesAcao}
-                    <button onclick="excluirMissao('${m.id}')" class="text-purple-300/40 hover:text-red-400 px-2 py-2 text-xs transition" title="Excluir">
+                    <button onclick="excluirMissao('${chaveLocalMissao(m)}')" class="text-purple-300/40 hover:text-red-400 px-2 py-2 text-xs transition" title="Excluir">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </div>
@@ -2496,6 +2535,7 @@ function renderizarHistoricoGeral() {
     const dataDe = m => normalizarDataDeMissao(m && m.data);
 
     let filtradas = missoes.filter(m => {
+        if ((m.origem === 'catalogo' || m.origem === 'repetida') && (m.status || '').trim() === 'Pendente') return false;
         if (fComodo !== 'TODOS' && m.comodo !== fComodo) return false;
         const st = (m.status || 'Pendente').trim();
         if (fStatus !== 'TODOS' && st !== fStatus) return false;
@@ -2521,7 +2561,6 @@ function renderizarHistoricoGeral() {
         const st = (m.status || 'Pendente').trim();
         let corStatus = 'text-purple-300 bg-purple-500/10 border-purple-500/30';
         if (st === 'Concluído') corStatus = 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
-        if (st === 'Cancelado') corStatus = 'text-red-400 bg-red-500/10 border-red-500/30';
 
         return `
             <div class="bg-[#17112d] border border-purple-900/50 p-3.5 rounded-xl flex items-center justify-between">
@@ -2602,7 +2641,7 @@ function abrirModalOrdemMissoes() {
     const fonte = (catalogoMissoes && catalogoMissoes.length > 0) ? catalogoMissoes : missoes;
     // A ordem e a posicao da linha na aba "Missoes" (a mesma do lancamento).
     ordemMissoes = fonte
-        .filter(m => m && m.titulo)
+        .filter(m => m && m.titulo && !m.validade && !m["Validade"])
         .map(m => ({
             titulo: String(m.titulo || '').trim(),
             comodo: String(m.comodo || '').trim(),
@@ -2756,7 +2795,7 @@ function abrirDetalhesComodo(comodo, statusFiltro = 'Concluído') {
         if (statusFiltro === 'Concluído') {
             return st === 'Concluído';
         } else {
-            return st !== 'Concluído' && st !== 'Cancelado';
+            return st === 'Pendente' || st === 'Em Andamento';
         }
     });
 
@@ -2850,16 +2889,18 @@ function fmtMin(min) {
 }
 
 // Resumo de um comodo no dia: so "completo" quando nao resta nada pendente
-// e ao menos uma missao foi concluida (canceladas nao contam como pendentes).
+// e ao menos uma missao foi concluida.
 function resumoComodoHoje(comodo) {
     const hojeStr = obterDataHojeStr();
     const doComodo = missoes.filter(m => (!m.data || m.data === hojeStr) && m.comodo === comodo);
     const conc = doComodo.filter(m => (m.status || '').trim() === 'Concluído');
-    const canc = doComodo.filter(m => (m.status || '').trim() === 'Cancelado');
-    const pend = doComodo.length - conc.length - canc.length;
+    const pend = doComodo.filter(m => {
+        const st = (m.status || '').trim();
+        return st === 'Pendente' || st === 'Em Andamento';
+    }).length;
     let prev = 0, real = 0;
     conc.forEach(m => { prev += parseFloat(m.tempoEstimado) || 0; real += tempoRealDaMissao(m); });
-    return { completo: pend === 0 && conc.length > 0, concluidas: conc.length, canceladas: canc.length, prev, real };
+    return { completo: pend === 0 && conc.length > 0, concluidas: conc.length, prev, real };
 }
 
 function atualizarEstatisticasGerais() {
@@ -2869,7 +2910,6 @@ function atualizarEstatisticasGerais() {
     let concluidasPorComodo = {};
     let pendentesTotal = 0;
     let concluidasTotal = 0;
-    let puladasTotal = 0;
     let tempoTotalPrevistoMin = 0;
     let creditosEconomizadosMin = 0;
     let concluidasPrevMin = 0;
@@ -2891,10 +2931,7 @@ function atualizarEstatisticasGerais() {
                 let ganho = tempoEst - tempoReal;
                 if (ganho > 0) creditosEconomizadosMin += ganho;
 
-            } else if (st === 'Cancelado') {
-                // Pulada fica fora dos pendentes, mas continua no total do dia.
-                puladasTotal++;
-            } else {
+            } else if (st === 'Pendente' || st === 'Em Andamento') {
                 pendentesTotal++;
                 pendentesPorComodo[comodoKey] = (pendentesPorComodo[comodoKey] || 0) + 1;
                 tempoTotalPrevistoMin += (parseFloat(m.tempoEstimado) || 0);
@@ -2902,9 +2939,8 @@ function atualizarEstatisticasGerais() {
         }
     });
 
-    // Progresso do dia: base = TOTAL lançado hoje (concluídas + pendentes + puladas).
-    // Missão pulada continua no denominador, então pular nunca fecha 100%.
-    const totalDia = concluidasTotal + pendentesTotal + puladasTotal;
+    // Progresso do dia: so pendentes + concluidas. Pulada nao entra.
+    const totalDia = concluidasTotal + pendentesTotal;
     const pctDia = totalDia > 0 ? Math.round((concluidasTotal / totalDia) * 100) : 0;
     // No card de PENDENTES a barra mostra o que ainda falta fazer no dia.
     const pctFalta = totalDia > 0 ? Math.round((pendentesTotal / totalDia) * 100) : 0;
@@ -3018,32 +3054,42 @@ function persistirMissoesAgora() {
             tempoInicioMs: m.tempoInicioMs, horaInicioStr: m.horaInicioStr,
             tempoRealMin: m.tempoRealMin, duracaoSeg: m.duracaoSeg,
             'Hora de Início': m['Hora de Início'], 'Hora de Término': m['Hora de Término'],
-            missaoUnica: m.missaoUnica, ordem: m.ordem
+            missaoUnica: m.missaoUnica, ordem: m.ordem, origem: m.origem, chaveLocal: m.chaveLocal
         }))));
     } catch (e) { /* quota cheia: ignora */ }
 }
 
 function carregarDadosLocalStorage() {
-    const m = localStorage.getItem('cq_missoes');
-    if (m) missoes = JSON.parse(m);
+    const trabalhandoLocal = localStorage.getItem('cq_ponto_trabalhando');
+    const inicioTurnoLocal = localStorage.getItem('cq_ponto_inicio');
+    const inicioMs = inicioTurnoLocal ? parseInt(inicioTurnoLocal, 10) : null;
+    const inicioHoje = inicioMs && new Date(inicioMs).toDateString() === new Date().toDateString();
+
+    if (inicioHoje) {
+        estadoPonto.tevePontoHoje = true;
+        if (trabalhandoLocal === 'true') {
+            estadoPonto.trabalhando = true;
+            estadoPonto.inicioTurnoMs = inicioMs;
+            const diffSec = Math.floor((Date.now() - inicioMs) / 1000);
+            if (diffSec > 0) estadoPonto.segundosTurnoAtual = diffSec;
+        }
+        const m = localStorage.getItem('cq_missoes');
+        if (m) {
+            try { missoes = JSON.parse(m); } catch (e) { missoes = []; }
+        }
+    } else {
+        // Sem ponto hoje: site zerado, sem resto de ontem na tela.
+        missoes = [];
+        estadoPonto.trabalhando = false;
+        estadoPonto.tevePontoHoje = false;
+        estadoPonto.inicioTurnoMs = null;
+        estadoPonto.segundosTurnoAtual = 0;
+        localStorage.removeItem('cq_ponto_inicio');
+        localStorage.setItem('cq_ponto_trabalhando', 'false');
+    }
 
     const c = localStorage.getItem('cq_concluidas');
     if (c) contadorConcluidas = parseInt(c, 10);
-
-    const trabalhandoLocal = localStorage.getItem('cq_ponto_trabalhando');
-    const inicioTurnoLocal = localStorage.getItem('cq_ponto_inicio');
-
-    if (trabalhandoLocal === 'true' && inicioTurnoLocal) {
-        estadoPonto.trabalhando = true;
-        estadoPonto.inicioTurnoMs = parseInt(inicioTurnoLocal, 10);
-        const agora = Date.now();
-        const diffSec = Math.floor((agora - estadoPonto.inicioTurnoMs) / 1000);
-        if (diffSec > 0) estadoPonto.segundosTurnoAtual = diffSec;
-    } else {
-        estadoPonto.trabalhando = false;
-        estadoPonto.inicioTurnoMs = null;
-        estadoPonto.segundosTurnoAtual = 0;
-    }
     atualizarDisplaysPonto();
 }
 /* ===== Gerenciamento de Frequências ===== */
@@ -3062,7 +3108,7 @@ const OPCOES_FREQUENCIA = [
 // missoes cadastradas). Se o catalogo ainda nao chegou, cai nas missoes do dia.
 function obterListaFrequencias() {
     const fonte = (catalogoMissoes && catalogoMissoes.length > 0) ? catalogoMissoes : missoes;
-    return fonte.filter(m => m && m.titulo);
+    return fonte.filter(m => m && m.titulo && !m.validade && !m["Validade"]);
 }
 
 // Filtro de pesquisa por titulo/comodo (usado nos modais de frequencia e de repetir).
@@ -3207,423 +3253,3 @@ async function salvarTodasFrequencias() {
         fecharModalGerenciarFrequencias();
     }
 }
-
-// =====================================================================
-// CICLO DE FOLGA
-// A configuracao mora na aba "Configurações" da planilha.
-// A contagem vem do "Registro de Ponto": 1 dia com turno = 1 dia trabalhado.
-// =====================================================================
-
-let somFolgaLigado = false;
-let audioCtxFolga = null;
-let particulasRodando = false;
-let somPraia = null;
-
-function atualizarPainelFolga() {
-    const c = cicloFolgaAtual;
-    const card = document.getElementById('cardCicloFolga');
-    const banner = document.getElementById('bannerFolga');
-
-    if (!c) {
-        if (banner) banner.classList.add('hidden');
-        if (card) card.classList.remove('card-folga-ativa');
-        return;
-    }
-
-    const total = parseInt(c.diasParaFolga, 10) || 9;
-    const feitos = parseInt(c.diasTrabalhados, 10) || 0;
-    const faltam = parseInt(c.faltam, 10) || 0;
-    const pct = total > 0 ? Math.min(100, Math.round((feitos / total) * 100)) : 0;
-
-    const elFeitos = document.getElementById('folgaDiasTrabalhados');
-    const elTotal = document.getElementById('folgaDeTotal');
-    const elFaltam = document.getElementById('folgaFaltam');
-    const elBarra = document.getElementById('folgaBarra');
-
-    if (elFeitos) elFeitos.innerText = feitos;
-    if (elTotal) elTotal.innerText = '/ ' + total + ' dias';
-    if (elFaltam) elFaltam.innerText = faltam;
-    if (elBarra) elBarra.style.width = pct + '%';
-    const elTol = document.getElementById('folgaTolerancia');
-    if (elTol) {
-        const meta = c.percentualDia !== undefined ? c.percentualDia : 90;
-        const pctHoje = c.percentualHoje !== undefined ? c.percentualHoje : 0;
-        const totalHoje = c.totalHoje || 0;
-        const ok = pctHoje >= meta;
-        elTol.innerHTML = 'Hoje: <span class="' + (ok ? 'text-emerald-300' : 'text-indigo-300') + ' font-bold">' + pctHoje + '%</span> concluído' +
-            (totalHoje > 0 ? ' (' + (c.concluidasHoje || 0) + '/' + totalHoje + ')' : '') +
-            '<br>Meta do dia: <span class="text-indigo-300 font-bold">' + meta + '%</span> · ciclo reinicia todo dia 1';
-    }
-
-    const cfgDias = document.getElementById('cfgDiasTrabalhados');
-    const cfgFaltam = document.getElementById('cfgFaltam');
-    const cfgUltima = document.getElementById('cfgUltimaFolga');
-    const inputDias = document.getElementById('inputDiasParaFolga');
-    if (cfgDias) cfgDias.innerText = feitos;
-    if (cfgFaltam) cfgFaltam.innerText = faltam;
-    if (cfgUltima) cfgUltima.innerText = c.ultimaFolga || 'início';
-    if (inputDias && document.activeElement !== inputDias) inputDias.value = total;
-
-    const ehFolgaVisivel = c.ehFolgaHoje || c.modoTeste === true;
-    const emTeste = c.modoTeste === true;
-
-    const bannerTitulo = document.getElementById('bannerFolgaTitulo');
-    const bannerSub = document.getElementById('bannerFolgaSub');
-    const btnEncerrar = document.getElementById('btnEncerrarTeste');
-    const btnTestar = document.getElementById('btnTestarFolga');
-
-    if (bannerTitulo) bannerTitulo.innerText = emTeste ? 'Modo teste: dia de folga' : 'Hoje é dia de folga';
-    if (bannerSub) bannerSub.innerText = emTeste
-        ? 'Simulação ativa. Nenhuma missão é lançada enquanto o teste estiver ligado.'
-        : 'Nenhuma missão foi lançada. Aproveita.';
-    if (btnEncerrar) btnEncerrar.classList.toggle('hidden', !emTeste);
-    if (btnTestar) {
-        btnTestar.className = emTeste
-            ? 'text-amber-300 hover:text-amber-200 transition'
-            : 'text-amber-400/60 hover:text-amber-300 transition';
-        btnTestar.title = emTeste ? 'Encerrar o teste de folga' : 'Testar o dia de folga agora';
-    }
-
-    const fundo = document.getElementById('fundoFolga');
-
-    if (ehFolgaVisivel) {
-        if (banner) banner.classList.remove('hidden');
-        if (fundo) fundo.classList.remove('hidden');
-        if (card) card.classList.add('card-folga-ativa');
-        iniciarParticulasFolga();
-        if (somFolgaLigado) iniciarSomFolga();
-    } else {
-        if (banner) banner.classList.add('hidden');
-        if (fundo) fundo.classList.add('hidden');
-        if (card) card.classList.remove('card-folga-ativa');
-        pararParticulasFolga();
-        pararSomFolga();
-    }
-}
-
-function iniciarParticulasFolga() {
-    const alvoBanner = document.getElementById('particulasFolga');
-    const alvoFundo = document.getElementById('particulasFundoFolga');
-    if ((!alvoBanner && !alvoFundo) || particulasRodando) return;
-    particulasRodando = true;
-
-    const simbolos = ['🌴', '🌞', '🍃', '✨', '🌊', '☀️', '🥥', '🐚'];
-
-    const criar = (alvo, escala) => {
-        if (!particulasRodando || !alvo) return;
-        const p = document.createElement('span');
-        p.className = 'particula-folga';
-        p.innerText = simbolos[Math.floor(Math.random() * simbolos.length)];
-        p.style.left = (Math.random() * 96) + '%';
-        p.style.animationDuration = (escala.durMin + Math.random() * escala.durVar) + 's';
-        p.style.animationDelay = (Math.random() * 1.4) + 's';
-        p.style.fontSize = (escala.fontMin + Math.random() * escala.fontVar) + 'px';
-        if (escala.altura) p.style.setProperty('--subida', escala.altura);
-        if (escala.opacidade) p.style.opacity = escala.opacidade;
-        alvo.appendChild(p);
-        setTimeout(() => { if (p.parentNode) p.parentNode.removeChild(p); }, 9000);
-    };
-
-    const noBanner = { durMin: 3.5, durVar: 2.5, fontMin: 11, fontVar: 8, altura: '-90px' };
-    const noFundo  = { durMin: 9, durVar: 6, fontMin: 16, fontVar: 20, altura: '-100vh' };
-
-    const tick = () => {
-        if (!particulasRodando) return;
-        criar(alvoBanner, noBanner);
-        criar(alvoFundo, noFundo);
-        if (Math.random() > 0.5) criar(alvoFundo, noFundo);
-    };
-
-    for (let i = 0; i < 5; i++) setTimeout(tick, i * 280);
-    window._folgaInterval = setInterval(tick, 850);
-}
-
-function pararParticulasFolga() {
-    particulasRodando = false;
-    if (window._folgaInterval) {
-        clearInterval(window._folgaInterval);
-        window._folgaInterval = null;
-    }
-    const alvoBanner = document.getElementById('particulasFolga');
-    const alvoFundo = document.getElementById('particulasFundoFolga');
-    if (alvoBanner) alvoBanner.innerHTML = '';
-    if (alvoFundo) alvoFundo.innerHTML = '';
-}
-
-// Som relaxante gerado na hora (sem arquivo). Acorde suave com fade-in/out.
-// Som ambiente de folga: pad continuo gerado por Web Audio (sem arquivo).
-// Um acorde suave que respira, com osciladores em loop.
-// ===== SOM DE PRAIA (gerado por codigo, sem arquivo) =====
-// Tres camadas: ondas do mar (ruido filtrado), vento suave, e um
-// carrilhao de "ukulele" em notas soltas. Tudo em loop continuo.
-
-function criarRuido(ctx, segundos) {
-    const n = ctx.sampleRate * segundos;
-    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
-    const dados = buf.getChannelData(0);
-    let ultimo = 0;
-    for (let i = 0; i < n; i++) {
-        const branco = Math.random() * 2 - 1;
-        // filtro passa-baixa simples: deixa o ruido "grosso", tipo agua
-        ultimo = (ultimo * 0.94) + (branco * 0.06);
-        dados[i] = ultimo * 3.2;
-    }
-    return buf;
-}
-
-// Uma nota dedilhada, tipo ukulele: ataque rapido, cauda curta, harmonico suave
-function dedilhar(ctx, destino, freq, quando, volume) {
-    const osc = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const filtro = ctx.createBiquadFilter();
-
-    osc.type = 'triangle';
-    osc.frequency.value = freq;
-    osc2.type = 'sine';
-    osc2.frequency.value = freq * 2;          // harmonico, da brilho
-
-    filtro.type = 'lowpass';
-    filtro.frequency.setValueAtTime(2600, quando);
-    filtro.frequency.exponentialRampToValueAtTime(700, quando + 0.6);
-
-    gain.gain.setValueAtTime(0.0001, quando);
-    gain.gain.exponentialRampToValueAtTime(volume, quando + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, quando + 1.1);
-
-    const gain2 = ctx.createGain();
-    gain2.gain.value = 0.28;
-
-    osc.connect(gain);
-    osc2.connect(gain2);
-    gain2.connect(gain);
-    gain.connect(filtro);
-    filtro.connect(destino);
-
-    osc.start(quando); osc.stop(quando + 1.2);
-    osc2.start(quando); osc2.stop(quando + 1.2);
-}
-
-function iniciarSomFolga() {
-    try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        if (!audioCtxFolga) audioCtxFolga = new Ctx();
-        const ctx = audioCtxFolga;
-        if (ctx.state === 'suspended') ctx.resume();
-        if (somPraia) return;
-
-        const agora = ctx.currentTime;
-
-        // ---- barramento geral ----
-        const master = ctx.createGain();
-        master.gain.setValueAtTime(0.0001, agora);
-        master.gain.exponentialRampToValueAtTime(0.55, agora + 3);
-        master.connect(ctx.destination);
-
-        // ---- 1) ondas do mar ----
-        const mar = ctx.createBufferSource();
-        mar.buffer = criarRuido(ctx, 8);
-        mar.loop = true;
-
-        const filtroMar = ctx.createBiquadFilter();
-        filtroMar.type = 'lowpass';
-        filtroMar.frequency.value = 520;
-        filtroMar.Q.value = 0.6;
-
-        const gainMar = ctx.createGain();
-        gainMar.gain.value = 0.14;
-
-        // LFO lento = a mare indo e voltando
-        const lfoMar = ctx.createOscillator();
-        const lfoMarGain = ctx.createGain();
-        lfoMar.frequency.value = 0.075;
-        lfoMarGain.gain.value = 0.09;
-        lfoMar.connect(lfoMarGain);
-        lfoMarGain.connect(gainMar.gain);
-        lfoMar.start();
-
-        mar.connect(filtroMar);
-        filtroMar.connect(gainMar);
-        gainMar.connect(master);
-        mar.start();
-
-        // ---- 2) vento (ruido mais agudo e bem baixo) ----
-        const vento = ctx.createBufferSource();
-        vento.buffer = criarRuido(ctx, 6);
-        vento.loop = true;
-
-        const filtroVento = ctx.createBiquadFilter();
-        filtroVento.type = 'bandpass';
-        filtroVento.frequency.value = 1400;
-        filtroVento.Q.value = 0.8;
-
-        const gainVento = ctx.createGain();
-        gainVento.gain.value = 0.028;
-
-        const lfoVento = ctx.createOscillator();
-        const lfoVentoGain = ctx.createGain();
-        lfoVento.frequency.value = 0.045;
-        lfoVentoGain.gain.value = 0.02;
-        lfoVento.connect(lfoVentoGain);
-        lfoVentoGain.connect(gainVento.gain);
-        lfoVento.start();
-
-        vento.connect(filtroVento);
-        filtroVento.connect(gainVento);
-        gainVento.connect(master);
-        vento.start();
-
-        // ---- 3) carrilhao de ukulele ----
-        // Acorde de Dó maior (C E G) + Sol maior esparso, notas soltas
-        const escala = [261.63, 329.63, 392.00, 523.25, 587.33, 659.25];
-        const agendaNotas = () => {
-            if (!somPraia) return;
-            const t = audioCtxFolga.currentTime;
-            const quantas = 1 + Math.floor(Math.random() * 2);
-            for (let n = 0; n < quantas; n++) {
-                const freq = escala[Math.floor(Math.random() * escala.length)];
-                dedilhar(audioCtxFolga, master, freq, t + n * (0.18 + Math.random() * 0.22), 0.055);
-            }
-        };
-        agendaNotas();
-        const timerNotas = setInterval(agendaNotas, 1700 + Math.random() * 900);
-
-        somPraia = { master, mar, vento, lfoMar, lfoVento, timerNotas };
-    } catch (e) {
-        console.error('[iniciarSomFolga]', e);
-    }
-}
-
-function pararSomFolga() {
-    try {
-        if (!somPraia || !audioCtxFolga) return;
-        const { master, mar, vento, lfoMar, lfoVento, timerNotas } = somPraia;
-        const agora = audioCtxFolga.currentTime;
-        master.gain.cancelScheduledValues(agora);
-        master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), agora);
-        master.gain.exponentialRampToValueAtTime(0.0001, agora + 1.5);
-        clearInterval(timerNotas);
-        const parar = [mar, vento, lfoMar, lfoVento];
-        setTimeout(() => {
-            parar.forEach(o => { try { o.stop(); } catch (e) {} });
-            try { master.disconnect(); } catch (e) {}
-        }, 1800);
-        somPraia = null;
-    } catch (e) {
-        console.error('[pararSomFolga]', e);
-    }
-}
-
-function alternarSomFolga() {
-    somFolgaLigado = !somFolgaLigado;
-    const label = document.getElementById('labelSomFolga');
-    const btn = document.getElementById('btnSomFolga');
-    if (label) label.innerText = somFolgaLigado ? 'Som ligado' : 'Som';
-    if (btn) {
-        btn.className = somFolgaLigado
-            ? 'px-3 py-1.5 rounded-xl text-xs font-mono-code bg-amber-400/30 hover:bg-amber-400/40 text-amber-100 border border-amber-400/60 transition flex items-center space-x-1.5'
-            : 'px-3 py-1.5 rounded-xl text-xs font-mono-code bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 transition flex items-center space-x-1.5';
-    }
-    if (somFolgaLigado) iniciarSomFolga();
-    else pararSomFolga();
-}
-
-function abrirModalConfigFolga() {
-    const modal = document.getElementById('modalConfigFolga');
-    if (!modal) return;
-    atualizarPainelFolga();
-    modal.classList.remove('hidden');
-}
-
-function fecharModalConfigFolga() {
-    const modal = document.getElementById('modalConfigFolga');
-    if (modal) modal.classList.add('hidden');
-}
-
-async function salvarConfigFolga() {
-    const input = document.getElementById('inputDiasParaFolga');
-    const valor = parseInt(input ? input.value : 9, 10);
-    if (!Number.isFinite(valor) || valor < 1 || valor > 365) {
-        mostrarNotificacao("Atenção", "Informe um número de dias entre 1 e 365.", "aviso");
-        return;
-    }
-    const btn = document.getElementById('btnSalvarConfigFolga');
-    if (btn && btn.disabled) return;
-    botaoSalvando(btn, true);
-    try {
-        const resposta = await sincronizarComServidorEmSegundoPlano('salvarConfigFolga', { diasParaFolga: valor });
-        if (resposta && resposta.cicloFolga) {
-            cicloFolgaAtual = resposta.cicloFolga;
-            atualizarPainelFolga();
-        }
-        fecharModalConfigFolga();
-        mostrarNotificacao("Salvo", `Ciclo de folga: ${valor} dias trabalhados.`, "sucesso", 2500);
-    } catch (e) {
-        console.error('[salvarConfigFolga]', e);
-        mostrarNotificacao("Erro", "Não foi possível salvar o ciclo de folga.", "aviso", 4000);
-    } finally {
-        botaoSalvando(btn, false);
-    }
-}
-
-async function resetarCicloFolga() {
-    try {
-        const resposta = await sincronizarComServidorEmSegundoPlano('resetarCicloFolga', {});
-        if (resposta && resposta.cicloFolga) {
-            cicloFolgaAtual = resposta.cicloFolga;
-            atualizarPainelFolga();
-        }
-        mostrarNotificacao("Contagem zerada", "O ciclo recomeça hoje.", "sucesso", 2500);
-    } catch (e) {
-        console.error('[resetarCicloFolga]', e);
-        mostrarNotificacao("Erro", "Não foi possível zerar a contagem.", "aviso", 4000);
-    }
-}
-
-async function trabalharNaFolga() {
-    try {
-        const resposta = await sincronizarComServidorEmSegundoPlano('trabalharNaFolga', {});
-        if (resposta && resposta.cicloFolga) {
-            cicloFolgaAtual = resposta.cicloFolga;
-            atualizarPainelFolga();
-        }
-        mostrarNotificacao("Bora", "A folga fica para o próximo dia.", "sucesso", 2500);
-    } catch (e) {
-        console.error('[trabalharNaFolga]', e);
-        mostrarNotificacao("Erro", "Não foi possível pular a folga.", "aviso", 4000);
-    }
-}
-
-async function testarFolga() {
-    const estaTestando = cicloFolgaAtual && cicloFolgaAtual.modoTeste === true;
-    if (estaTestando) {
-        await encerrarTesteFolga();
-        return;
-    }
-    try {
-        const resposta = await sincronizarComServidorEmSegundoPlano('testarFolga', { ativo: true });
-        if (resposta && resposta.cicloFolga) {
-            cicloFolgaAtual = resposta.cicloFolga;
-            atualizarPainelFolga();
-        }
-        mostrarNotificacao("Modo teste", "Simulando um dia de folga. Nenhuma missão será lançada.", "atencao", 4000);
-    } catch (e) {
-        console.error('[testarFolga]', e);
-        mostrarNotificacao("Erro", "Não foi possível iniciar o teste.", "aviso", 4000);
-    }
-}
-
-async function encerrarTesteFolga() {
-    try {
-        const resposta = await sincronizarComServidorEmSegundoPlano('testarFolga', { ativo: false });
-        if (resposta && resposta.cicloFolga) {
-            cicloFolgaAtual = resposta.cicloFolga;
-            atualizarPainelFolga();
-        }
-        mostrarNotificacao("Teste encerrado", "Tudo volta ao normal.", "sucesso", 2500);
-    } catch (e) {
-        console.error('[encerrarTesteFolga]', e);
-    }
-}
-
