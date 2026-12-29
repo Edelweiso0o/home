@@ -1,12 +1,17 @@
 const API_URL = "/api/limpeza";
 
 // ---- versão do app (atualizada a cada release) ----
-const VERSAO = '2.11.0';
-const VERSAO_DATA = '2026-12-23T08:33:51-03:00';
+const VERSAO = '2.12.0';
+const VERSAO_DATA = '2026-12-29T12:55:00-03:00';
 
 // Histórico de versões em topicos, igual ao CHANGELOG do projeto.
 // A versão mais nova fica no topo; a lista rola dentro do modal.
 const HISTORICO_VERSOES = [
+    { versao: '2.12.0', data: '29/12/2026 12:55', topicos: [
+        'Layout novo: os cards (tempo em turno, ciclo de folga, pendentes e concluídas) saíram de cima e foram para um painel lateral na direita. A lista de missões ganhou a altura inteira da tela e coisa nova entra no painel sem empurrar a lista.',
+        'Bater o ponto ficou bem mais rápido: o servidor lê a planilha de uma vez só, sem leituras repetidas nem formatação de abas que não mudaram, e já devolve as missões na resposta — a tela não precisa recarregar tudo depois.',
+        'Os cards de pendentes e concluídas não repetem mais a porcentagem no texto; fica só a em destaque na direita.'
+    ] },
     { versao: '2.11.0', data: '23/12/2026', topicos: [
         'Login igual ao do Assistidos: mesmo usuário e mesma senha, conferidos no servidor. Antes a Limpeza esperava outra senha (a chave da API), então a senha do Assistidos dava "senha incorreta" aqui.',
         'Mesma tela de login: olhinho para ver a senha, erro com tremidinha no card e sessão que vale o dia todo — recarregar a página não pede login de novo, só no dia seguinte.'
@@ -841,6 +846,101 @@ function statusLocalMaisRecente(mServidor, mLocal) {
     return mLocal;
 }
 
+// Aplica na tela os dados que o servidor devolveu (GET de carga ou a
+// resposta do bater ponto, que ja vem com as missoes: v2.12.0).
+function aplicarDadosDoServidor(data) {
+    if (!data || data.status !== "success") return;
+        if (data.cicloFolga) {
+            cicloFolgaAtual = data.cicloFolga;
+            atualizarPainelFolga();
+        }
+
+        if (data.pontoAtivo !== undefined) {
+            if (data.pontoAtivo) {
+                estadoPonto.trabalhando = true;
+                if (data.horaEntradaMs && !estadoPonto.inicioTurnoMs) {
+                    estadoPonto.inicioTurnoMs = data.horaEntradaMs;
+                }
+                localStorage.setItem('cq_ponto_trabalhando', 'true');
+                if (estadoPonto.inicioTurnoMs) localStorage.setItem('cq_ponto_inicio', estadoPonto.inicioTurnoMs);
+            } else {
+                if (!localStorage.getItem('cq_ponto_inicio')) {
+                    estadoPonto.trabalhando = false;
+                    estadoPonto.inicioTurnoMs = null;
+                    estadoPonto.segundosTurnoAtual = 0;
+                    localStorage.setItem('cq_ponto_trabalhando', 'false');
+                }
+            }
+        }
+
+        if (data.turnos && data.turnos.length > 0) {
+            turnosRegistrados = data.turnos;
+            const ultimoTurno = data.turnos[data.turnos.length - 1];
+            if (ultimoTurno && ultimoTurno["Tempo Trabalhado"]) {
+                estadoPonto.ultimoTempoTrabalhadoFormatado = ultimoTurno["Tempo Trabalhado"];
+            }
+        }
+
+        // PLANILHA É A FONTE ABSOLUTA DA VERDADE
+        if (data.missoes && data.missoes.length > 0) {
+            missoes = data.missoes.map(mServidor => {
+                // Leitura antiga: mantem o status que a tela ja tem.
+                const localNovo = statusLocalMaisRecente(mServidor, missoes.find(x => String(x.id) === String(mServidor.id) && (!x.data || x.data === mServidor.data)));
+                if (localNovo) {
+                    mServidor = Object.assign({}, mServidor, {
+                        "Status": localNovo.status,
+                        tempoInicioMs: localNovo.tempoInicioMs,
+                        horaInicioStr: localNovo.horaInicioStr,
+                        statusEm: localNovo.statusEm
+                    });
+                }
+
+                let statusServidor = (mServidor["Status"] || mServidor.status || "Pendente").trim();
+                
+                let estadoObj = {
+                    ...mServidor,
+                    status: statusServidor,
+                    estadoMissao: statusServidor === "Concluído" ? "Concluído" : (statusServidor === "Cancelado" ? "Cancelado" : (statusServidor === "Em Andamento" ? "EmAndamento" : "Pendente"))
+                };
+
+                // Se a planilha marca Concluído ou Cancelado, limpa qualquer estado temporário local
+                if (estadoObj.status === 'Concluído' || estadoObj.status === 'Cancelado') {
+                    estadoObj.tempoInicioMs = null;
+                    estadoObj.horaInicioStr = null;
+                } else if (estadoObj.status === 'Em Andamento') {
+                    estadoObj.estadoMissao = 'EmAndamento';
+                    let mLocal = missoes.find(x => String(x.id) === String(mServidor.id));
+                    // A resposta do servidor pode chegar ANTES de a planilha gravar a
+                    // hora de inicio. Sem hora local e sem hora da planilha, a missao
+                    // fica "Em Andamento" sem cronometro (relogio zerado). Nesse caso
+                    // aproveita a hora da planilha ou fixa o inicio agora, uma vez so.
+                    if (mLocal && mLocal.tempoInicioMs) {
+                        estadoObj.tempoInicioMs = mLocal.tempoInicioMs;
+                        if (mLocal.horaInicioStr) estadoObj.horaInicioStr = mLocal.horaInicioStr;
+                    } else {
+                        const inicioMs = msDoHoraString(mServidor["Hora de Início"]);
+                        estadoObj.tempoInicioMs = inicioMs || Date.now();
+                        estadoObj.horaInicioStr = String(new Date(estadoObj.tempoInicioMs).getHours()).padStart(2, '0') + ":" + String(new Date(estadoObj.tempoInicioMs).getMinutes()).padStart(2, '0');
+                        // fixa no estado em memoria para as proximas respostas nao recalcularem
+                        const alvoFix = missoes.find(x => String(x.id) === String(mServidor.id));
+                        if (alvoFix) { alvoFix.tempoInicioMs = estadoObj.tempoInicioMs; alvoFix.horaInicioStr = estadoObj.horaInicioStr; }
+                    }
+                } else {
+                    estadoObj.tempoInicioMs = null;
+                    estadoObj.horaInicioStr = null;
+                }
+                return estadoObj;
+            });
+        }
+        if (data.catalogo && data.catalogo.length > 0) {
+            catalogoMissoes = data.catalogo.map(m => ({
+                ...m,
+                frequenciaDias: parseInt(m.frequenciaDias, 10) || 1
+            }));
+        }
+        if (data.estatisticas) contadorConcluidas = data.estatisticas.concluidas || 0;
+}
+
 async function carregarDadosDoServidor(forcarVerificacao = true) {
     // Sem a senha em memoria, nao faz sentido chamar a API: mostra a tela local
     // e deixa o modal de login cuidar do resto.
@@ -861,97 +961,7 @@ async function carregarDadosDoServidor(forcarVerificacao = true) {
         const fimMs = performance.now();
         const latenciaMs = fimMs - inicioMs;
 
-        if (data && data.status === "success") {
-            if (data.cicloFolga) {
-                cicloFolgaAtual = data.cicloFolga;
-                atualizarPainelFolga();
-            }
-
-            if (data.pontoAtivo !== undefined) {
-                if (data.pontoAtivo) {
-                    estadoPonto.trabalhando = true;
-                    if (data.horaEntradaMs && !estadoPonto.inicioTurnoMs) {
-                        estadoPonto.inicioTurnoMs = data.horaEntradaMs;
-                    }
-                    localStorage.setItem('cq_ponto_trabalhando', 'true');
-                    if (estadoPonto.inicioTurnoMs) localStorage.setItem('cq_ponto_inicio', estadoPonto.inicioTurnoMs);
-                } else {
-                    if (!localStorage.getItem('cq_ponto_inicio')) {
-                        estadoPonto.trabalhando = false;
-                        estadoPonto.inicioTurnoMs = null;
-                        estadoPonto.segundosTurnoAtual = 0;
-                        localStorage.setItem('cq_ponto_trabalhando', 'false');
-                    }
-                }
-            }
-
-            if (data.turnos && data.turnos.length > 0) {
-                turnosRegistrados = data.turnos;
-                const ultimoTurno = data.turnos[data.turnos.length - 1];
-                if (ultimoTurno && ultimoTurno["Tempo Trabalhado"]) {
-                    estadoPonto.ultimoTempoTrabalhadoFormatado = ultimoTurno["Tempo Trabalhado"];
-                }
-            }
-
-            // PLANILHA É A FONTE ABSOLUTA DA VERDADE
-            if (data.missoes && data.missoes.length > 0) {
-                missoes = data.missoes.map(mServidor => {
-                    // Leitura antiga: mantem o status que a tela ja tem.
-                    const localNovo = statusLocalMaisRecente(mServidor, missoes.find(x => String(x.id) === String(mServidor.id) && (!x.data || x.data === mServidor.data)));
-                    if (localNovo) {
-                        mServidor = Object.assign({}, mServidor, {
-                            "Status": localNovo.status,
-                            tempoInicioMs: localNovo.tempoInicioMs,
-                            horaInicioStr: localNovo.horaInicioStr,
-                            statusEm: localNovo.statusEm
-                        });
-                    }
-
-                    let statusServidor = (mServidor["Status"] || mServidor.status || "Pendente").trim();
-                    
-                    let estadoObj = {
-                        ...mServidor,
-                        status: statusServidor,
-                        estadoMissao: statusServidor === "Concluído" ? "Concluído" : (statusServidor === "Cancelado" ? "Cancelado" : (statusServidor === "Em Andamento" ? "EmAndamento" : "Pendente"))
-                    };
-
-                    // Se a planilha marca Concluído ou Cancelado, limpa qualquer estado temporário local
-                    if (estadoObj.status === 'Concluído' || estadoObj.status === 'Cancelado') {
-                        estadoObj.tempoInicioMs = null;
-                        estadoObj.horaInicioStr = null;
-                    } else if (estadoObj.status === 'Em Andamento') {
-                        estadoObj.estadoMissao = 'EmAndamento';
-                        let mLocal = missoes.find(x => String(x.id) === String(mServidor.id));
-                        // A resposta do servidor pode chegar ANTES de a planilha gravar a
-                        // hora de inicio. Sem hora local e sem hora da planilha, a missao
-                        // fica "Em Andamento" sem cronometro (relogio zerado). Nesse caso
-                        // aproveita a hora da planilha ou fixa o inicio agora, uma vez so.
-                        if (mLocal && mLocal.tempoInicioMs) {
-                            estadoObj.tempoInicioMs = mLocal.tempoInicioMs;
-                            if (mLocal.horaInicioStr) estadoObj.horaInicioStr = mLocal.horaInicioStr;
-                        } else {
-                            const inicioMs = msDoHoraString(mServidor["Hora de Início"]);
-                            estadoObj.tempoInicioMs = inicioMs || Date.now();
-                            estadoObj.horaInicioStr = String(new Date(estadoObj.tempoInicioMs).getHours()).padStart(2, '0') + ":" + String(new Date(estadoObj.tempoInicioMs).getMinutes()).padStart(2, '0');
-                            // fixa no estado em memoria para as proximas respostas nao recalcularem
-                            const alvoFix = missoes.find(x => String(x.id) === String(mServidor.id));
-                            if (alvoFix) { alvoFix.tempoInicioMs = estadoObj.tempoInicioMs; alvoFix.horaInicioStr = estadoObj.horaInicioStr; }
-                        }
-                    } else {
-                        estadoObj.tempoInicioMs = null;
-                        estadoObj.horaInicioStr = null;
-                    }
-                    return estadoObj;
-                });
-            }
-            if (data.catalogo && data.catalogo.length > 0) {
-                catalogoMissoes = data.catalogo.map(m => ({
-                    ...m,
-                    frequenciaDias: parseInt(m.frequenciaDias, 10) || 1
-                }));
-            }
-            if (data.estatisticas) contadorConcluidas = data.estatisticas.concluidas || 0;
-        }
+        aplicarDadosDoServidor(data);
 
         mostrarLoader(false, latenciaMs);
     } catch (error) {
@@ -989,7 +999,22 @@ async function sincronizarComServidorEmSegundoPlano(acao, payload) {
             body: JSON.stringify({ acao, ...payload })
         });
         const resJson = await response.json();
-        if (resJson && resJson.status === 'success') {
+        if (resJson && resJson.status === 'success' && resJson.dados) {
+            // O servidor ja devolveu o estado novo (bater ponto): aplica direto,
+            // sem o GET de recarga inteiro atras. Espera as outras escritas em
+            // voo para uma resposta antiga nao sobrescrever estado mais novo.
+            filaRecarregar = filaRecarregar.then(async () => {
+                let tentativas = 0;
+                while (escritasEmVoo > 0 && tentativas < 40) {
+                    await new Promise(r => setTimeout(r, 250));
+                    tentativas++;
+                }
+                aplicarDadosDoServidor(resJson.dados);
+                salvarDadosLocalStorage();
+                atualizarDisplaysPonto();
+                renderizarVisaoAtual();
+            });
+        } else if (resJson && resJson.status === 'success') {
             // serializa: uma resposta antiga nunca pode sobrescrever um estado mais novo
             // (era isso que fazia a missao "voltar para iniciar" ao concluir outra).
             // E espera as outras escritas em voo, senao a leitura volta desatualizada.
@@ -2892,9 +2917,9 @@ function atualizarEstatisticasGerais() {
     if (barraConc) barraConc.style.width = pctDia + '%';
     if (pctConc) pctConc.innerText = pctDia + '%';
     const resumoPend = document.getElementById('resumoPendentes');
-    if (resumoPend) resumoPend.innerText = `${pendentesTotal} de ${totalDia} missões pendentes · faltam ${pctFalta}%`;
+    if (resumoPend) resumoPend.innerText = `${pendentesTotal} de ${totalDia} missões pendentes`;
     const resumoConc = document.getElementById('resumoConcluidas');
-    if (resumoConc) resumoConc.innerText = `${concluidasTotal} de ${totalDia} missões · ${pctDia}% do dia`;
+    if (resumoConc) resumoConc.innerText = `${concluidasTotal} de ${totalDia} missões`;
 
     const boxPend = document.getElementById('boxPendentesPorComodo');
     const tagTotalPend = document.getElementById('totalPendentesTag');

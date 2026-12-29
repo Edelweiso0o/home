@@ -166,9 +166,8 @@ function selecionarMissao(dados, pedido, hojeStr) {
   return candidatas.length === 1 ? candidatas[0] : null;
 }
 
-async function getSheetData(sheets, spreadsheetId, rangeName) {
-  const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: rangeName });
-  const rows = res.data.values;
+// Linhas cruas da planilha -> objetos (mesmo formato que o front recebe).
+function objetosDeLinhas(rows) {
   if (!rows || rows.length === 0) return [];
 
   const { colMap, dataRows } = parseSheetRows(rows);
@@ -192,6 +191,23 @@ async function getSheetData(sheets, spreadsheetId, rangeName) {
     if (obj["Status"] !== undefined) obj["Status"] = obj.status;
     return obj;
   });
+}
+
+async function getSheetData(sheets, spreadsheetId, rangeName) {
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: rangeName });
+  return objetosDeLinhas(res.data.values);
+}
+
+// Le varias abas numa chamada so (values.batchGet). Antes cada aba era uma
+// chamada em fila; no bater ponto isso somava dezenas de idas ao Google.
+// Devolve { range: linhas }.
+async function lerAbas(sheets, spreadsheetId, ranges) {
+  const res = await sheets.spreadsheets.values.batchGet({ spreadsheetId, ranges });
+  const saida = {};
+  (res.data.valueRanges || []).forEach((vr, i) => {
+    saida[ranges[i]] = vr.values || [];
+  });
+  return saida;
 }
 
 // Cor das linhas internas da tabela (cinza claro). Serve tanto nas celulas de fundo
@@ -458,17 +474,75 @@ async function formatarTabelaCompleta(sheets, spreadsheetId, sheetName) {
   }
 }
 
+// Formata SO as linhas recem-anexadas: centro/meio/CLIP, fonte, bordas
+// internas laranja e a borda externa media preta fechando a tabela na
+// ultima linha. Largura de coluna, cabecalho e filtro ja estao formatados
+// de antes e nao mudam ao anexar linha — reaplicar a formatacao completa
+// (formatarTabelaCompleta, ~11 chamadas) a cada bater ponto era o que
+// segurava a resposta. linhaInicio/linhaFim sao 1-based, inclusivas.
+async function formatarLinhasNovas(sheets, spreadsheetId, sheetName, linhaInicio, linhaFim, colMap) {
+  try {
+    const meta = await sheets.spreadsheets.get({ spreadsheetId });
+    const sheetObj = meta.data.sheets.find(sh => sh.properties.title === sheetName);
+    if (!sheetObj) return;
+    const sheetId = sheetObj.properties.sheetId;
+    const cols = Object.values(colMap);
+    if (cols.length === 0) return;
+    const startColumnIndex = Math.min(...cols);
+    const endColumnIndex = Math.max(...cols) + 1;
+    const startRowIndex = linhaInicio - 1;
+    const endRowIndex = linhaFim;
+    const requests = [
+      {
+        repeatCell: {
+          range: { sheetId, startRowIndex, endRowIndex, startColumnIndex, endColumnIndex },
+          cell: {
+            userEnteredFormat: {
+              horizontalAlignment: "CENTER",
+              verticalAlignment: "MIDDLE",
+              wrapStrategy: "CLIP",
+              textFormat: { fontFamily: "Roboto", fontSize: 10 }
+            }
+          },
+          fields: "userEnteredFormat.horizontalAlignment,userEnteredFormat.verticalAlignment,userEnteredFormat.wrapStrategy,userEnteredFormat.textFormat"
+        }
+      },
+      {
+        updateBorders: {
+          range: { sheetId, startRowIndex, endRowIndex, startColumnIndex, endColumnIndex },
+          left: BORDA_EXTERNA,
+          right: BORDA_EXTERNA,
+          bottom: BORDA_EXTERNA,
+          innerHorizontal: BORDA_INTERNA,
+          innerVertical: BORDA_INTERNA
+        }
+      }
+    ];
+    const tituloColIdx = colMap["Título da Missão"];
+    if (tituloColIdx !== undefined) {
+      requests.push({
+        repeatCell: {
+          range: { sheetId, startRowIndex, endRowIndex, startColumnIndex: tituloColIdx, endColumnIndex: tituloColIdx + 1 },
+          cell: { userEnteredFormat: { horizontalAlignment: "LEFT" } },
+          fields: "userEnteredFormat.horizontalAlignment"
+        }
+      });
+    }
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+  } catch (e) {
+    console.error(`Erro ao formatar linhas novas de ${sheetName}:`, e && e.message);
+  }
+}
+
 // ===== CICLO DE FOLGA =====
 // A configuracao mora na aba "Configuracoes" (linha 2 = cabecalho, coluna B = chave, C = valor).
 // A contagem de dias trabalhados vem do "Registro de Ponto": 1 turno por dia conta 1 dia.
 const ABA_CONFIG = "Configurações";
 const CONFIG_PADRAO = { diasParaFolga: 9, percentualDia: 90 };
 
-async function lerConfiguracoes(sheets, spreadsheetId) {
-  try {
-    const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_CONFIG}!A:D` });
-    const rows = res.data.values || [];
-    const cfg = { ...CONFIG_PADRAO };
+function cfgDeLinhas(rows) {
+  rows = rows || [];
+  const cfg = { ...CONFIG_PADRAO };
     for (let i = 2; i < rows.length; i++) {          // linha 1 vazia, linha 2 = cabecalho
       const chave = String((rows[i] && rows[i][1]) || "").trim();
       const valor = rows[i] && rows[i][2];
@@ -479,6 +553,12 @@ async function lerConfiguracoes(sheets, spreadsheetId) {
     if (cfg.diasParaFolga < 1) cfg.diasParaFolga = CONFIG_PADRAO.diasParaFolga;
     cfg.percentualDia = parseInt(cfg.percentualDia, 10) > 0 ? Math.min(100, parseInt(cfg.percentualDia, 10)) : PADRAO_PERCENTUAL_DIA;
     return cfg;
+}
+
+async function lerConfiguracoes(sheets, spreadsheetId) {
+  try {
+    const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${ABA_CONFIG}!A:D` });
+    return cfgDeLinhas(res.data.values || []);
   } catch (e) {
     console.error("[lerConfiguracoes] ERRO:", e && e.message);
     return { ...CONFIG_PADRAO };
@@ -648,32 +728,44 @@ function calcularCicloFolga(cfg, turnos, hojeStr, progresso) {
   };
 }
 
-async function sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId) {
+// Lanca as missoes do dia no Progresso Diario. `pre` traz as abas ja lidas
+// por quem chamou (bater ponto / GET leem tudo num batchGet so); sem ele,
+// le as 4 abas numa chamada. Devolve o progresso ja atualizado, para a
+// resposta do bater ponto mostrar as missoes sem recarregar tudo depois.
+async function sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId, pre) {
   try {
     const hojeStr = getDataHojeStr();
     const hojeMs = parseDataPtBrParaMs(hojeStr);
 
+    if (!pre) {
+      const abas = await lerAbas(sheets, spreadsheetId, [
+        `${ABA_CONFIG}!A:D`, "Registro de Ponto!A:Z", "Progresso Diário!A:Z", "Missões!A:Z"
+      ]);
+      pre = {
+        cfg: cfgDeLinhas(abas[`${ABA_CONFIG}!A:D`]),
+        turnos: objetosDeLinhas(abas["Registro de Ponto!A:Z"]),
+        progressoValores: abas["Progresso Diário!A:Z"],
+        missoesValores: abas["Missões!A:Z"]
+      };
+    }
+    const pRows = pre.progressoValores || [];
+    const progressoAtual = objetosDeLinhas(pRows);
+
     // Dia de folga: nao lanca missao nenhuma.
     try {
-      const cfg = await lerConfiguracoes(sheets, spreadsheetId);
-      const turnosParaCiclo = await getSheetData(sheets, spreadsheetId, "Registro de Ponto!A:Z");
-      const progressoParaCiclo = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
-      const ciclo = calcularCicloFolga(cfg, turnosParaCiclo, hojeStr, progressoParaCiclo);
+      const ciclo = calcularCicloFolga(pre.cfg, pre.turnos, hojeStr, progressoAtual);
       if (ciclo.ehFolgaHoje) {
         console.log("[sincronizar] Hoje e dia de folga - nenhuma missao sera lancada.");
-        return;
+        return { progresso: progressoAtual, lancadas: 0, ehFolgaHoje: true };
       }
     } catch (eCiclo) {
       console.error("[sincronizar] falha ao avaliar folga (segue normal):", eCiclo && eCiclo.message);
     }
-    
-    const missoesRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Missões!A:Z" });
-    const mParsed = parseSheetRows(missoesRes.data.values || []);
-    if (mParsed.dataRows.length === 0) return;
+
+    const mParsed = parseSheetRows(pre.missoesValores || []);
+    if (mParsed.dataRows.length === 0) return { progresso: progressoAtual, lancadas: 0 };
     const mColMap = mParsed.colMap;
 
-    const progRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Progresso Diário!A:Z" });
-    const pRows = progRes.data.values || [];
     const pParsed = parseSheetRows(pRows);
     const pColMap = pParsed.colMap;
     const pData = pParsed.dataRows;
@@ -776,13 +868,22 @@ async function sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId) {
         requestBody: { values: newRows.map(r => r.rowArray) }
       });
 
-      // So formata quando linhas novas foram criadas. Sem linha nova, o formato
-      // ja esta gravado na planilha e reaplicar seria trabalho sem resultado.
-      await formatarTabelaCompleta(sheets, spreadsheetId, "Missões");
-      await formatarTabelaCompleta(sheets, spreadsheetId, "Progresso Diário");
+      // Formata so as linhas novas. A aba Missoes nao muda ao lancar o dia,
+      // e a formatacao completa do Progresso (autofit, filtro, cabecalho)
+      // ja esta gravada: reaplicar tudo era o que segurava o bater ponto.
+      await formatarLinhasNovas(
+        sheets, spreadsheetId, "Progresso Diário",
+        nextRow, nextRow + newRows.length - 1, pColMap
+      );
+      return {
+        progresso: objetosDeLinhas(pRows.concat(newRows.map(r => r.rowArray))),
+        lancadas: newRows.length
+      };
     }
+    return { progresso: progressoAtual, lancadas: 0 };
   } catch (e) {
     console.error("Erro ao sincronizar missões do dia:", e);
+    return null;
   }
 }
 
@@ -1200,9 +1301,14 @@ export default async function handler(req, res) {
 
       // As missoes do dia SO entram na planilha quando o usuario bate o ponto de ENTRADA.
       // Abrir o site nao lanca nada: primeiro le o ponto, depois decide.
-      const progresso = await getSheetData(sheets, spreadsheetId, "Progresso Diário!A:Z");
-      const turnos = await getSheetData(sheets, spreadsheetId, "Registro de Ponto!A:Z");
-      const missoes = await getSheetData(sheets, spreadsheetId, "Missões!A:Z");
+      // As 4 abas numa chamada so (batchGet), nao 4 em fila.
+      const abasGet = await lerAbas(sheets, spreadsheetId, [
+        "Progresso Diário!A:Z", "Registro de Ponto!A:Z", "Missões!A:Z", `${ABA_CONFIG}!A:D`
+      ]);
+      let progresso = objetosDeLinhas(abasGet["Progresso Diário!A:Z"]);
+      const turnos = objetosDeLinhas(abasGet["Registro de Ponto!A:Z"]);
+      const missoes = objetosDeLinhas(abasGet["Missões!A:Z"]);
+      const cfgGet = cfgDeLinhas(abasGet[`${ABA_CONFIG}!A:D`]);
 
       const hojeStr = getDataHojeStr();
       let pontoAtivo = false;
@@ -1227,17 +1333,24 @@ export default async function handler(req, res) {
       }
 
       // Lanca as missoes do dia somente com turno aberto (ponto batido e nao encerrado).
-      // Sem turno aberto nao mexe na aba Progresso Diario.
+      // Sem turno aberto nao mexe na aba Progresso Diario. Reaproveita as abas
+      // ja lidas e usa o progresso ATUALIZADO na resposta (antes devolvia a
+      // leitura de antes do lancamento).
       if (pontoAtivo) {
-        await sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId);
+        const sinc = await sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId, {
+          cfg: cfgGet,
+          turnos,
+          progressoValores: abasGet["Progresso Diário!A:Z"],
+          missoesValores: abasGet["Missões!A:Z"]
+        });
+        if (sinc && sinc.progresso) progresso = sinc.progresso;
       }
 
       const concluidasCount = progresso.filter(p => p.status === "Concluído").length;
 
       let cicloFolga = null;
       try {
-        const cfg = await lerConfiguracoes(sheets, spreadsheetId);
-        cicloFolga = calcularCicloFolga(cfg, turnos, hojeStr, progresso);
+        cicloFolga = calcularCicloFolga(cfgGet, turnos, hojeStr, progresso);
       } catch (eCiclo) {
         console.error("[GET] falha ao calcular ciclo de folga:", eCiclo && eCiclo.message);
       }
@@ -1318,20 +1431,35 @@ export default async function handler(req, res) {
       }
 
       if (acao === 'baterPonto') {
+        // Uma leitura so para tudo (batchGet): configuracoes, ponto,
+        // progresso e catalogo. Antes eram dezenas de chamadas em fila
+        // (leituras repetidas + formatacao completa de 3 abas) e a tela
+        // ainda recarregava tudo depois. Agora a resposta ja traz os
+        // dados novos em `dados`, no mesmo formato do GET.
+        const abasPonto = await lerAbas(sheets, spreadsheetId, [
+          `${ABA_CONFIG}!A:D`, "Registro de Ponto!A:Z", "Progresso Diário!A:Z", "Missões!A:Z"
+        ]);
+        const cfgPonto = cfgDeLinhas(abasPonto[`${ABA_CONFIG}!A:D`]);
+        const registroValores = abasPonto["Registro de Ponto!A:Z"] || [];
+        const pParsed = parseSheetRows(registroValores);
+        const colMap = pParsed.colMap;
+        let turnosPonto = objetosDeLinhas(registroValores);
+        let progressoPonto = objetosDeLinhas(abasPonto["Progresso Diário!A:Z"]);
+        const catalogoPonto = objetosDeLinhas(abasPonto["Missões!A:Z"]);
+
         // Bater ponto encerra o modo teste: se voce decidiu trabalhar, o teste acabou.
         try {
-          const cfgAntes = await lerConfiguracoes(sheets, spreadsheetId);
-          const vt = cfgAntes.modoTeste;
+          const vt = cfgPonto.modoTeste;
           if (vt === true || String(vt || '').toUpperCase() === 'TRUE') {
             await salvarConfiguracoes(sheets, spreadsheetId, { modoTeste: 'FALSE' });
+            cfgPonto.modoTeste = 'FALSE';
           }
         } catch (eT) {
           console.error("[baterPonto] falha ao encerrar modo teste:", eT && eT.message);
         }
 
-        const resPonto = await sheets.spreadsheets.values.get({ spreadsheetId, range: "Registro de Ponto!A:Z" });
-        const pParsed = parseSheetRows(resPonto.data.values || []);
-        const colMap = pParsed.colMap;
+        let pontoAtivoResp = data.status === 'ENTRADA';
+        let horaEntradaMsResp = null;
 
         if (data.status === 'ENTRADA') {
           let maxId = 999;
@@ -1340,14 +1468,15 @@ export default async function handler(req, res) {
             if (!isNaN(idVal) && idVal > maxId) maxId = idVal;
           });
           const novoIdTurno = maxId + 1;
-          const nextRow = (resPonto.data.values || []).length + 1;
+          const nextRow = registroValores.length + 1;
+          const horaEntradaStr = data.horaExata || getHoraAtualStr();
 
           let maxColIndex = Math.max(...Object.values(colMap), 0);
           let rowArray = new Array(maxColIndex + 1).fill("");
-          
+
           if (colMap["ID Turno"] !== undefined) rowArray[colMap["ID Turno"]] = novoIdTurno;
           if (colMap["Data"] !== undefined) rowArray[colMap["Data"]] = hojeStr;
-          if (colMap["Hora Entrada"] !== undefined) rowArray[colMap["Hora Entrada"]] = data.horaExata || getHoraAtualStr();
+          if (colMap["Hora Entrada"] !== undefined) rowArray[colMap["Hora Entrada"]] = horaEntradaStr;
           if (colMap["Hora Saída"] !== undefined) rowArray[colMap["Hora Saída"]] = "";
           if (colMap["Tempo Trabalhado"] !== undefined) rowArray[colMap["Tempo Trabalhado"]] = "";
           if (colMap["Créditos"] !== undefined) rowArray[colMap["Créditos"]] = "0s";
@@ -1359,15 +1488,28 @@ export default async function handler(req, res) {
             valueInputOption: 'USER_ENTERED',
             requestBody: { values: [rowArray] }
           });
+          turnosPonto = objetosDeLinhas(registroValores.concat([rowArray]));
+          const [heMs, meMs, seMs] = horaEntradaStr.split(':').map(Number);
+          const [dMs, mMs, yMs] = hojeStr.split('/').map(Number);
+          horaEntradaMsResp = new Date(yMs, mMs - 1, dMs, heMs || 0, meMs || 0, seMs || 0).getTime();
 
-          // Ponto batido: agora sim entram as missoes do dia.
-          try {
-            await sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId);
-          } catch (eSinc) {
-            console.error("[baterPonto ENTRADA] falha ao lancar missoes:", eSinc && eSinc.message);
-          }
+          // Ponto batido: agora sim entram as missoes do dia. Formatar a
+          // linha nova do Registro anda em paralelo com o lancamento.
+          const [sinc] = await Promise.all([
+            sincronizarMissossDoDiaEmSegundoPlano(sheets, spreadsheetId, {
+              cfg: cfgPonto,
+              turnos: turnosPonto,
+              progressoValores: abasPonto["Progresso Diário!A:Z"],
+              missoesValores: abasPonto["Missões!A:Z"]
+            }).catch(eSinc => {
+              console.error("[baterPonto ENTRADA] falha ao lancar missoes:", eSinc && eSinc.message);
+              return null;
+            }),
+            formatarLinhasNovas(sheets, spreadsheetId, "Registro de Ponto", nextRow, nextRow, colMap)
+          ]);
+          if (sinc && sinc.progresso) progressoPonto = sinc.progresso;
         } else if (data.status === 'SAIDA') {
-          const dadosPonto = await getSheetData(sheets, spreadsheetId, "Registro de Ponto!A:Z");
+          const dadosPonto = turnosPonto;
           let linhaTurno = -1;
           for (let i = dadosPonto.length - 1; i >= 0; i--) {
             const t = dadosPonto[i];
@@ -1389,13 +1531,13 @@ export default async function handler(req, res) {
             const horaSaidaStr = data.horaExata || getHoraAtualStr();
             const turnoAlvo = dadosPonto.find(t => t._linha === linhaTurno);
             const horaEntradaStr = turnoAlvo ? (turnoAlvo["Hora Entrada"] || "00:00:00") : "00:00:00";
-            
+
             const [he, me, se] = horaEntradaStr.split(':').map(Number);
             const [hs2, ms2, ss2] = horaSaidaStr.split(':').map(Number);
-            
+
             const totalSegsTrabalho = (hs2 * 3600 + ms2 * 60 + (ss2 || 0)) - (he * 3600 + me * 60 + (se || 0));
             const segsTrabalhoVal = Math.max(0, totalSegsTrabalho);
-            
+
             const horasTrab = String(Math.floor(segsTrabalhoVal / 3600)).padStart(2, '0');
             const minsTrab = String(Math.floor((segsTrabalhoVal % 3600) / 60)).padStart(2, '0');
             const segsTrab = String(segsTrabalhoVal % 60).padStart(2, '0');
@@ -1418,11 +1560,36 @@ export default async function handler(req, res) {
                 requestBody: { valueInputOption: 'USER_ENTERED', data: dataUpdates }
               });
             }
+            // Reflete na resposta o que acabou de gravar, sem reler a aba.
+            if (turnoAlvo) {
+              turnoAlvo["Hora Saída"] = horaSaidaStr;
+              turnoAlvo["Status do Turno"] = "Encerrado";
+              turnoAlvo["Tempo Trabalhado"] = tempoTrabalhadoFormatado;
+            }
           }
+          // Saida so atualiza celulas de uma linha ja formatada: nada a formatar.
         }
 
-        await formatarTabelaCompleta(sheets, spreadsheetId, "Registro de Ponto");
-        return res.status(200).json({ status: "success" });
+        let cicloFolgaResp = null;
+        try {
+          cicloFolgaResp = calcularCicloFolga(cfgPonto, turnosPonto, hojeStr, progressoPonto);
+        } catch (eCiclo) {
+          console.error("[baterPonto] falha ao calcular ciclo de folga:", eCiclo && eCiclo.message);
+        }
+
+        return res.status(200).json({
+          status: "success",
+          dados: {
+            status: "success",
+            missoes: progressoPonto.length > 0 ? progressoPonto : catalogoPonto,
+            catalogo: catalogoPonto,
+            turnos: turnosPonto,
+            pontoAtivo: pontoAtivoResp,
+            horaEntradaMs: horaEntradaMsResp,
+            cicloFolga: cicloFolgaResp,
+            estatisticas: { concluidas: progressoPonto.filter(p => p.status === "Concluído").length }
+          }
+        });
       }
 
       if (acao === 'adicionarMissao') {
