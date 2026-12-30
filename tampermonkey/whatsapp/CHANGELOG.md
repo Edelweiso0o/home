@@ -1,5 +1,18 @@
 # Projeto WhatsApp — histórico
 
+## v1.5.1.2026.12.29 — 2026-12-29
+
+Paleta das bolinhas mais clara no lugar da anterior
+(🩵 🩷 🟡 ⚪ 🩶 🟢 🟣 🟠; vermelho, marrom, preto e azul forte
+saíram), com o exemplo na configuração acompanhando. Calendário
+modelo A escolhido por ele entre três modelos: hora centralizada
+em dois dígitos com divisor embaixo da grade e botões iguais na
+ordem Cancelar, Agora e Aplicar. Modal do tema claro em verde
+suave (`#e7f3ee`) no lugar do branco puro, valendo pro principal,
+histórico, configurações e calendário; tema escuro intacto.
+Testes 58/58 (`testes/teste-v1.5.1.js`), print
+`print-v1.5.1-calendario.png` conferido.
+
 ## v1.5.0.2026.12.29 — 2026-12-29
 
 Botão de configurar (engrenagem) no topo do modal, abrindo painel
