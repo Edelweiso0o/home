@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.5.2.2026.12.29
+// @version      1.5.3.2026.12.29
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com marcação por participante configurável e a citação das respostas (responder) incluída. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -24,11 +24,19 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.5.2';
+  const VERSAO = '1.5.3';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Selecionar todas dentro do cartão de filtros, como primeiro ' +
+      'item e liga/desliga (Desmarcar todas); Limpar da barra e o ' +
+      'texto de dica removidos, barra de cima fora; contador de ' +
+      'selecionadas no rodapé à esquerda; campos De/Até menores ' +
+      'com valor centralizado; botão Selecionar período vira ' +
+      'Filtrar; título do calendário removido; hora do calendário ' +
+      'centralizada, setinhas só no foco.'],
+    ['v1.5.2',
       'Tema claro no cinza do WhatsApp no lugar do verde suave. ' +
       'Filtro de data em cartão próprio, com os campos De/Até em ' +
       'largura fixa do tamanho do texto e respiro antes da lista ' +
@@ -494,34 +502,32 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-escuro .wa-copiar-cfg-opcao{border-color:#2a3942}
 .wa-copiar-escuro .wa-copiar-cfg-opcao:hover{background:#1f2c34}
 .wa-copiar-escuro .wa-copiar-cfg-exemplo{color:#8696a0}
-.wa-copiar-barra{flex:0 0 44px;height:44px;box-sizing:border-box;
-  display:flex;align-items:center;gap:6px;padding:0 12px;
-  border-bottom:1px solid #dfe3e6}
 .wa-copiar-btn{background:transparent;color:#008069;
   border:1px solid #d1d7db;border-radius:7px;padding:4px 10px;
   cursor:pointer;font-size:12px;font-family:inherit;line-height:1.4;
   flex:0 0 auto;white-space:nowrap}
 .wa-copiar-btn:hover{background:rgba(0,168,132,.1)}
-.wa-copiar-dica{flex:1;min-width:0;font-size:11px;color:#667781;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wa-copiar-contador{flex:0 0 128px;width:128px;text-align:right;
+.wa-copiar-contador{flex:0 0 128px;width:128px;text-align:left;
   font-size:12px;color:#667781;white-space:nowrap;overflow:hidden}
+.wa-copiar-todas{flex:0 0 140px;width:140px;height:32px;text-align:center;
+  padding:0}
+.wa-copiar-quebra{flex:0 0 100%;height:0}
 .wa-copiar-filtro{flex:0 0 auto;box-sizing:border-box;
   display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;
   margin:10px 12px 0;background:#e9edef;border:1px solid #dfe3e6;
   border-radius:10px}
 .wa-copiar-campo{flex:0 0 auto;display:flex;align-items:center;gap:6px;
   font-size:12px;color:#667781;white-space:nowrap}
-.wa-copiar-campo input{flex:0 0 142px;width:142px;height:32px;box-sizing:border-box;
+.wa-copiar-campo input{flex:0 0 124px;width:124px;height:32px;box-sizing:border-box;
   border:1px solid #8696a0;border-radius:8px;background:#fff;color:#111b21;
-  font-family:inherit;font-size:12px;padding:0 8px;color-scheme:light;
+  font-family:inherit;font-size:12px;padding:0 4px;text-align:center;color-scheme:light;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.08);outline:none}
 .wa-copiar-campo input:focus{border-color:#00a884;
   box-shadow:0 0 0 3px rgba(0,168,132,.25)}
 .wa-copiar-campo input::-webkit-calendar-picker-indicator{
   opacity:.65;cursor:pointer}
 .wa-copiar-campo input::-webkit-calendar-picker-indicator:hover{opacity:1}
-.wa-copiar-periodo{flex:0 0 132px;width:132px;height:32px;text-align:center;
+.wa-copiar-periodo{flex:0 0 76px;width:76px;height:32px;text-align:center;
   padding:0;margin-left:auto}
 .wa-copiar-limpar-filtro{flex:0 0 64px;width:64px;height:32px;
   text-align:center;padding:0}
@@ -593,7 +599,6 @@ body.dark #${ID}-btn{color:#aebac1}
   box-sizing:border-box;display:none;flex-direction:column;gap:8px;
   background:#f0f2f5;border:2px solid #00a884;border-radius:12px;
   box-shadow:0 18px 48px rgba(0,0,0,.55);padding:12px}
-.wa-copiar-cal-titulo{font-size:13px;font-weight:700}
 .wa-copiar-cal-mes{display:flex;align-items:center;gap:6px}
 .wa-copiar-cal-mes span{flex:1;text-align:center;font-weight:700;
   font-size:13px}
@@ -619,6 +624,10 @@ body.dark #${ID}-btn{color:#aebac1}
   border:1px solid #8696a0;border-radius:8px;background:#fff;
   color:#111b21;font-family:inherit;font-size:13px;text-align:center;
   outline:none}
+.wa-copiar-cal-hora input::-webkit-inner-spin-button,
+.wa-copiar-cal-hora input::-webkit-outer-spin-button{opacity:0}
+.wa-copiar-cal-hora input:focus::-webkit-inner-spin-button,
+.wa-copiar-cal-hora input:focus::-webkit-outer-spin-button{opacity:1}
 .wa-copiar-cal-hora input:focus{border-color:#00a884;
   box-shadow:0 0 0 3px rgba(0,168,132,.25)}
 .wa-copiar-cal-botoes{display:flex;gap:8px}
@@ -638,7 +647,7 @@ body.dark #${ID}-btn{color:#aebac1}
 /* tema escuro do WhatsApp */
 #${ID}-fundo.wa-copiar-escuro,#${ID}-hist-fundo.wa-copiar-escuro,#${ID}-cfg-fundo.wa-copiar-escuro{color:#e9edef}
 .wa-copiar-escuro .wa-copiar-modal{background:#111b21;border-color:#2a3942}
-.wa-copiar-escuro .wa-copiar-topo,.wa-copiar-escuro .wa-copiar-barra,
+.wa-copiar-escuro .wa-copiar-topo,
 .wa-copiar-escuro .wa-copiar-filtro,
 .wa-copiar-escuro .wa-copiar-rodape{border-color:#222d34}
 .wa-copiar-escuro .wa-copiar-campo{color:#8696a0}
@@ -648,7 +657,7 @@ body.dark #${ID}-btn{color:#aebac1}
   box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
 .wa-copiar-escuro .wa-copiar-campo input:focus{border-color:#00a884;
   box-shadow:0 0 0 3px rgba(0,168,132,.3)}
-.wa-copiar-escuro .wa-copiar-sub,.wa-copiar-escuro .wa-copiar-dica,
+.wa-copiar-escuro .wa-copiar-sub,
 .wa-copiar-escuro .wa-copiar-contador,.wa-copiar-escuro .wa-copiar-hora,
 .wa-copiar-escuro .wa-copiar-vazio{color:#8696a0}
 .wa-copiar-escuro .wa-copiar-versao{color:#8696a0;border-color:#2a3942}
@@ -756,23 +765,13 @@ body.dark #${ID}-btn{color:#aebac1}
     topo.appendChild(btnVersao);
     topo.appendChild(btnFechar);
 
-    const barra = el('div', 'wa-copiar-barra');
-    const btnTodas = el('button', 'wa-copiar-btn', 'Selecionar todas');
-    btnTodas.type = 'button';
-    btnTodas.addEventListener('click', selecionarTodas);
-    const btnLimpar = el('button', 'wa-copiar-btn', 'Limpar');
-    btnLimpar.type = 'button';
-    btnLimpar.addEventListener('click', limparSelecao);
-    const dica = el('div', 'wa-copiar-dica');
-    dica.id = ID + '-dica';
-    const contador = el('div', 'wa-copiar-contador');
-    contador.id = ID + '-contador';
-    barra.appendChild(btnTodas);
-    barra.appendChild(btnLimpar);
-    barra.appendChild(dica);
-    barra.appendChild(contador);
-
     const filtro = el('div', 'wa-copiar-filtro');
+    const btnTodas = el('button',
+      'wa-copiar-btn wa-copiar-todas', 'Selecionar todas');
+    btnTodas.type = 'button';
+    btnTodas.id = ID + '-todas';
+    btnTodas.addEventListener('click', alternarTodas);
+    filtro.appendChild(btnTodas);
     function campoPeriodo(rotulo, id) {
       const campo = el('label', 'wa-copiar-campo');
       campo.appendChild(el('span', '', rotulo));
@@ -782,7 +781,7 @@ body.dark #${ID}-btn{color:#aebac1}
       entrada.id = id;
       entrada.title = 'Escolher data e hora';
       entrada.addEventListener('click', function () {
-        abrirCalendario(id, rotulo);
+        abrirCalendario(id);
       });
       entrada.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') selecionarPeriodo();
@@ -792,8 +791,9 @@ body.dark #${ID}-btn{color:#aebac1}
     }
     filtro.appendChild(campoPeriodo('De', ID + '-de'));
     filtro.appendChild(campoPeriodo('Até', ID + '-ate'));
+    filtro.appendChild(el('div', 'wa-copiar-quebra'));
     const btnPeriodo = el('button',
-      'wa-copiar-btn wa-copiar-periodo', 'Selecionar período');
+      'wa-copiar-btn wa-copiar-periodo', 'Filtrar');
     btnPeriodo.type = 'button';
     btnPeriodo.addEventListener('click', selecionarPeriodo);
     filtro.appendChild(btnPeriodo);
@@ -818,12 +818,14 @@ body.dark #${ID}-btn{color:#aebac1}
     btnCopiar.id = ID + '-copiar';
     btnCopiar.innerHTML = SVG_COPIAR + '<span>Copiar</span>';
     btnCopiar.addEventListener('click', copiarSelecionadas);
+    const contador = el('div', 'wa-copiar-contador');
+    contador.id = ID + '-contador';
+    rodape.appendChild(contador);
     rodape.appendChild(status);
     rodape.appendChild(btnCancelar);
     rodape.appendChild(btnCopiar);
 
     modal.appendChild(topo);
-    modal.appendChild(barra);
     modal.appendChild(filtro);
     modal.appendChild(lista);
     modal.appendChild(rodape);
@@ -1079,9 +1081,6 @@ body.dark #${ID}-btn{color:#aebac1}
   function montarCalendario() {
     const painel = el('div', 'wa-copiar-cal');
     painel.id = ID + '-cal';
-    const titulo = el('div', 'wa-copiar-cal-titulo');
-    titulo.id = ID + '-cal-titulo';
-    painel.appendChild(titulo);
     const mes = el('div', 'wa-copiar-cal-mes');
     const anterior = el('button', 'wa-copiar-cal-nav', '‹');
     anterior.type = 'button';
@@ -1154,7 +1153,7 @@ body.dark #${ID}-btn{color:#aebac1}
     return !!painel && painel.style.display === 'flex';
   }
 
-  function abrirCalendario(id, rotulo) {
+  function abrirCalendario(id) {
     const campo = document.getElementById(id);
     const base = campo.dataset.valor
       ? new Date(campo.dataset.valor) : new Date();
@@ -1164,8 +1163,6 @@ body.dark #${ID}-btn{color:#aebac1}
       mes: base.getMonth(),
       dia: base.getDate(),
     };
-    document.getElementById(ID + '-cal-titulo').textContent =
-      rotulo + ' — escolher data e hora';
     document.getElementById(ID + '-cal-hora').value =
       String(base.getHours()).padStart(2, '0');
     document.getElementById(ID + '-cal-minuto').value =
@@ -1308,19 +1305,26 @@ body.dark #${ID}-btn{color:#aebac1}
     document.getElementById(ID + '-status').textContent = '';
   }
 
-  function selecionarTodas() {
-    ancora = caixas.length ? 0 : null;
-    intervaloFechado = true;
-    caixas.forEach(function (c) {
-      c.checked = c.closest('.wa-copiar-item').style.display !== 'none';
+  // Liga/desliga: marca todas as visíveis; se já estão todas
+  // marcadas, desmarca tudo.
+  function alternarTodas() {
+    const visiveis = caixas.filter(function (c) {
+      return c.closest('.wa-copiar-item').style.display !== 'none';
     });
-    atualizarSelecao();
-  }
-
-  function limparSelecao() {
-    ancora = null;
-    intervaloFechado = false;
-    caixas.forEach(function (c) { c.checked = false; });
+    const todasMarcadas = visiveis.length > 0 &&
+      visiveis.every(function (c) { return c.checked; });
+    if (todasMarcadas) {
+      ancora = null;
+      intervaloFechado = false;
+      caixas.forEach(function (c) { c.checked = false; });
+    } else {
+      ancora = caixas.length ? 0 : null;
+      intervaloFechado = true;
+      caixas.forEach(function (c) {
+        c.checked =
+          c.closest('.wa-copiar-item').style.display !== 'none';
+      });
+    }
     atualizarSelecao();
   }
 
@@ -1332,12 +1336,13 @@ body.dark #${ID}-btn{color:#aebac1}
     });
     document.getElementById(ID + '-contador').textContent =
       n === 1 ? '1 selecionada' : n + ' selecionadas';
-    document.getElementById(ID + '-dica').textContent =
-      ancora === null
-        ? 'Clique onde a cópia começa.'
-        : (!intervaloFechado
-          ? 'Agora clique onde a cópia termina.'
-          : 'Desmarque o que não quiser copiar.');
+    const visiveis = caixas.filter(function (c) {
+      return c.closest('.wa-copiar-item').style.display !== 'none';
+    });
+    document.getElementById(ID + '-todas').textContent =
+      visiveis.length > 0 &&
+        visiveis.every(function (c) { return c.checked; })
+        ? 'Desmarcar todas' : 'Selecionar todas';
     const btn = document.getElementById(ID + '-copiar');
     if (!btn.classList.contains('copiando')) btn.disabled = n === 0;
   }

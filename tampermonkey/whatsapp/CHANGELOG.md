@@ -1,5 +1,19 @@
 # Projeto WhatsApp — histórico
 
+## v1.5.3.2026.12.29 — 2026-12-29
+
+Rodada de layout pedida por ele, item a item: Selecionar todas
+dentro do cartão de filtros como primeiro item e liga/desliga
+(vira Desmarcar todas, largura fixa); Limpar da barra removido;
+contador de selecionadas no rodapé à esquerda, na diagonal dos
+botões; campos De/Até menores (124px) com valor centralizado;
+botão Selecionar período vira Filtrar; texto de dica e a barra
+de cima removidos; título do calendário removido nos dois
+campos; hora do calendário centralizada com as setinhas do campo
+numérico aparecendo só no foco. Cartão de filtros em duas linhas.
+Testes 57/57 (`testes/teste-v1.5.3.js`), print `print-v1.5.3.png`
+conferido.
+
 ## v1.5.2.2026.12.29 — 2026-12-29
 
 Ele testou o verde suave e achou muito ruim: tema claro agora no
