@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.5.4.2026.12.29
+// @version      1.5.5.2026.12.29
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com marcação por participante configurável e a citação das respostas (responder) incluída. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -24,15 +24,18 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.5.4';
+  const VERSAO = '1.5.5';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
-    ['v' + VERSAO,
+    ['v' + VERSAO, '29/12/2026 23:55',
+      'Controles do cartão de filtros distribuídos pela largura ' +
+      'toda, sem buraco antes do Filtrar.'],
+    ['v1.5.4', '29/12/2026 23:52',
       'Cartão de filtros numa linha só: Selecionar todas, De, Até, ' +
       'Filtrar e Limpar lado a lado, controles encolhidos pra ' +
       'caber sem quebrar.'],
-    ['v1.5.3',
+    ['v1.5.3', '29/12/2026 23:42',
       'Selecionar todas dentro do cartão de filtros, como primeiro ' +
       'item e liga/desliga (Desmarcar todas); Limpar da barra e o ' +
       'texto de dica removidos, barra de cima fora; contador de ' +
@@ -40,44 +43,44 @@
       'com valor centralizado; botão Selecionar período vira ' +
       'Filtrar; título do calendário removido; hora do calendário ' +
       'centralizada, setinhas só no foco.'],
-    ['v1.5.2',
+    ['v1.5.2', '29/12/2026 23:23',
       'Tema claro no cinza do WhatsApp no lugar do verde suave. ' +
       'Filtro de data em cartão próprio, com os campos De/Até em ' +
       'largura fixa do tamanho do texto e respiro antes da lista ' +
       'de mensagens.'],
-    ['v1.5.1',
+    ['v1.5.1', '29/12/2026 22:35',
       'Paleta das bolinhas mais clara (🩵 🩷 🟡 ⚪ 🩶 🟢 🟣 🟠), ' +
       'calendário com a hora centralizada em dois dígitos e ' +
       'botões iguais na ordem Cancelar, Agora e Aplicar, e o ' +
       'modal do tema claro em verde suave no lugar do branco.'],
-    ['v1.5.0',
+    ['v1.5.0', '29/12/2026 22:07',
       'Botão de configurar no modal: estilo de marcação dos ' +
       'participantes na cópia — bolinhas (padrão), negrito no ' +
       'nome, maiúsculas ou sem marcação — com a escolha guardada. ' +
       'E o filtro de data agora esconde da lista o que está fora ' +
       'do período, com botão Limpar no filtro pra voltar a ver ' +
       'todas as mensagens carregadas.'],
-    ['v1.4.0',
+    ['v1.4.0', '26/12/2026 01:38',
       'Botão de colar removido da barra de mensagem, a pedido. ' +
       'Fica só o botão de copiar no topo da conversa e o modal.'],
-    ['v1.3.1',
+    ['v1.3.1', '26/12/2026 01:31',
       'Correção da colagem: texto de várias linhas colava tudo ' +
       'numa linha só, sem quebra. Agora cola linha por linha, ' +
       'com a quebra entre elas do jeito que o editor do WhatsApp ' +
       'entende.'],
-    ['v1.3.0',
+    ['v1.3.0', '26/12/2026 01:29',
       'Botão de colar do jeito que o WhatsApp deixa: ele bloqueia ' +
       'a leitura da área de transferência na página, então o ' +
       'script guarda a cópia feita pelo modal e o botão cola esse ' +
       'texto guardado, no cursor e sem enviar. Texto copiado de ' +
       'fora continua no Ctrl+V.'],
-    ['v1.2.1',
+    ['v1.2.1', '26/12/2026 01:22',
       'Correção do botão de colar: a leitura da área de ' +
       'transferência passa a ser feita pela janela da página ' +
       '(unsafeWindow), porque na caixa isolada do Tampermonkey ' +
       'o Chrome negava mesmo com a permissão liberada. O aviso ' +
       'de erro agora mostra o nome do erro pra diagnóstico.'],
-    ['v1.2.0',
+    ['v1.2.0', '26/12/2026 00:58',
       'Rodapé do modal volta ao modo original: [Cancelar] ' +
       '[Copiar], e o Copiar fecha o modal ao terminar. Botão de ' +
       'colar entra dentro da div da mensagem, depois do bloco ' +
@@ -85,7 +88,7 @@
       'próprio, em painel destacado com o resto do modal ' +
       'ofuscado, no lugar do calendário do navegador que abria ' +
       'por cima dos dados sem se diferenciar.'],
-    ['v1.1.4',
+    ['v1.1.4', '25/12/2026 23:59',
       'Versão mostrada no modal volta ao padrão dos outros ' +
       'projetos, só o número (v1.1.4): a data fica só no ' +
       '@version do script, sem misturar as duas. Botão de ' +
@@ -95,26 +98,26 @@
       'hora do filtro com borda mais marcada e foco verde, ' +
       'faixa do filtro com fundo próprio e fundo do modal ' +
       'ofuscado (blur) atrás dele.'],
-    ['v1.1.3',
+    ['v1.1.3', '25/12/2026 23:37',
       'Projeto muda de pasta no GitHub: sai de whatsapp/ e vai ' +
       'pra tampermonkey/whatsapp/, dentro da pasta nova que vai ' +
       'guardar este e outros scripts. Os links mudam junto, então ' +
       'esta versão pede importar a casca uma vez pelo link novo; ' +
       'depois a atualização automática segue pelo caminho novo. ' +
       'Sem mudança de comportamento.'],
-    ['v1.1.2',
+    ['v1.1.2', '25/12/2026 23:30',
       'Nome da casca no Tampermonkey vira "WhatsApp copiar ' +
       'mensagens", sem o require, e a versão passa a seguir o ' +
       'padrão versão.data (1.1.2.2026.12.25) nos dois arquivos. ' +
       'Sem mudança de comportamento.'],
-    ['v1.1.1',
+    ['v1.1.1', '25/12/2026 23:23',
       'Arquivos renomeados com hífen no GitHub ' +
       '(WhatsApp-Copiar-Mensagens.user.js e ' +
       'WhatsApp-Copiar-Mensagens-Require.user.js), sem mudança de ' +
       'comportamento. Como os nomes antigos foram apagados, esta ' +
       'versão pede reimportar a casca uma vez; depois disso a ' +
       'atualização automática segue normal pelos nomes novos.'],
-    ['v1.1.0',
+    ['v1.1.0', '25/12/2026 22:52',
       'Filtro de data e hora no modal: campos De/Até já preenchidos ' +
       'com a primeira e a última mensagem carregadas, e o botão ' +
       'Selecionar período marca automaticamente só as mensagens ' +
@@ -125,7 +128,7 @@
       'na barra de mensagem: cola no cursor, sem apagar o que já ' +
       'foi digitado e sem enviar. E os botões aparecem quase na ' +
       'hora quando a conversa abre ou troca, sem a espera de antes.'],
-    ['v1.0.0',
+    ['v1.0.0', '25/12/2026 22:28',
       'Primeira versão. Botão de copiar no topo da conversa aberta ' +
       'abre um modal com as mensagens já carregadas (sem rolar pra ' +
       'carregar antigas), checkbox em cada uma: clica onde começa, ' +
@@ -513,15 +516,15 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-btn:hover{background:rgba(0,168,132,.1)}
 .wa-copiar-contador{flex:0 0 128px;width:128px;text-align:left;
   font-size:12px;color:#667781;white-space:nowrap;overflow:hidden}
-.wa-copiar-todas{flex:0 0 124px;width:124px;height:32px;text-align:center;
+.wa-copiar-todas{flex:0 0 132px;width:132px;height:32px;text-align:center;
   padding:0}
 .wa-copiar-filtro{flex:0 0 auto;box-sizing:border-box;
-  display:flex;align-items:center;flex-wrap:nowrap;gap:6px;padding:10px;
+  display:flex;align-items:center;flex-wrap:nowrap;gap:8px;padding:10px 12px;
   margin:10px 12px 0;background:#e9edef;border:1px solid #dfe3e6;
   border-radius:10px}
 .wa-copiar-campo{flex:0 0 auto;display:flex;align-items:center;gap:6px;
   font-size:12px;color:#667781;white-space:nowrap}
-.wa-copiar-campo input{flex:0 0 112px;width:112px;height:32px;box-sizing:border-box;
+.wa-copiar-campo input{flex:0 0 118px;width:118px;height:32px;box-sizing:border-box;
   border:1px solid #8696a0;border-radius:8px;background:#fff;color:#111b21;
   font-family:inherit;font-size:12px;padding:0 4px;text-align:center;color-scheme:light;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.08);outline:none}
@@ -530,9 +533,9 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-campo input::-webkit-calendar-picker-indicator{
   opacity:.65;cursor:pointer}
 .wa-copiar-campo input::-webkit-calendar-picker-indicator:hover{opacity:1}
-.wa-copiar-periodo{flex:0 0 68px;width:68px;height:32px;text-align:center;
-  padding:0;margin-left:auto}
-.wa-copiar-limpar-filtro{flex:0 0 58px;width:58px;height:32px;
+.wa-copiar-periodo{flex:0 0 72px;width:72px;height:32px;text-align:center;
+  padding:0}
+.wa-copiar-limpar-filtro{flex:0 0 62px;width:62px;height:32px;
   text-align:center;padding:0}
 .wa-copiar-lista{flex:1;min-height:0;overflow-y:auto;padding:10px 0 6px;
   scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.25) transparent}
@@ -590,7 +593,8 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-hist-corpo::-webkit-scrollbar{width:0;height:0;display:none}
 .wa-copiar-hist-item{margin-bottom:12px}
 .wa-copiar-hist-versao{font-weight:700;font-size:12px;color:#008069;
-  margin-bottom:2px}
+  white-space:nowrap;margin-bottom:2px}
+.wa-copiar-hist-data{font-weight:400;font-size:11px;color:#8696a0}
 .wa-copiar-hist-texto{font-size:12px;line-height:1.5;color:#3b4a54}
 
 .wa-copiar-campo input{cursor:pointer}
@@ -858,8 +862,11 @@ body.dark #${ID}-btn{color:#aebac1}
     const histCorpo = el('div', 'wa-copiar-hist-corpo');
     HISTORICO.forEach(function (item) {
       const bloco = el('div', 'wa-copiar-hist-item');
-      bloco.appendChild(el('div', 'wa-copiar-hist-versao', item[0]));
-      bloco.appendChild(el('div', 'wa-copiar-hist-texto', item[1]));
+      const cabeca = el('div', 'wa-copiar-hist-versao', item[0]);
+      cabeca.appendChild(
+        el('span', 'wa-copiar-hist-data', ' — ' + item[1]));
+      bloco.appendChild(cabeca);
+      bloco.appendChild(el('div', 'wa-copiar-hist-texto', item[2]));
       histCorpo.appendChild(bloco);
     });
     const histRodape = el('div', 'wa-copiar-rodape');

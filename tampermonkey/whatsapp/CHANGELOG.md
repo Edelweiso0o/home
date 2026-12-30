@@ -1,6 +1,19 @@
 # Projeto WhatsApp — histórico
 
-## v1.5.4.2026.12.29 — 2026-12-29
+## v1.5.5.2026.12.29 — 2026-12-29 23:55
+
+Controles do cartão de filtros distribuídos pela largura toda:
+sai o empurrão que concentrava o espaço livre antes do Filtrar e
+os controles voltam a crescer um pouco (selecionar 132px, campos
+118px, Filtrar 72px, Limpar 62px, vãos de 8px). Teste confere
+uma linha só e vãos entre itens entre 6 e 16px. E o padrão de
+data e hora nas versões aplicado aqui também: histórico do
+modal e títulos deste changelog com a data e hora reais de cada
+versão, desde a v1.0.0, pelos horários dos commits no GitHub.
+Testes 58/58
+(`testes/teste-v1.5.5.js`), print `print-v1.5.5.png` conferido.
+
+## v1.5.4.2026.12.29 — 2026-12-29 23:52
 
 Correção do cartão de filtros: uma linha só, com Selecionar
 todas, De, Até, Filtrar e Limpar lado a lado — a v1.5.3 tinha
@@ -15,7 +28,7 @@ voltam. Testes 58/58 (`testes/teste-v1.5.4.js`), prints
 `print-v1.5.4.png`, `print-v1.5.4-calendario.png` e
 `print-v1.5.4-hora-foco.png` conferidos.
 
-## v1.5.3.2026.12.29 — 2026-12-29
+## v1.5.3.2026.12.29 — 2026-12-29 23:42
 
 Rodada de layout pedida por ele, item a item: Selecionar todas
 dentro do cartão de filtros como primeiro item e liga/desliga
@@ -29,7 +42,7 @@ numérico aparecendo só no foco. Cartão de filtros em duas linhas.
 Testes 57/57 (`testes/teste-v1.5.3.js`), print `print-v1.5.3.png`
 conferido.
 
-## v1.5.2.2026.12.29 — 2026-12-29
+## v1.5.2.2026.12.29 — 2026-12-29 23:23
 
 Ele testou o verde suave e achou muito ruim: tema claro agora no
 cinza do WhatsApp (`#f0f2f5`, modelo A dos tons). Layout do modal
@@ -40,7 +53,7 @@ esticados, e respiro entre o cartão do filtro e a lista.
 Testes 58/58 (`testes/teste-v1.5.2.js`), print `print-v1.5.2.png`
 conferido.
 
-## v1.5.1.2026.12.29 — 2026-12-29
+## v1.5.1.2026.12.29 — 2026-12-29 22:35
 
 Paleta das bolinhas mais clara no lugar da anterior
 (🩵 🩷 🟡 ⚪ 🩶 🟢 🟣 🟠; vermelho, marrom, preto e azul forte
@@ -53,7 +66,7 @@ histórico, configurações e calendário; tema escuro intacto.
 Testes 58/58 (`testes/teste-v1.5.1.js`), print
 `print-v1.5.1-calendario.png` conferido.
 
-## v1.5.0.2026.12.29 — 2026-12-29
+## v1.5.0.2026.12.29 — 2026-12-29 22:07
 
 Botão de configurar (engrenagem) no topo do modal, abrindo painel
 de configurações com o estilo de marcação dos participantes na
@@ -68,7 +81,7 @@ intervalo respeitam o que está visível. Testes 56/56
 (`testes/teste-v1.5.0.js`), prints `print-v1.5.0.png` e
 `print-v1.5.0-config.png` conferidos.
 
-## v1.4.0.2026.12.26 — 2026-12-26
+## v1.4.0.2026.12.26 — 2026-12-26 01:38
 
 Botão de colar removido da barra de mensagem, a pedido dele.
 Saem junto o texto guardado (`GM_setValue`/`GM_getValue` e os
@@ -77,7 +90,7 @@ código morto. Fica só o botão de copiar no topo da conversa e o
 modal. Testes 47/47 (`testes/teste-v1.4.0.js`), incluindo
 conferir que não há botão de colar na barra.
 
-## v1.3.1.2026.12.26 — 2026-12-26
+## v1.3.1.2026.12.26 — 2026-12-26 01:31
 
 Correção da colagem: no teste real dele, texto de duas linhas
 colou numa linha só, sem quebra — o editor do WhatsApp junta tudo
@@ -87,7 +100,7 @@ linha por linha, com `insertLineBreak` (reserva
 conferindo a quebra no campo. Testes 53/53
 (`testes/teste-v1.3.1.js`).
 
-## v1.3.0.2026.12.26 — 2026-12-26
+## v1.3.0.2026.12.26 — 2026-12-26 01:29
 
 Botão de colar refeito pro que o WhatsApp Web permite: o console
 mostrou "Permissions policy violation: The Clipboard API has been
@@ -99,7 +112,7 @@ copiado de fora continua no Ctrl+V. Sem nada guardado, o aviso
 explica isso. `@grant unsafeWindow` sai, entram `GM_setValue` e
 `GM_getValue`. Testes 52/52 (`testes/teste-v1.3.0.js`).
 
-## v1.2.1.2026.12.26 — 2026-12-26
+## v1.2.1.2026.12.26 — 2026-12-26 01:22
 
 Correção do botão de colar: a leitura da área de transferência
 passa a ser feita pela janela da página (`unsafeWindow`, novo
@@ -109,7 +122,7 @@ WhatsApp Web — o Edelweis liberou e continuou o aviso. O campo é
 focado antes da leitura e o aviso de erro agora mostra o nome do
 erro pra diagnóstico. Testes 52/52 (`testes/teste-v1.2.1.js`).
 
-## v1.2.0.2026.12.26 — 2026-12-26
+## v1.2.0.2026.12.26 — 2026-12-26 00:58
 
 Rodapé do modal volta ao modo original: [Cancelar] [Copiar], e o
 Copiar fecha o modal ao terminar (erro mantém aberto com aviso).
@@ -125,7 +138,7 @@ calendário do navegador, que abria por cima dos dados sem se
 diferenciar. Campos mostram dd/mm/aaaa hh:mm. Testes 51/51
 (`testes/teste-v1.2.0.js`).
 
-## v1.1.4.2026.12.25 — 2026-12-25
+## v1.1.4.2026.12.25 — 2026-12-25 23:59
 
 Versão mostrada no modal volta ao padrão dos outros projetos,
 só o número (`v1.1.4`), e o rótulo volta à largura de antes.
@@ -142,7 +155,7 @@ faixa do filtro com fundo próprio e fundo do modal ofuscado
 (blur atrás do modal). Testes 47/47
 (`testes/teste-v1.1.4.js`).
 
-## v1.1.3.2026.12.25 — 2026-12-25
+## v1.1.3.2026.12.25 — 2026-12-25 23:37
 
 Projeto muda de pasta no GitHub: sai de `whatsapp/` e vai pra
 `tampermonkey/whatsapp/`, dentro da pasta `tampermonkey/` criada
@@ -153,7 +166,7 @@ automática segue pelo caminho novo. Pasta antiga apagada.
 Sem mudança de comportamento. Testes 45/45
 (`testes/teste-v1.1.3.js`).
 
-## v1.1.2.2026.12.25 — 2026-12-25
+## v1.1.2.2026.12.25 — 2026-12-25 23:30
 
 Nome da casca no Tampermonkey vira `WhatsApp copiar mensagens`
 (sem o require; o `@name` do núcleo não muda, pois não aparece).
@@ -165,7 +178,7 @@ entrada nova no Tampermonkey; a entrada antiga
 ("WhatsApp — Copiar mensagens — require") deve ser apagada pra não
 duplicar. Testes 45/45 (`testes/teste-v1.1.2.js`).
 
-## v1.1.1 — 2026-12-25
+## v1.1.1 — 2026-12-25 23:23
 
 Arquivos renomeados com hífen no GitHub, a pedido do Edelweis:
 `WhatsApp-Copiar-Mensagens.user.js` (núcleo) e
@@ -176,7 +189,7 @@ uma vez pelo nome novo; depois disso a atualização automática
 (`@updateURL`/`@downloadURL` e `@require`) segue normal pelos nomes
 com hífen. Testes 43/43 (`testes/teste-v1.1.1.js`).
 
-## v1.1.0 — 2026-12-25
+## v1.1.0 — 2026-12-25 22:52
 
 Rodada de melhorias pedida pelo Edelweis depois de confirmar a
 v1.0.0 funcionando no WhatsApp real (require incluído):
@@ -212,7 +225,7 @@ medidos e temas claro/escuro. Prints em `testes/print-v1.1.0.png`
 e `testes/print-v1.1.0-claro.png`. Teste no WhatsApp real pendente
 com o Edelweis.
 
-## v1.0.0 — 2026-12-25
+## v1.0.0 — 2026-12-25 22:28
 
 Primeira versão. Dois arquivos, como nos outros projetos: núcleo
 (`WhatsApp_Copiar_Mensagens.user.js`) e casca
