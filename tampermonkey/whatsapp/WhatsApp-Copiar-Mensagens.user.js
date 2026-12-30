@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.5.5.2026.12.29
+// @version      1.5.6.2026.12.30
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com marcação por participante configurável e a citação das respostas (responder) incluída. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -24,11 +24,15 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.5.5';
+  const VERSAO = '1.5.6';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
-    ['v' + VERSAO, '29/12/2026 23:55',
+    ['v' + VERSAO, '30/12/2026 00:00',
+      'Bolinhas só com círculo de verdade: os corações da paleta ' +
+      'clara (🩵 🩷 🩶) saem e a paleta fica 🟢 🟣 🔵 🟠 🟡 ⚪ ' +
+      '🔴 🟤.'],
+    ['v1.5.5', '29/12/2026 23:55',
       'Controles do cartão de filtros distribuídos pela largura ' +
       'toda, sem buraco antes do Filtrar.'],
     ['v1.5.4', '29/12/2026 23:52',
@@ -404,7 +408,7 @@
     }
   }
 
-  const BOLINHAS = ['🩵', '🩷', '🟡', '⚪', '🩶', '🟢', '🟣', '🟠'];
+  const BOLINHAS = ['🟢', '🟣', '🔵', '🟠', '🟡', '⚪', '🔴', '🟤'];
 
   // Estilo de marcação dos participantes na cópia, guardado no
   // script: bolinhas (padrão), negrito, maiusculas ou nenhuma.
@@ -898,7 +902,7 @@ body.dark #${ID}-btn{color:#aebac1}
     const cfgCorpo = el('div', 'wa-copiar-cfg-corpo');
     cfgCorpo.appendChild(el('div', 'wa-copiar-cfg-rotulo',
       'Marcação dos participantes na cópia'));
-    [['bolinhas', 'Bolinhas', '🩵 [22:03] Você: consigo sim'],
+    [['bolinhas', 'Bolinhas', '🟢 [22:03] Você: consigo sim'],
      ['negrito', 'Negrito', '[22:03] *Você*: consigo sim'],
      ['maiusculas', 'Maiúsculas', '[22:03] VOCÊ: consigo sim'],
      ['nenhuma', 'Sem marcação', '[22:03] Você: consigo sim']]

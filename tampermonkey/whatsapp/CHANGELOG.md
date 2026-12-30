@@ -1,5 +1,12 @@
 # Projeto WhatsApp — histórico
 
+## v1.5.6.2026.12.30 — 2026-12-30 00:00
+
+Bolinhas só com círculo de verdade: ele reparou que a paleta
+clara tinha corações (🩵 🩷 🩶) e pediu pra trocar. Paleta nova
+🟢 🟣 🔵 🟠 🟡 ⚪ 🔴 🟤, exemplo da configuração junto.
+Testes 58/58 (`testes/teste-v1.5.6.js`).
+
 ## v1.5.5.2026.12.29 — 2026-12-29 23:55
 
 Controles do cartão de filtros distribuídos pela largura toda:
