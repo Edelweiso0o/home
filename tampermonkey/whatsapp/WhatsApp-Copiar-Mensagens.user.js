@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.5.1.2026.12.29
+// @version      1.5.2.2026.12.29
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com marcação por participante configurável e a citação das respostas (responder) incluída. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -24,11 +24,16 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.5.1';
+  const VERSAO = '1.5.2';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Tema claro no cinza do WhatsApp no lugar do verde suave. ' +
+      'Filtro de data em cartão próprio, com os campos De/Até em ' +
+      'largura fixa do tamanho do texto e respiro antes da lista ' +
+      'de mensagens.'],
+    ['v1.5.1',
       'Paleta das bolinhas mais clara (🩵 🩷 🟡 ⚪ 🩶 🟢 🟣 🟠), ' +
       'calendário com a hora centralizada em dois dígitos e ' +
       'botões iguais na ordem Cancelar, Agora e Aplicar, e o ' +
@@ -442,13 +447,13 @@ body.dark #${ID}-btn{color:#aebac1}
 #${ID}-hist-fundo,#${ID}-cfg-fundo{z-index:2147483001}
 .wa-copiar-modal{position:relative;width:min(640px,calc(100vw - 24px));
   height:min(640px,calc(100vh - 24px));display:flex;flex-direction:column;
-  background:#e7f3ee;border:1px solid #c8ddd2;border-radius:12px;
+  background:#f0f2f5;border:1px solid #d1d7db;border-radius:12px;
   box-shadow:0 18px 48px rgba(0,0,0,.45);overflow:hidden;box-sizing:border-box}
 .wa-copiar-hist{width:min(420px,calc(100vw - 24px));
   height:min(480px,calc(100vh - 24px))}
 .wa-copiar-topo{flex:0 0 52px;height:52px;box-sizing:border-box;
   display:flex;align-items:center;gap:8px;padding:0 12px;
-  border-bottom:1px solid #d3e4da}
+  border-bottom:1px solid #dfe3e6}
 .wa-copiar-titulos{flex:1;min-width:0}
 .wa-copiar-titulo{font-size:14px;font-weight:700;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;line-height:1.25}
@@ -491,7 +496,7 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-escuro .wa-copiar-cfg-exemplo{color:#8696a0}
 .wa-copiar-barra{flex:0 0 44px;height:44px;box-sizing:border-box;
   display:flex;align-items:center;gap:6px;padding:0 12px;
-  border-bottom:1px solid #d3e4da}
+  border-bottom:1px solid #dfe3e6}
 .wa-copiar-btn{background:transparent;color:#008069;
   border:1px solid #d1d7db;border-radius:7px;padding:4px 10px;
   cursor:pointer;font-size:12px;font-family:inherit;line-height:1.4;
@@ -501,13 +506,14 @@ body.dark #${ID}-btn{color:#aebac1}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wa-copiar-contador{flex:0 0 128px;width:128px;text-align:right;
   font-size:12px;color:#667781;white-space:nowrap;overflow:hidden}
-.wa-copiar-filtro{flex:0 0 48px;height:48px;box-sizing:border-box;
-  display:flex;align-items:center;gap:8px;padding:0 12px;
-  background:#dcebe3;border-bottom:1px solid #d3e4da}
-.wa-copiar-campo{flex:1;min-width:0;display:flex;align-items:center;gap:6px;
+.wa-copiar-filtro{flex:0 0 auto;box-sizing:border-box;
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;
+  margin:10px 12px 0;background:#e9edef;border:1px solid #dfe3e6;
+  border-radius:10px}
+.wa-copiar-campo{flex:0 0 auto;display:flex;align-items:center;gap:6px;
   font-size:12px;color:#667781;white-space:nowrap}
-.wa-copiar-campo input{flex:1;min-width:0;height:32px;box-sizing:border-box;
-  border:1px solid #8696a0;border-radius:8px;background:#f4faf7;color:#111b21;
+.wa-copiar-campo input{flex:0 0 142px;width:142px;height:32px;box-sizing:border-box;
+  border:1px solid #8696a0;border-radius:8px;background:#fff;color:#111b21;
   font-family:inherit;font-size:12px;padding:0 8px;color-scheme:light;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.08);outline:none}
 .wa-copiar-campo input:focus{border-color:#00a884;
@@ -516,10 +522,10 @@ body.dark #${ID}-btn{color:#aebac1}
   opacity:.65;cursor:pointer}
 .wa-copiar-campo input::-webkit-calendar-picker-indicator:hover{opacity:1}
 .wa-copiar-periodo{flex:0 0 132px;width:132px;height:32px;text-align:center;
-  padding:0}
+  padding:0;margin-left:auto}
 .wa-copiar-limpar-filtro{flex:0 0 64px;width:64px;height:32px;
   text-align:center;padding:0}
-.wa-copiar-lista{flex:1;min-height:0;overflow-y:auto;padding:6px 0;
+.wa-copiar-lista{flex:1;min-height:0;overflow-y:auto;padding:10px 0 6px;
   scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.25) transparent}
 .wa-copiar-lista::-webkit-scrollbar{width:6px}
 .wa-copiar-lista::-webkit-scrollbar-thumb{background:rgba(0,0,0,.25);
@@ -539,7 +545,7 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-hora{flex:0 0 42px;width:42px;text-align:right;font-size:11px;
   color:#667781}
 .wa-copiar-citada{margin:3px 0 4px;padding:4px 8px;border-radius:6px;
-  border-left:3px solid #00a884;background:#dcebe3}
+  border-left:3px solid #00a884;background:#e9edef}
 .wa-copiar-citada-autor{font-size:11px;font-weight:700;color:#008069;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wa-copiar-citada-texto{font-size:12px;color:#3b4a54;display:-webkit-box;
@@ -552,7 +558,7 @@ body.dark #${ID}-btn{color:#aebac1}
   font-size:12px;line-height:1.5}
 .wa-copiar-rodape{flex:0 0 56px;height:56px;box-sizing:border-box;
   display:flex;align-items:center;gap:8px;padding:0 12px;
-  border-top:1px solid #d3e4da}
+  border-top:1px solid #dfe3e6}
 .wa-copiar-status{flex:1;min-width:0;font-size:12px;color:#c0392b;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wa-copiar-fechar-btn{flex:0 0 96px;width:96px;height:36px;text-align:center;
@@ -585,7 +591,7 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-cal{position:absolute;z-index:6;top:148px;left:50%;
   transform:translateX(-50%);width:320px;max-width:calc(100% - 24px);
   box-sizing:border-box;display:none;flex-direction:column;gap:8px;
-  background:#e7f3ee;border:2px solid #00a884;border-radius:12px;
+  background:#f0f2f5;border:2px solid #00a884;border-radius:12px;
   box-shadow:0 18px 48px rgba(0,0,0,.55);padding:12px}
 .wa-copiar-cal-titulo{font-size:13px;font-weight:700}
 .wa-copiar-cal-mes{display:flex;align-items:center;gap:6px}
@@ -607,10 +613,10 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-cal-dia.escolhido{background:#00a884;color:#fff;
   font-weight:700}
 .wa-copiar-cal-hora{display:flex;align-items:center;justify-content:center;
-  gap:6px;font-size:12px;color:#667781;border-top:1px solid #d3e4da;
+  gap:6px;font-size:12px;color:#667781;border-top:1px solid #dfe3e6;
   padding-top:10px}
 .wa-copiar-cal-hora input{width:52px;height:32px;box-sizing:border-box;
-  border:1px solid #8696a0;border-radius:8px;background:#f4faf7;
+  border:1px solid #8696a0;border-radius:8px;background:#fff;
   color:#111b21;font-family:inherit;font-size:13px;text-align:center;
   outline:none}
 .wa-copiar-cal-hora input:focus{border-color:#00a884;

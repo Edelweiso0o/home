@@ -1,5 +1,16 @@
 # Projeto WhatsApp — histórico
 
+## v1.5.2.2026.12.29 — 2026-12-29
+
+Ele testou o verde suave e achou muito ruim: tema claro agora no
+cinza do WhatsApp (`#f0f2f5`, modelo A dos tons). Layout do modal
+melhorado a pedido: filtro de data em cartão próprio (mistura do
+modelo B, sem os cartõezinhos por mensagem), campos De/Até em
+largura fixa de 142px do tamanho do texto em vez de retângulos
+esticados, e respiro entre o cartão do filtro e a lista.
+Testes 58/58 (`testes/teste-v1.5.2.js`), print `print-v1.5.2.png`
+conferido.
+
 ## v1.5.1.2026.12.29 — 2026-12-29
 
 Paleta das bolinhas mais clara no lugar da anterior
