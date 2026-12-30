@@ -1,5 +1,20 @@
 # Projeto WhatsApp — histórico
 
+## v1.5.4.2026.12.29 — 2026-12-29
+
+Correção do cartão de filtros: uma linha só, com Selecionar
+todas, De, Até, Filtrar e Limpar lado a lado — a v1.5.3 tinha
+deixado Filtrar/Limpar numa segunda linha, contra a ideia de
+eliminar linha. Controles encolhidos pra caber (selecionar
+124px, campos 112px, Filtrar 68px, Limpar 58px) e teste novo
+conferindo que todos os itens do cartão estão no mesmo topo,
+sem quebra. E as setinhas da hora do calendário agora somem de
+verdade fora de foco (a regra anterior só baixava a opacidade e
+não pegou no Chrome dele), valor centralizado; no foco elas
+voltam. Testes 58/58 (`testes/teste-v1.5.4.js`), prints
+`print-v1.5.4.png`, `print-v1.5.4-calendario.png` e
+`print-v1.5.4-hora-foco.png` conferidos.
+
 ## v1.5.3.2026.12.29 — 2026-12-29
 
 Rodada de layout pedida por ele, item a item: Selecionar todas

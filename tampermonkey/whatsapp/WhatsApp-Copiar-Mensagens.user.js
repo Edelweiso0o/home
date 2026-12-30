@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp — Copiar mensagens — núcleo
 // @namespace    sique.whatsapp.copiar
-// @version      1.5.3.2026.12.29
+// @version      1.5.4.2026.12.29
 // @description  Núcleo: botão na conversa aberta do WhatsApp Web que abre um modal com as mensagens já carregadas, checkbox em cada uma, seleção por intervalo ou por período de data e hora, cópia formatada com marcação por participante configurável e a citação das respostas (responder) incluída. Carregado por @require a partir da casca; não instalar este arquivo direto no Tampermonkey.
 // @match        https://web.whatsapp.com/*
 // @run-at       document-idle
@@ -24,11 +24,15 @@
   // ==================================================================
   // CONFIGURAÇÃO
   // ==================================================================
-  const VERSAO = '1.5.3';
+  const VERSAO = '1.5.4';
   const ID = 'wa-copiar';
   // Histórico: só versões que existiram, sem inventar.
   const HISTORICO = [
     ['v' + VERSAO,
+      'Cartão de filtros numa linha só: Selecionar todas, De, Até, ' +
+      'Filtrar e Limpar lado a lado, controles encolhidos pra ' +
+      'caber sem quebrar.'],
+    ['v1.5.3',
       'Selecionar todas dentro do cartão de filtros, como primeiro ' +
       'item e liga/desliga (Desmarcar todas); Limpar da barra e o ' +
       'texto de dica removidos, barra de cima fora; contador de ' +
@@ -509,16 +513,15 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-btn:hover{background:rgba(0,168,132,.1)}
 .wa-copiar-contador{flex:0 0 128px;width:128px;text-align:left;
   font-size:12px;color:#667781;white-space:nowrap;overflow:hidden}
-.wa-copiar-todas{flex:0 0 140px;width:140px;height:32px;text-align:center;
+.wa-copiar-todas{flex:0 0 124px;width:124px;height:32px;text-align:center;
   padding:0}
-.wa-copiar-quebra{flex:0 0 100%;height:0}
 .wa-copiar-filtro{flex:0 0 auto;box-sizing:border-box;
-  display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;
+  display:flex;align-items:center;flex-wrap:nowrap;gap:6px;padding:10px;
   margin:10px 12px 0;background:#e9edef;border:1px solid #dfe3e6;
   border-radius:10px}
 .wa-copiar-campo{flex:0 0 auto;display:flex;align-items:center;gap:6px;
   font-size:12px;color:#667781;white-space:nowrap}
-.wa-copiar-campo input{flex:0 0 124px;width:124px;height:32px;box-sizing:border-box;
+.wa-copiar-campo input{flex:0 0 112px;width:112px;height:32px;box-sizing:border-box;
   border:1px solid #8696a0;border-radius:8px;background:#fff;color:#111b21;
   font-family:inherit;font-size:12px;padding:0 4px;text-align:center;color-scheme:light;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.08);outline:none}
@@ -527,9 +530,9 @@ body.dark #${ID}-btn{color:#aebac1}
 .wa-copiar-campo input::-webkit-calendar-picker-indicator{
   opacity:.65;cursor:pointer}
 .wa-copiar-campo input::-webkit-calendar-picker-indicator:hover{opacity:1}
-.wa-copiar-periodo{flex:0 0 76px;width:76px;height:32px;text-align:center;
+.wa-copiar-periodo{flex:0 0 68px;width:68px;height:32px;text-align:center;
   padding:0;margin-left:auto}
-.wa-copiar-limpar-filtro{flex:0 0 64px;width:64px;height:32px;
+.wa-copiar-limpar-filtro{flex:0 0 58px;width:58px;height:32px;
   text-align:center;padding:0}
 .wa-copiar-lista{flex:1;min-height:0;overflow-y:auto;padding:10px 0 6px;
   scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.25) transparent}
@@ -625,9 +628,11 @@ body.dark #${ID}-btn{color:#aebac1}
   color:#111b21;font-family:inherit;font-size:13px;text-align:center;
   outline:none}
 .wa-copiar-cal-hora input::-webkit-inner-spin-button,
-.wa-copiar-cal-hora input::-webkit-outer-spin-button{opacity:0}
+.wa-copiar-cal-hora input::-webkit-outer-spin-button{
+  -webkit-appearance:none;appearance:none;display:none;margin:0}
 .wa-copiar-cal-hora input:focus::-webkit-inner-spin-button,
-.wa-copiar-cal-hora input:focus::-webkit-outer-spin-button{opacity:1}
+.wa-copiar-cal-hora input:focus::-webkit-outer-spin-button{
+  -webkit-appearance:auto;appearance:auto;display:block}
 .wa-copiar-cal-hora input:focus{border-color:#00a884;
   box-shadow:0 0 0 3px rgba(0,168,132,.25)}
 .wa-copiar-cal-botoes{display:flex;gap:8px}
@@ -791,7 +796,6 @@ body.dark #${ID}-btn{color:#aebac1}
     }
     filtro.appendChild(campoPeriodo('De', ID + '-de'));
     filtro.appendChild(campoPeriodo('Até', ID + '-ate'));
-    filtro.appendChild(el('div', 'wa-copiar-quebra'));
     const btnPeriodo = el('button',
       'wa-copiar-btn wa-copiar-periodo', 'Filtrar');
     btnPeriodo.type = 'button';
