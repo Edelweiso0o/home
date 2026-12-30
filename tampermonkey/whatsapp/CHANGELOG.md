@@ -1,5 +1,20 @@
 # Projeto WhatsApp — histórico
 
+## v1.5.0.2026.12.29 — 2026-12-29
+
+Botão de configurar (engrenagem) no topo do modal, abrindo painel
+de configurações com o estilo de marcação dos participantes na
+cópia: bolinhas (padrão), negrito no nome (`*Você*`), maiúsculas
+ou sem marcação, cada um com exemplo na tela e a escolha guardada
+no script (`GM_setValue`/`GM_getValue` voltam aos `@grant`). E o
+filtro de data agora filtra de verdade: aplicar o período esconde
+da lista as mensagens fora dele, e o botão Limpar na faixa do
+filtro desfaz, mostrando todas as carregadas e restaurando os
+campos pra primeira e última. Selecionar todas e seleção por
+intervalo respeitam o que está visível. Testes 56/56
+(`testes/teste-v1.5.0.js`), prints `print-v1.5.0.png` e
+`print-v1.5.0-config.png` conferidos.
+
 ## v1.4.0.2026.12.26 — 2026-12-26
 
 Botão de colar removido da barra de mensagem, a pedido dele.
