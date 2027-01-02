@@ -1,5 +1,11 @@
 # Controle de Gastos — Histórico de versões
 
+## v2.5.1 — 02/01/2027 13:10
+
+**Botão salvar padrão**
+
+- Ao salvar, o botão desabilita, mostra o ícone girando e o texto vira "Salvando..." até o modal fechar, no padrão dos outros projetos. Antes o modal só ficava parado, sem sinal nenhum.
+
 ## v2.5.0 — 02/01/2027 12:48
 
 **Filtros na aba Despesas**

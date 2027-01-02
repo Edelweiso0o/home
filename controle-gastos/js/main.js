@@ -19,13 +19,21 @@ window.onload = function() {
 function exibirVersaoData() {
     const elemento = document.getElementById('labelVersaoData');
     if (elemento) {
-        elemento.innerText = "v2.5.0 • 02/01/2027 12:48";
+        elemento.innerText = "v2.5.1 • 02/01/2027 13:10";
     }
 }
 
 // Histórico de versões — mesmo conteúdo do CHANGELOG.md, organizado em
 // tópicos. É o que o modal aberto pelo rótulo da versão exibe.
 const HISTORICO_VERSOES = [
+    {
+        versao: 'v2.5.1',
+        data: '02/01/2027 13:10',
+        titulo: 'Botão salvar padrão',
+        itens: [
+            'Ao salvar, o botão desabilita, mostra o ícone girando e o texto vira "Salvando..." até o modal fechar, no padrão dos outros projetos. Antes o modal só ficava parado, sem sinal nenhum.'
+        ]
+    },
     {
         versao: 'v2.5.0',
         data: '02/01/2027 12:48',
@@ -850,6 +858,20 @@ function validarSomaItensCartao() {
     }
 }
 
+const SVG_RELOAD_SALVANDO = '<svg class="spin-reload-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+
+function travarBotaoSalvar() {
+    const btn = document.getElementById('btnSalvarRegistro');
+    btn.disabled = true;
+    btn.innerHTML = SVG_RELOAD_SALVANDO + 'Salvando...';
+}
+
+function destravarBotaoSalvar() {
+    const btn = document.getElementById('btnSalvarRegistro');
+    btn.disabled = false;
+    btn.innerHTML = 'Salvar';
+}
+
 function salvarRegistro() {
     const tipo = document.getElementById('modalTipoAba').value;
     const rowIndex = document.getElementById('modalRowIndex').value;
@@ -899,16 +921,19 @@ function salvarRegistro() {
     }
 
     const queryString = new URLSearchParams(params).toString();
+    travarBotaoSalvar();
     const inicio = iniciarTemporizadorTempoReal();
     fetch(URL_API + "?" + queryString)
         .then(res => res.json())
         .then(resposta => {
             pararTemporizadorTempoReal(inicio);
+            destravarBotaoSalvar();
             fecharModalRegistro();
             carregarDados();
         })
         .catch(err => {
             pararTemporizadorTempoReal(inicio);
+            destravarBotaoSalvar();
             alert("Erro ao salvar registro.");
         });
 }

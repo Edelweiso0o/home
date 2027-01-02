@@ -1,27 +1,40 @@
 /* Importação de Fonte Externa */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
-body { 
-    font-family: 'Inter', sans-serif; 
-    overflow: hidden; 
+body {
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
 }
 
 /* Custom Scrollbar */
-.custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-}
+.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: #f8fafc; border-radius: 8px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-    background: #f8fafc;
-    border-radius: 8px;
+/* Animação do botão salvar (padrão dos projetos): ao salvar, o botão
+   desabilita, mostra o ícone de reload girando e o texto vira
+   "Salvando..." até terminar. A largura mínima é fixa e já comporta o
+   estado "Salvando...", então o botão não cresce nem empurra o
+   Cancelar ao trocar de estado. */
+@keyframes girar {
+    to { transform: rotate(360deg); }
 }
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 8px;
+.spin-reload-svg {
+    animation: girar .9s linear infinite;
+    flex-shrink: 0;
+    display: block;
 }
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+.btn-salvar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    line-height: 1rem;
 }
+.btn-salvar:disabled {
+    opacity: .75;
+    cursor: wait;
+}
+.btn-salvar-modal { min-width: 128px; }
