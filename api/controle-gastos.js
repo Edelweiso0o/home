@@ -63,7 +63,13 @@ const inteiro = v => {
   return Number.isFinite(n) ? n : 0;
 };
 const numero = v => {
-  const n = parseFloat(String(v == null ? '' : v).replace(',', '.'));
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  // Valor formatado da planilha vem como "R$ 1.234,56".
+  const s = String(v == null ? '' : v).replace(/[^\d,.-]/g, '');
+  const normalizado = s.includes(',')
+    ? s.replace(/\./g, '').replace(',', '.')
+    : s;
+  const n = parseFloat(normalizado);
   return Number.isFinite(n) ? n : 0;
 };
 
