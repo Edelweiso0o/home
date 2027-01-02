@@ -1,5 +1,13 @@
 # Controle de Gastos — Histórico de versões
 
+## v2.5.0 — 02/01/2027 12:48
+
+**Filtros na aba Despesas**
+
+- A aba Despesas ganhou filtros por data de e até, categoria, forma de pagamento e texto da descrição. Ela abre no mês atual.
+- O contador da aba mostra só a quantidade que o filtro retornou e some quando o filtro não retorna nada, igual ao cartão.
+- As colunas da tabela e os filtros seguem a ordem forma de pagamento, categoria e descrição.
+
 ## v2.4.0 — 02/01/2027 12:23
 
 **Cards do mês atual e histórico de versões**

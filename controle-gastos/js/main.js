@@ -7,19 +7,35 @@ let temporizadorIntervalId = null;
 window.onload = function() {
     exibirVersaoData();
     document.getElementById('filtroFaturaMes').value = obterMesSeguintePadrao();
+    const hoje = new Date();
+    const primeiroDia = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    const ultimoDia = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+    const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    document.getElementById('filtroDespesaDataDe').value = isoLocal(primeiroDia);
+    document.getElementById('filtroDespesaDataAte').value = isoLocal(ultimoDia);
     carregarDados();
 };
 
 function exibirVersaoData() {
     const elemento = document.getElementById('labelVersaoData');
     if (elemento) {
-        elemento.innerText = "v2.4.0 • 02/01/2027 12:23";
+        elemento.innerText = "v2.5.0 • 02/01/2027 12:48";
     }
 }
 
 // Histórico de versões — mesmo conteúdo do CHANGELOG.md, organizado em
 // tópicos. É o que o modal aberto pelo rótulo da versão exibe.
 const HISTORICO_VERSOES = [
+    {
+        versao: 'v2.5.0',
+        data: '02/01/2027 12:48',
+        titulo: 'Filtros na aba Despesas',
+        itens: [
+            'A aba Despesas ganhou filtros por data de e até, categoria, forma de pagamento e texto da descrição. Ela abre no mês atual.',
+            'O contador da aba mostra só a quantidade que o filtro retornou e some quando o filtro não retorna nada, igual ao cartão.',
+            'As colunas da tabela e os filtros seguem a ordem forma de pagamento, categoria e descrição.'
+        ]
+    },
     {
         versao: 'v2.4.0',
         data: '02/01/2027 12:23',
@@ -231,7 +247,7 @@ function carregarDados() {
             atualizarDatalistsDinamicos();
             atualizarCardsResumo();
             filtrarCartao();
-            renderizarDespesas();
+            filtrarDespesas();
             renderizarRendas();
             popularSelectsCorrecaoManual();
         })
@@ -523,11 +539,50 @@ function toggleVisualizarItens(idCompra) {
     if (el) el.classList.toggle('hidden');
 }
 
-function renderizarDespesas() {
+function filtrarDespesas() {
+    const despesas = dadosGlobaisExtrato.filter(item => item.tipo === 'Despesas');
+
+    const preencherSelect = (id, valores, rotuloTodas) => {
+        const select = document.getElementById(id);
+        const atual = select.value;
+        select.innerHTML = `<option value="todas">${rotuloTodas}</option>`;
+        [...new Set(valores.filter(Boolean))].sort().forEach(valor => {
+            const opt = document.createElement('option');
+            opt.value = valor;
+            opt.text = valor;
+            select.appendChild(opt);
+        });
+        select.value = [...select.options].some(o => o.value === atual) ? atual : 'todas';
+    };
+    preencherSelect('filtroDespesaCategoria', despesas.map(i => i.categoria), 'Categoria: Todas');
+    preencherSelect('filtroDespesaForma', despesas.map(i => i.forma), 'Forma: Todas');
+
+    const dataDe = document.getElementById('filtroDespesaDataDe').value;
+    const dataAte = document.getElementById('filtroDespesaDataAte').value;
+    const categoria = document.getElementById('filtroDespesaCategoria').value;
+    const forma = document.getElementById('filtroDespesaForma').value;
+    const texto = document.getElementById('filtroDespesaTexto').value.toLowerCase().trim();
+
+    const lista = despesas.filter(item => {
+        const partes = String(item.data || '').split('/');
+        const iso = partes.length === 3 ? `${partes[2]}-${partes[1]}-${partes[0]}` : '';
+        if (dataDe && iso < dataDe) return false;
+        if (dataAte && iso > dataAte) return false;
+        if (categoria !== 'todas' && item.categoria !== categoria) return false;
+        if (forma !== 'todas' && item.forma !== forma) return false;
+        if (texto && !String(item.descricao || '').toLowerCase().includes(texto)) return false;
+        return true;
+    });
+
+    const contador = document.getElementById('contadorDespesas');
+    contador.innerText = `${lista.length} itens`;
+    contador.style.display = lista.length === 0 ? 'none' : '';
+    renderizarDespesas(lista);
+}
+
+function renderizarDespesas(lista) {
     const tbody = document.getElementById('tabelaDespesasCorpo');
     tbody.innerHTML = '';
-    const lista = dadosGlobaisExtrato.filter(item => item.tipo === 'Despesas');
-    document.getElementById('contadorDespesas').innerText = `${lista.length} itens`;
 
     if (lista.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Nenhuma despesa encontrada.</td></tr>`;
@@ -539,9 +594,9 @@ function renderizarDespesas() {
         tr.className = "hover:bg-slate-50/50 transition border-b border-slate-50";
         tr.innerHTML = `
             <td class="py-3 px-4 text-slate-600">${item.data}</td>
-            <td class="py-3 px-4 font-medium text-slate-800">${item.descricao}</td>
-            <td class="py-3 px-4 text-slate-600">${item.categoria || '-'}</td>
             <td class="py-3 px-4 text-slate-600">${item.forma || '-'}</td>
+            <td class="py-3 px-4 text-slate-600">${item.categoria || '-'}</td>
+            <td class="py-3 px-4 font-medium text-slate-800">${item.descricao}</td>
             <td class="py-3 px-4 text-right font-bold text-rose-600">${formatarMoeda(item.valor)}</td>
             <td class="py-3 px-4 text-center space-x-2">
                 <button onclick='abrirModalEditar(${JSON.stringify(item)})' class="text-indigo-600 hover:text-indigo-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
