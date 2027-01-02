@@ -37,10 +37,10 @@
                 <div class="w-16 sm:w-20"></div>
             </div>
 
-            <!-- Versão v2.3.0 • 02/01/2027 12:07 -->
-            <div id="labelVersaoData" class="absolute bottom-1 left-4 text-[10px] text-indigo-100 font-semibold tracking-wide pointer-events-none drop-shadow-sm">
-                v2.3.0 • 02/01/2027 12:07
-            </div>
+            <!-- Versão: clique abre o histórico -->
+            <button type="button" id="labelVersaoData" onclick="abrirModalVersao()" title="Clique para ver o histórico de versões" class="absolute bottom-1 left-4 w-36 text-left text-[10px] text-indigo-100 font-semibold tracking-wide drop-shadow-sm cursor-pointer hover:text-white hover:underline">
+                v2.4.0 • 02/01/2027 12:23
+            </button>
 
             <!-- Temporizador de Comunicação -->
             <div id="labelTemporizador" title="tempo de resposta" class="absolute bottom-1 right-4 text-[10px] text-indigo-100 font-mono font-medium tracking-tight cursor-help">
@@ -393,6 +393,20 @@
             <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end space-x-3">
                 <button onclick="fecharModalRegistro()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-sm font-medium transition">Cancelar</button>
                 <button onclick="salvarRegistro()" id="btnSalvarRegistro" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium transition shadow-sm">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Histórico de Versões -->
+    <div id="modalVersao" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-lg h-[520px] max-h-[90vh] p-6 flex flex-col">
+            <div class="flex justify-between items-center pb-3 mb-4 border-b border-slate-100">
+                <h3 class="font-bold text-base text-indigo-600">📋 Histórico de versões</h3>
+                <button type="button" onclick="fecharModalVersao()" class="text-2xl font-bold text-slate-400 hover:text-slate-600 cursor-pointer leading-none">&times;</button>
+            </div>
+            <div id="containerHistoricoVersoes" class="space-y-3 flex-1 overflow-y-auto pr-1" style="scrollbar-width: thin;"></div>
+            <div class="mt-6 flex justify-end">
+                <button type="button" onclick="fecharModalVersao()" class="px-4 py-2 border border-slate-200 rounded-lg text-xs text-slate-600 hover:bg-slate-50 cursor-pointer">Fechar</button>
             </div>
         </div>
     </div>

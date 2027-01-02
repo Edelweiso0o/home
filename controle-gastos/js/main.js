@@ -13,9 +13,74 @@ window.onload = function() {
 function exibirVersaoData() {
     const elemento = document.getElementById('labelVersaoData');
     if (elemento) {
-        elemento.innerText = "v2.3.0 • 02/01/2027 12:07";
+        elemento.innerText = "v2.4.0 • 02/01/2027 12:23";
     }
 }
+
+// Histórico de versões — mesmo conteúdo do CHANGELOG.md, organizado em
+// tópicos. É o que o modal aberto pelo rótulo da versão exibe.
+const HISTORICO_VERSOES = [
+    {
+        versao: 'v2.4.0',
+        data: '02/01/2027 12:23',
+        titulo: 'Cards do mês atual e histórico de versões',
+        itens: [
+            'Os cards Total Rendas, Total Despesas e Dinheiro na Conta agora somam só os lançamentos do mês atual. Antes somavam tudo que estava cadastrado, de qualquer mês.',
+            'Clicar no rótulo da versão, no canto do cabeçalho, abre o histórico de versões neste modal.',
+            'O contador da aba Cartão de Crédito mostra só a quantidade exibida, tipo "5 itens", sem o total geral.',
+            'Os dados foram movidos para a base Dados - Meus Projetos, no layout padrão a partir do B2, com a formatação das outras planilhas aplicada nas quatro abas.'
+        ]
+    },
+    {
+        versao: 'v2.3.0',
+        data: '02/01/2027 12:07',
+        titulo: 'Site apontando para a API nova',
+        itens: [
+            'O site deixou de usar o Apps Script antigo e passou a falar com a API nova do repositório, que lê e grava na base Dados - Meus Projetos pela conta de serviço.',
+            'As ações continuam as mesmas: ler, inserir, editar e deletar rendas, despesas, compras do cartão e sub-itens.'
+        ]
+    }
+];
+
+function renderizarHistoricoVersoes() {
+    const container = document.getElementById('containerHistoricoVersoes');
+    if (!container) return;
+    container.innerHTML = '';
+    HISTORICO_VERSOES.forEach(function(v) {
+        const bloco = document.createElement('div');
+        bloco.className = 'border border-slate-100 bg-slate-50/50 rounded-xl p-3 space-y-1.5';
+        const itensHtml = v.itens.map(function(item) {
+            return `<li>${item}</li>`;
+        }).join('');
+        bloco.innerHTML = `
+            <div class="flex justify-between items-center gap-2">
+                <span class="font-bold text-xs text-slate-700">${v.versao}</span>
+                <span class="text-[11px] text-slate-400 font-medium">${v.data}</span>
+            </div>
+            <p class="font-semibold text-xs text-slate-700">${v.titulo}</p>
+            <ul class="list-disc pl-4 space-y-1 text-xs text-slate-600">
+                ${itensHtml}
+            </ul>`;
+        container.appendChild(bloco);
+    });
+}
+
+function abrirModalVersao() {
+    renderizarHistoricoVersoes();
+    const modal = document.getElementById('modalVersao');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function fecharModalVersao() {
+    const modal = document.getElementById('modalVersao');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+document.addEventListener('keydown', function(evento) {
+    if (evento.key === 'Escape') fecharModalVersao();
+});
 
 function iniciarTemporizadorTempoReal() {
     const inicio = performance.now();
@@ -351,9 +416,15 @@ function atualizarCardsResumo() {
 
     const mesFaturaFiltroGlobal = document.getElementById('filtroFaturaMes').value;
 
+    const agora = new Date();
+    const mesAtual = String(agora.getMonth() + 1).padStart(2, '0');
+    const anoAtual = String(agora.getFullYear());
+
     dadosGlobaisExtrato.forEach(item => {
-        if (item.tipo === 'Rendas') totalRendas += item.valor;
-        if (item.tipo === 'Despesas') totalDespesas += item.valor;
+        const partesData = String(item.data || '').split('/');
+        const doMesAtual = partesData[1] === mesAtual && partesData[2] === anoAtual;
+        if (item.tipo === 'Rendas' && doMesAtual) totalRendas += item.valor;
+        if (item.tipo === 'Despesas' && doMesAtual) totalDespesas += item.valor;
         if (item.tipo === 'CartaoDeCredito') {
             if (mesFaturaFiltroGlobal === 'todos' || item.faturaMes === mesFaturaFiltroGlobal) {
                 totalCartao += item.valor;
@@ -374,8 +445,6 @@ function filtrarCartao() {
     const mesCompra = document.getElementById('filtroMesCartao').value;
     const textoBusca = document.getElementById('filtroBuscaTextoCartao').value.toLowerCase().trim();
 
-    const totalGeralCartao = dadosGlobaisExtrato.filter(item => item.tipo === 'CartaoDeCredito').length;
-
     const filtrados = dadosGlobaisExtrato.filter(item => {
         if (item.tipo !== 'CartaoDeCredito') return false;
         if (mesFatura !== 'todos' && item.faturaMes !== mesFatura) return false;
@@ -388,9 +457,8 @@ function filtrarCartao() {
     });
 
     const lblContador = document.getElementById('contadorCartao');
-    lblContador.innerText = (mesFatura !== 'todos' || mesCompra !== 'todos' || textoBusca !== '') 
-        ? `Exibindo ${filtrados.length} de ${totalGeralCartao} itens` 
-        : `${filtrados.length} itens`;
+    lblContador.innerText = `${filtrados.length} itens`;
+    lblContador.style.display = filtrados.length === 0 ? 'none' : '';
 
     atualizarCardsResumo();
     renderizarCartao(filtrados);

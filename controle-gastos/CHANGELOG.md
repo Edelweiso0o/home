@@ -1,0 +1,17 @@
+# Controle de Gastos — Histórico de versões
+
+## v2.4.0 — 02/01/2027 12:23
+
+**Cards do mês atual e histórico de versões**
+
+- Os cards Total Rendas, Total Despesas e Dinheiro na Conta agora somam só os lançamentos do mês atual. Antes somavam tudo que estava cadastrado, de qualquer mês.
+- Clicar no rótulo da versão, no canto do cabeçalho, abre o histórico de versões neste modal.
+- O contador da aba Cartão de Crédito mostra só a quantidade que o filtro retornou, tipo "5 itens", e some quando o filtro não retorna nada.
+- Os dados foram movidos para a base Dados - Meus Projetos, no layout padrão a partir do B2, com a formatação das outras planilhas aplicada nas quatro abas.
+
+## v2.3.0 — 02/01/2027 12:07
+
+**Site apontando para a API nova**
+
+- O site deixou de usar o Apps Script antigo e passou a falar com a API nova do repositório, que lê e grava na base Dados - Meus Projetos pela conta de serviço.
+- As ações continuam as mesmas: ler, inserir, editar e deletar rendas, despesas, compras do cartão e sub-itens.
