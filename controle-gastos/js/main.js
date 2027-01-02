@@ -1,4 +1,4 @@
-const URL_API = "https://script.google.com/macros/s/AKfycby0eJ37QgNg3g6e9NjYo6TgTGMndmVWkpEtAwf4KVEzrzGY4WsjeyB7pRfdUVo-ulqd/exec";
+const URL_API = "/api/controle-gastos";
 
 let dadosGlobaisExtrato = [];
 let dadosGlobaisItensCartao = [];
@@ -13,7 +13,7 @@ window.onload = function() {
 function exibirVersaoData() {
     const elemento = document.getElementById('labelVersaoData');
     if (elemento) {
-        elemento.innerText = "v2.2.4 • 28/10/2026 18:10";
+        elemento.innerText = "v2.3.0 • 02/01/2027 12:07";
     }
 }
 
